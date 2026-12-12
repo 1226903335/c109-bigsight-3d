@@ -77,6 +77,12 @@ html, body {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.brand-text {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .brand-badge {
@@ -126,6 +132,7 @@ html, body {
   padding: 5px 11px;
   border-radius: 7px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.18s ease;
 }
 
@@ -159,6 +166,8 @@ html, body {
   padding: 6px 11px;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.16s ease;
 }
 
@@ -186,6 +195,7 @@ html, body {
 .icon-btn {
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-card);
@@ -1084,11 +1094,23 @@ body.dark .route-tip { color: #fcd34d; }
   box-shadow: 0 8px 26px rgba(37, 99, 235, 0.4);
 }
 
-/* ==================== RESPONSIVE MOBILE ==================== */
+/* ==================== RESPONSIVE TABLET & MOBILE ==================== */
+@media (max-width: 1180px) {
+  .top-bar {
+    gap: 8px;
+    padding: 7px 11px;
+  }
+  .day-btn small { display: none; }
+  .btn-chip {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+}
+
 @media (max-width: 920px) {
   .mobile-only { display: inline-flex; }
   .brand-text p { display: none; }
-  .top-actions .btn-chip:not(#btn-explode) { display: none; }
+  .top-actions .btn-chip:not(#btn-explode):not(.accent-where) { display: none; }
   .day-btn small { display: none; }
 
   .sidebar {
@@ -1108,6 +1130,110 @@ body.dark .route-tip { color: #fcd34d; }
   }
 
   .legend-bar { display: none; }
+}
+
+@media (max-width: 760px) {
+  .top-bar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    padding: 7px 10px;
+    gap: 6px 8px;
+    flex-wrap: wrap;
+    border-radius: 13px;
+  }
+
+  .brand {
+    flex: 1 0 100%;
+    gap: 7px;
+  }
+
+  .brand .icon-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+
+  .brand-badge {
+    font-size: 12px;
+    padding: 4px 7px;
+    border-radius: 7px;
+  }
+
+  .brand-text h1 {
+    font-size: 13.5px;
+  }
+
+  .day-switcher {
+    padding: 3px;
+    gap: 3px;
+    border-radius: 8px;
+  }
+
+  .day-btn {
+    padding: 4px 8px;
+    font-size: 11.5px;
+    border-radius: 6px;
+  }
+
+  .top-actions {
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .top-actions .btn-chip {
+    padding: 4px 8px;
+    font-size: 11.5px;
+    border-radius: 7px;
+  }
+
+  .top-actions .icon-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+
+  .right-hud {
+    top: 96px;
+    right: 8px;
+  }
+
+  .sidebar {
+    top: 96px;
+    left: 8px;
+    width: min(340px, calc(100vw - 16px));
+  }
+
+  .pick-banner {
+    top: 96px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    border-radius: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 358px) {
+  .top-bar {
+    padding: 6px 8px;
+    gap: 5px 4px;
+  }
+  .day-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .top-actions {
+    gap: 4px;
+  }
+  .top-actions .btn-chip {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
 }
 
 /* ==================== FIRST-PERSON AR NAVIGATION HUD ==================== */
@@ -1744,5 +1870,4 @@ body.dark .loc-tile.wall { color: #fdba74; }
     border-radius: 18px 18px 0 0;
     max-height: 88vh;
   }
-  .top-actions .accent-where { display: inline-flex !important; }
 }
