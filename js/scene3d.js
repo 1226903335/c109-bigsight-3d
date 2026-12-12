@@ -878,25 +878,88 @@ export class BigSightScene3D {
   /**
    * Build all C109 3D Circle Blocks (East 1-3, East 7, West 1-2, South 1-2)
    * and Corporate Booth Pavilions (West 3-4, South 3-4)
+   * All block head-letters & corporate signage are rendered physically ON the 3D booth models (no mid-air floating pills!)
    */
   _buildBooths() {
+    const legMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.65, roughness: 0.3 });
+    const frameDarkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+
+    const makeBlockEndTexture = (block, isWall, accent) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 144;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isWall ? '#c2410c' : '#0f172a';
+      ctx.fillRect(0, 0, 256, 144);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, 256, 18);
+      ctx.strokeStyle = isWall ? '#fdba74' : accent;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 248, 136);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 76px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(block.code, 128, 70);
+      ctx.fillStyle = isWall ? '#fef08a' : '#bae6fd';
+      ctx.font = '700 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.fillText(`${String(block.minSpace).padStart(2, '0')}–${String(block.maxSpace).padStart(2, '0')}${isWall ? ' 壁' : ''}`, 128, 120);
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const makeBlockLongWallTexture = (block, isWall, accent, longLen) => {
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isWall ? '#ea580c' : accent;
+      ctx.fillRect(0, 0, 320, 96);
+      ctx.fillStyle = isWall ? 'rgba(124, 45, 18, 0.72)' : 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, 14, 320, 68);
+      // Crisp repeated head-letter badge along the booth skirt!
+      ctx.fillStyle = isWall ? '#fff7ed' : '#ffffff';
+      ctx.font = '900 44px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `${block.code}  ${String(block.minSpace).padStart(2, '0')}–${String(block.maxSpace).padStart(2, '0')}${isWall ? ' 壁' : ''}`,
+        160,
+        49,
+        296
+      );
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(Math.max(2, Math.round(longLen / 13)), 1);
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
     // --- A. Circle Blocks (1F) ---
     for (const block of CIRCLE_BLOCKS) {
       const parent = this.floorGroups[block.floor];
       const isWall = block.kind === 'wall';
       const height = isWall ? 2.8 : 2.1;
-
       const baseColor = isWall ? '#f97316' : HALL_BY_ID[block.hallId].accent;
-      const sideMat = new THREE.MeshStandardMaterial({
-        color: baseColor,
-        roughness: 0.45,
-        metalness: 0.08,
-      });
+      const blockGroup = new THREE.Group();
 
-      // Aspect-proportional top canvas so booth table cells NEVER stretch horizontally or vertically!
+      const isLongAlongZ = block.d >= block.w;
+      const longLen = isLongAlongZ ? block.d : block.w;
+
+      const endTex = makeBlockEndTexture(block, isWall, baseColor);
+      const endMat = new THREE.MeshStandardMaterial({ map: endTex, color: '#ffffff', roughness: 0.4, metalness: 0.08 });
+      const longTex = makeBlockLongWallTexture(block, isWall, baseColor, longLen);
+      const longMat = new THREE.MeshStandardMaterial({ map: longTex, color: '#ffffff', roughness: 0.45, metalness: 0.08 });
+      const bottomMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.5 });
+
+      // Aspect-proportional top canvas with table segments AND bold head-letter badges printed directly ON the top surface!
       const pxPerMeter = 8;
-      const cw = Math.max(48, Math.min(512, Math.round(block.w * pxPerMeter)));
-      const ch = Math.max(48, Math.min(512, Math.round(block.d * pxPerMeter)));
+      const cw = Math.max(64, Math.min(512, Math.round(block.w * pxPerMeter)));
+      const ch = Math.max(64, Math.min(512, Math.round(block.d * pxPerMeter)));
       const topCanvas = document.createElement('canvas');
       topCanvas.width = cw;
       topCanvas.height = ch;
@@ -904,10 +967,9 @@ export class BigSightScene3D {
       ctx.fillStyle = isWall ? '#ffedd5' : '#eff6ff';
       ctx.fillRect(0, 0, cw, ch);
       ctx.strokeStyle = baseColor;
-      ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.14));
+      ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.12));
       ctx.strokeRect(2, 2, cw - 4, ch - 4);
 
-      // Draw crisp individual space table segments along the numbering axis
       const spaceCount = Math.max(8, Math.min(36, Math.round((block.maxSpace - block.minSpace + 1) / 2)));
       ctx.strokeStyle = isWall ? 'rgba(194, 65, 12, 0.28)' : 'rgba(30, 58, 138, 0.22)';
       ctx.lineWidth = 2;
@@ -916,7 +978,6 @@ export class BigSightScene3D {
         for (let i = 1; i < spaceCount; i++) {
           ctx.beginPath(); ctx.moveTo(4, i * stepY); ctx.lineTo(cw - 4, i * stepY); ctx.stroke();
         }
-        // Center aisle divider line (a-side vs b-side)
         if (!isWall) {
           ctx.beginPath(); ctx.moveTo(cw / 2, 4); ctx.lineTo(cw / 2, ch - 4); ctx.stroke();
         }
@@ -930,88 +991,118 @@ export class BigSightScene3D {
         }
       }
 
+      // Print unstretched square head-letter badges directly onto the table top (readable from bird's-eye 3D view!)
+      const drawTopBadge = (bx, by, bw, bh) => {
+        ctx.fillStyle = isWall ? '#ea580c' : '#0f172a';
+        this._roundRect(ctx, bx - bw / 2, by - bh / 2, bw, bh, Math.min(bw, bh) * 0.22);
+        ctx.fill();
+        ctx.strokeStyle = isWall ? '#fef08a' : '#7dd3fc';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(Math.min(bw, bh) * 0.68)}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(block.code, bx, by + 1);
+      };
+
+      const meterSize = Math.min(isWall ? 5.0 : Math.min(block.w, block.d) * 0.92, 5.2);
+      const badgeW = Math.max(24, Math.min(cw - 6, Math.round((meterSize / block.w) * cw)));
+      const badgeH = Math.max(24, Math.min(ch - 6, Math.round((meterSize / block.d) * ch)));
+      if (isLongAlongZ) {
+        drawTopBadge(cw / 2, ch * 0.14, badgeW, badgeH);
+        drawTopBadge(cw / 2, ch * 0.50, badgeW, badgeH);
+        drawTopBadge(cw / 2, ch * 0.86, badgeW, badgeH);
+      } else {
+        drawTopBadge(cw * 0.14, ch / 2, badgeW, badgeH);
+        drawTopBadge(cw * 0.50, ch / 2, badgeW, badgeH);
+        drawTopBadge(cw * 0.86, ch / 2, badgeW, badgeH);
+      }
+
       const topTex = new THREE.CanvasTexture(topCanvas);
       topTex.anisotropy = 4;
       topTex.colorSpace = THREE.SRGBColorSpace;
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.42 });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, color: '#ffffff', roughness: 0.42 });
 
-      const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+      // BoxGeometry faces: [0:+X, 1:-X, 2:+Y(top), 3:-Y(bottom), 4:+Z, 5:-Z]
+      const mats = isLongAlongZ
+        ? [longMat, longMat, topMat, bottomMat, endMat, endMat]
+        : [endMat, endMat, topMat, bottomMat, longMat, longMat];
+
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(block.w, height, block.d), mats);
       mesh.position.set(block.x, height / 2, block.z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { kind: 'booth', boothId: block.id, booth: block };
-      parent.add(mesh);
+      blockGroup.add(mesh);
       this.interactableMeshes.push(mesh);
 
-      // Crisp unstretched floating block pill visible when zoomed in!
-      const pill = this._makeLabelSprite(
-        block.code,
-        {
-          bg: isWall ? 'rgba(234, 88, 12, 0.94)' : 'rgba(15, 23, 42, 0.88)',
-          border: isWall ? '#fdba74' : '#93c5fd',
-          fontSize: 64,
-          width: 128,
-          height: 128,
-          radius: 28,
-        },
-        isWall ? 6.0 : 4.2,
-        isWall ? 6.0 : 4.2
-      );
-      pill.position.set(block.x, height + 2.6, block.z);
-      parent.add(pill);
-
-      // Eye-level Aisle-End Letter Signpost for Circle Islands (visible when walking main aisle in FPV!)
-      if (!isWall) {
-        const endSignTex = this._makeTextTexture(block.code, {
-          bg: '#1e293b',
-          border: HALL_BY_ID[block.hallId].accent,
-          color: '#ffffff',
-          fontSize: 66,
-          width: 128,
-          height: 128,
-          radius: 18,
-        });
-        const signMat = new THREE.MeshBasicMaterial({ map: endSignTex });
-        const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.8, 0.3), [
-          sideMat, sideMat, sideMat, sideMat, signMat, signMat,
-        ]);
-        const poleMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.6, roughness: 0.3 });
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.0, 6), poleMat);
-
-        let sx = block.x;
-        let sz = block.z;
-        let rotY = 0;
-        if (['east1', 'east2', 'east3'].includes(block.hallId)) {
-          sz = block.z - block.d / 2 - 0.3;
-        } else if (block.hallId === 'east7') {
-          sz = block.z + block.d / 2 + 0.3;
-        } else if (block.hallId === 'west1') {
-          sx = block.x - block.w / 2 - 0.3;
-          rotY = Math.PI / 2;
-        } else {
-          sx = block.x + block.w / 2 + 0.3;
-          rotY = Math.PI / 2;
+      // Physical Comiket Tabletop End-Stand Signs mounted FLUSH onto BOTH ends of the table model (zero floating!)
+      const plaqueTex = this._makeTextTexture(block.code, {
+        bg: isWall ? '#c2410c' : '#0f172a',
+        border: isWall ? '#fde047' : baseColor,
+        color: '#ffffff',
+        fontSize: 74,
+        width: 128,
+        height: 112,
+        radius: 14,
+      });
+      const plaqueMat = new THREE.MeshBasicMaterial({ map: plaqueTex });
+      const standW = isWall ? 2.6 : Math.min(2.4, Math.min(block.w, block.d) * 0.72);
+      const standH = isWall ? 1.65 : 1.35;
+      const legH = 0.35;
+      const mountStand = (sx, sz, rotY) => {
+        const sGrp = new THREE.Group();
+        sGrp.position.set(sx, height, sz);
+        sGrp.rotation.y = rotY;
+        for (const lx of [-standW * 0.32, standW * 0.32]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, legH, 0.14), legMat);
+          leg.position.set(lx, legH / 2, 0);
+          sGrp.add(leg);
         }
-        pole.position.set(sx, 1.5, sz);
-        signBox.position.set(sx, 3.4, sz);
-        signBox.rotation.y = rotY;
-        parent.add(pole);
-        parent.add(signBox);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(standW, standH, 0.24), [
+          frameDarkMat, frameDarkMat, frameDarkMat, frameDarkMat, plaqueMat, plaqueMat,
+        ]);
+        board.position.set(0, legH + standH / 2, 0);
+        sGrp.add(board);
+        blockGroup.add(sGrp);
+      };
+
+      if (!isWall) {
+        if (isLongAlongZ) {
+          // East 1-3 & East 7 islands: mount flush tabletop stands at BOTH North & South ends!
+          mountStand(block.x, block.z - block.d / 2 + 0.45, 0);
+          mountStand(block.x, block.z + block.d / 2 - 0.45, 0);
+        } else {
+          // West 1-2 & South 1-2 islands: mount flush tabletop stands at BOTH East & West ends!
+          mountStand(block.x - block.w / 2 + 0.45, block.z, Math.PI / 2);
+          mountStand(block.x + block.w / 2 - 0.45, block.z, Math.PI / 2);
+        }
+      } else {
+        // Wall blocks: mount flush tabletop stand signs spaced cleanly along the booth top
+        const count = Math.max(2, Math.round(longLen / 34));
+        for (let i = 0; i < count; i++) {
+          const frac = (i + 0.5) / count - 0.5;
+          if (isLongAlongZ) {
+            mountStand(block.x, block.z + frac * (block.d - 8), Math.PI / 2);
+          } else {
+            mountStand(block.x + frac * (block.w - 8), block.z, 0);
+          }
+        }
       }
 
+      parent.add(blockGroup);
+
       this.boothVisuals.set(block.id, {
+        group: blockGroup,
         mesh,
-        pill,
-        basePillScale: { x: isWall ? 6.0 : 4.2, y: isWall ? 6.0 : 4.2 },
-        basePillY: height + 2.6,
-        sideMat,
-        baseColor,
+        pill: null,
+        highlightMats: [endMat, longMat, topMat],
         booth: block,
       });
     }
 
-    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) with Eye-Level 4-Wall Facade Signage! ---
+    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) with Eye-Level 4-Wall & Roof Signage (No floating pills!) ---
     const makeCorpWallTexture = (corp) => {
       const c = document.createElement('canvas');
       c.width = 512;
@@ -1067,7 +1158,7 @@ export class BigSightScene3D {
         height: 192,
         radius: 16,
       });
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.3 });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, color: '#ffffff', roughness: 0.3 });
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(corp.w, height, corp.d),
@@ -1080,29 +1171,11 @@ export class BigSightScene3D {
       parent.add(mesh);
       this.interactableMeshes.push(mesh);
 
-      const pill = this._makeLabelSprite(
-        [`${corp.code} ${corp.name}`],
-        {
-          bg: 'rgba(15, 23, 42, 0.90)',
-          border: corp.color,
-          fontSize: 28,
-          width: 380,
-          height: 76,
-          radius: 18,
-        },
-        17,
-        3.6
-      );
-      pill.position.set(corp.x, height + 3.8, corp.z);
-      parent.add(pill);
-
       this.boothVisuals.set(corp.id, {
+        group: mesh,
         mesh,
-        pill,
-        basePillScale: { x: 17, y: 3.6 },
-        basePillY: height + 3.8,
-        sideMat: wallMat,
-        baseColor: '#ffffff',
+        pill: null,
+        highlightMats: [wallMat, topMat],
         booth: { ...corp, boothType: 'corporate' },
       });
     }
@@ -1628,8 +1701,9 @@ export class BigSightScene3D {
     this.currentDay = day;
     for (const entry of this.boothVisuals.values()) {
       const absent = entry.booth.absentDays && entry.booth.absentDays.includes(day);
-      entry.mesh.visible = !absent;
-      entry.pill.visible = !absent;
+      if (entry.group) entry.group.visible = !absent;
+      else entry.mesh.visible = !absent;
+      if (entry.pill) entry.pill.visible = !absent;
     }
   }
 
@@ -1798,16 +1872,18 @@ export class BigSightScene3D {
     // Restore previous
     if (this.selectedBoothId && this.boothVisuals.has(this.selectedBoothId)) {
       const prev = this.boothVisuals.get(this.selectedBoothId);
-      prev.sideMat.color.set(prev.baseColor);
-      prev.sideMat.emissive.set('#000000');
-      prev.sideMat.emissiveIntensity = 0;
+      for (const m of prev.highlightMats || []) {
+        m.emissive.set('#000000');
+        m.emissiveIntensity = 0;
+      }
     }
     this.selectedBoothId = boothId;
     if (boothId && this.boothVisuals.has(boothId)) {
       const cur = this.boothVisuals.get(boothId);
-      cur.sideMat.color.set('#f43f5e');
-      cur.sideMat.emissive.set('#e11d48');
-      cur.sideMat.emissiveIntensity = 0.55;
+      for (const m of cur.highlightMats || []) {
+        m.emissive.set('#e11d48');
+        m.emissiveIntensity = 0.45;
+      }
     }
   }
 
@@ -2117,14 +2193,6 @@ export class BigSightScene3D {
   }
 
   _updateBoothPillsForMode(isFpv) {
-    for (const entry of this.boothVisuals.values()) {
-      const s = entry.basePillScale || { x: 4.2, y: 4.2 };
-      const factor = isFpv ? 0.38 : 1.0;
-      entry.pill.scale.set(s.x * factor, s.y * factor, 1);
-      entry.pill.position.y = (entry.basePillY ?? 4.7) + (isFpv ? 1.8 : 0);
-      entry.pill.material.depthTest = true;
-      entry.pill.renderOrder = isFpv ? 6 : 10;
-    }
     if (this.activePinGroup) {
       this.activePinGroup.scale.setScalar(isFpv ? 0.55 : 1.0);
     }
@@ -2506,22 +2574,8 @@ export class BigSightScene3D {
       if (p >= 1) this.camAnim = null;
     }
 
-    // 3. Distance-adaptive visibility for Booth Pills & Macro Hall Signs
+    // 3. Distance-adaptive visibility for Macro Hall Signs (Booth signage is physically printed/mounted on 3D models!)
     const camDist = this.fpv.active ? 75 : this.camera.position.distanceTo(this.controls.target);
-    const showBlockPills = this.fpv.active || camDist < 310;
-    const showCorpPills = this.fpv.active || camDist < 420;
-    for (const entry of this.boothVisuals.values()) {
-      const absent = entry.booth.absentDays && entry.booth.absentDays.includes(this.currentDay);
-      if (absent) {
-        entry.pill.visible = false;
-      } else if (this.fpv.active) {
-        // Only show nearby booth hanging signs in FPV so distant rooms don't clutter the skyline
-        const dToCam = entry.mesh.position.distanceTo(this.camera.position);
-        entry.pill.visible = dToCam < 115;
-      } else {
-        entry.pill.visible = entry.booth.boothType === 'corporate' ? showCorpPills : showBlockPills;
-      }
-    }
 
     const showAllFloors = this.floorFilter === 'ALL';
     const hasRoute = !!this.activeRoute;
