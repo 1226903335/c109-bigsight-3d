@@ -1,10 +1,21 @@
 /**
  * 3D Multi-Floor A* Pathfinder & Turn-by-Turn Instruction Generator
- * Supports dynamic attachment of any arbitrary start/end point (GPS, clicked point, or specific booth space).
+ * Supports dynamic attachment of any arbitrary start/end point (GPS, clicked point, or specific booth space),
+ * AND Comic Market directed crowd-control gates (open / one-way forward / one-way backward / closed).
  */
-import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID } from './venue-data.js';
+import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID, ACCESS_GATES } from './venue-data.js';
 
-// Build adjacency list once
+// Map every directed node pair "u->v" to its governing access gate (if any)
+const EDGE_GATE_MAP = new Map();
+for (const gate of ACCESS_GATES) {
+  if (!gate.edges) continue;
+  for (const [gFrom, gTo] of gate.edges) {
+    EDGE_GATE_MAP.set(`${gFrom}->${gTo}`, { gate, dir: 'forward' });
+    EDGE_GATE_MAP.set(`${gTo}->${gFrom}`, { gate, dir: 'backward' });
+  }
+}
+
+// Build directed adjacency list once (each half-edge knows its governing gate & direction)
 const ADJ = new Map();
 for (const id of Object.keys(NAV_NODES)) {
   ADJ.set(id, []);
@@ -28,8 +39,36 @@ for (const [uId, vId, mode] of NAV_EDGES) {
     mode === 'escalator' ? 1.35 :
     mode === 'outdoor' ? 1.05 : 1.0;
   const cost = baseDist * weightFactor + (mode === 'escalator' ? 12 : 0);
-  ADJ.get(uId).push({ to: vId, dist: baseDist, cost, mode });
-  ADJ.get(vId).push({ to: uId, dist: baseDist, cost, mode });
+
+  const fwdGate = EDGE_GATE_MAP.get(`${uId}->${vId}`) || null;
+  const bwdGate = EDGE_GATE_MAP.get(`${vId}->${uId}`) || null;
+
+  ADJ.get(uId).push({
+    to: vId,
+    dist: baseDist,
+    cost,
+    mode,
+    gateId: fwdGate ? fwdGate.gate.id : null,
+    gateDir: fwdGate ? fwdGate.dir : null,
+    gate: fwdGate ? fwdGate.gate : null,
+  });
+  ADJ.get(vId).push({
+    to: uId,
+    dist: baseDist,
+    cost,
+    mode,
+    gateId: bwdGate ? bwdGate.gate.id : null,
+    gateDir: bwdGate ? bwdGate.dir : null,
+    gate: bwdGate ? bwdGate.gate : null,
+  });
+}
+
+function isEdgeAllowed(edge, gateStates) {
+  if (!edge.gateId || !gateStates) return true;
+  const st = gateStates[edge.gateId] || 'open';
+  if (st === 'open') return true;
+  if (st === 'closed') return false;
+  return st === edge.gateDir;
 }
 
 /**
@@ -216,6 +255,7 @@ function pruneCollinearBacktracks(points, segments) {
           to: s2.to,
           mode: s1.mode,
           dist: dist3D(s1.from, s2.to),
+          gateMeta: s1.gateMeta || s2.gateMeta || null,
         };
         pts.splice(i + 1, 1);
         segs.splice(i, 2, merged);
@@ -228,28 +268,9 @@ function pruneCollinearBacktracks(points, segments) {
 }
 
 /**
- * Compute shortest 3D multi-floor path between any start and end point:
- *   point = { x, z, floor: '1F'|'2F'|'4F', label, hallId?, nodeId? }
+ * Internal A* search using optional directed gateStates map (`null` = unrestricted physical graph)
  */
-export function findRoute(start, end) {
-  if (!start || !end) return null;
-
-  // Same hall & same floor shortcut (short direct walk inside hall)
-  if (
-    start.floor === end.floor &&
-    start.hallId &&
-    end.hallId &&
-    start.hallId === end.hallId
-  ) {
-    const directDist = Math.hypot(start.x - end.x, start.z - end.z);
-    const pts = [
-      { x: start.x, z: start.z, floor: start.floor, label: start.label || '起点' },
-      { x: end.x, z: end.z, floor: end.floor, label: end.label || '终点' },
-    ];
-    return formatRouteResult(pts, [{ from: pts[0], to: pts[1], mode: 'walk', dist: directDist }]);
-  }
-
-  // Build temporary virtual start/end connections
+function runAStar(start, end, gateStates = null) {
   const START_ID = '__START__';
   const END_ID = '__END__';
 
@@ -266,19 +287,18 @@ export function findRoute(start, end) {
 
   const getNeighbors = (id) => {
     if (id === START_ID) {
-      return startLinks.map((l) => ({ to: l.node.id, dist: l.rawDist, cost: l.rawDist, mode: 'walk' }));
+      return startLinks.map((l) => ({ to: l.node.id, dist: l.rawDist, cost: l.rawDist, mode: 'walk', gateId: null, gateDir: null, gate: null }));
     }
-    const base = ADJ.get(id) || [];
+    const base = (ADJ.get(id) || []).filter((e) => isEdgeAllowed(e, gateStates));
     const endMatch = endLinks.find((l) => l.node.id === id);
     if (endMatch) {
-      return [...base, { to: END_ID, dist: endMatch.rawDist, cost: endMatch.rawDist, mode: 'walk' }];
+      return [...base, { to: END_ID, dist: endMatch.rawDist, cost: endMatch.rawDist, mode: 'walk', gateId: null, gateDir: null, gate: null }];
     }
     return base;
   };
 
   const getNode = (id) => (id === START_ID ? startNode : id === END_ID ? endNode : NAV_NODES[id]);
 
-  // A* Search
   const openSet = new Set([START_ID]);
   const cameFrom = new Map();
   const edgeUsed = new Map();
@@ -297,7 +317,6 @@ export function findRoute(start, end) {
     }
 
     if (current === END_ID) {
-      // Reconstruct path
       const ids = [];
       let cur = END_ID;
       while (cur) {
@@ -307,9 +326,14 @@ export function findRoute(start, end) {
 
       const rawPoints = [];
       const segments = [];
+      const traversedGates = [];
       for (let i = 0; i < ids.length; i++) {
         const n = getNode(ids[i]);
-        // Skip near-duplicate consecutive coordinates on the same floor
+        const edge = edgeUsed.get(ids[i]);
+        if (edge && edge.gate) {
+          traversedGates.push({ gate: edge.gate, dir: edge.gateDir });
+        }
+
         const prev = rawPoints[rawPoints.length - 1];
         if (prev && prev.floor === n.floor && Math.hypot(prev.x - n.x, prev.z - n.z) < 1.2) {
           if (i === ids.length - 1) rawPoints[rawPoints.length - 1] = n;
@@ -327,9 +351,16 @@ export function findRoute(start, end) {
         };
         if (rawPoints.length > 0) {
           const prevPt = rawPoints[rawPoints.length - 1];
-          const edge = edgeUsed.get(ids[i]);
+          const gateMeta = edge && edge.gate
+            ? {
+                gate: edge.gate,
+                dir: edge.gateDir,
+                status: gateStates ? (gateStates[edge.gate.id] || 'open') : 'open',
+              }
+            : null;
           const expanded = expandHallAisleSegment(prevPt, ptObj, edge?.mode || 'walk');
           for (const seg of expanded) {
+            seg.gateMeta = gateMeta;
             segments.push(seg);
             if (seg.to !== ptObj) rawPoints.push(seg.to);
           }
@@ -338,7 +369,9 @@ export function findRoute(start, end) {
       }
 
       const cleaned = pruneCollinearBacktracks(rawPoints, segments);
-      return formatRouteResult(cleaned.points, cleaned.segments);
+      const res = formatRouteResult(cleaned.points, cleaned.segments);
+      res.traversedGates = traversedGates;
+      return res;
     }
 
     openSet.delete(current);
@@ -357,6 +390,117 @@ export function findRoute(start, end) {
   }
 
   return null;
+}
+
+/**
+ * Compute shortest 3D multi-floor path between any start and end point,
+ * respecting active Comiket one-way & closed gate restrictions!
+ *   point = { x, z, floor: '1F'|'2F'|'4F', label, hallId?, nodeId? }
+ *   gateStates = { [gateId]: 'open' | 'forward' | 'backward' | 'closed' } | null
+ */
+export function findRoute(start, end, gateStates = null) {
+  if (!start || !end) return null;
+
+  // Same hall & same floor shortcut (short direct walk inside hall)
+  if (
+    start.floor === end.floor &&
+    start.hallId &&
+    end.hallId &&
+    start.hallId === end.hallId
+  ) {
+    const directDist = Math.hypot(start.x - end.x, start.z - end.z);
+    const pts = [
+      { x: start.x, z: start.z, floor: start.floor, label: start.label || '起点' },
+      { x: end.x, z: end.z, floor: end.floor, label: end.label || '终点' },
+    ];
+    const res = formatRouteResult(pts, [{ from: pts[0], to: pts[1], mode: 'walk', dist: directDist }]);
+    res.extraDist = 0;
+    res.usedOneWayGates = [];
+    res.bypassedGates = [];
+    return res;
+  }
+
+  const route = runAStar(start, end, gateStates);
+  const hasRestrictions =
+    gateStates && Object.values(gateStates).some((st) => st && st !== 'open');
+
+  if (!route) {
+    if (hasRestrictions) {
+      const freeRoute = runAStar(start, end, null);
+      if (freeRoute) {
+        const seen = new Set();
+        const blockingGates = [];
+        for (const tg of freeRoute.traversedGates || []) {
+          const st = gateStates[tg.gate.id] || 'open';
+          if (st === 'closed' || (st !== 'open' && st !== tg.dir)) {
+            if (!seen.has(tg.gate.id)) {
+              seen.add(tg.gate.id);
+              blockingGates.push({
+                gate: tg.gate,
+                status: st,
+                neededDir: tg.dir,
+              });
+            }
+          }
+        }
+        return {
+          unreachable: true,
+          blockingGates,
+          freeRouteDist: freeRoute.totalDist,
+          points: [],
+          segments: [],
+          steps: [],
+          totalDist: 0,
+        };
+      }
+    }
+    return null;
+  }
+
+  // Deduplicate active one-way gates actually traversed on this route
+  const usedOneWayGates = [];
+  const seenUsed = new Set();
+  if (gateStates) {
+    for (const tg of route.traversedGates || []) {
+      const st = gateStates[tg.gate.id] || 'open';
+      if ((st === 'forward' || st === 'backward') && !seenUsed.has(tg.gate.id)) {
+        seenUsed.add(tg.gate.id);
+        usedOneWayGates.push({
+          gate: tg.gate,
+          status: st,
+          label: st === 'forward' ? tg.gate.forwardLabel : tg.gate.backwardLabel,
+        });
+      }
+    }
+  }
+
+  // Compare against unconstrained shortest route to report detour distance & bypassed gates!
+  let extraDist = 0;
+  const bypassedGates = [];
+  if (hasRestrictions) {
+    const freeRoute = runAStar(start, end, null);
+    if (freeRoute) {
+      extraDist = Math.max(0, route.totalDist - freeRoute.totalDist);
+      const seenBypassed = new Set();
+      for (const tg of freeRoute.traversedGates || []) {
+        const st = gateStates[tg.gate.id] || 'open';
+        if (st === 'closed' || (st !== 'open' && st !== tg.dir)) {
+          if (!seenBypassed.has(tg.gate.id)) {
+            seenBypassed.add(tg.gate.id);
+            bypassedGates.push({
+              gate: tg.gate,
+              status: st,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  route.extraDist = extraDist;
+  route.usedOneWayGates = usedOneWayGates;
+  route.bypassedGates = bypassedGates;
+  return route;
 }
 
 /**
@@ -408,12 +552,18 @@ function formatRouteResult(points, segments) {
       text = `步行前往 ${toLabel}${jpHint}`;
     }
 
+    const gateTag =
+      seg.gateMeta && (seg.gateMeta.status === 'forward' || seg.gateMeta.status === 'backward')
+        ? (seg.gateMeta.status === 'forward' ? seg.gateMeta.gate.forwardLabel : seg.gateMeta.gate.backwardLabel)
+        : '';
+
     // Merge consecutive identical-mode moving_walk steps so Galleria doesn't spam 4 lines
     const prevStep = steps[steps.length - 1];
     if (prevStep && prevStep.icon === 'moving' && icon === 'moving') {
       prevStep.dist += seg.dist;
       prevStep.text = `沿自动步道直行至 ${toLabel}${jpHint}`;
       prevStep.point = seg.to;
+      if (gateTag && !prevStep.gateTag) prevStep.gateTag = gateTag;
     } else {
       steps.push({
         icon,
@@ -421,6 +571,7 @@ function formatRouteResult(points, segments) {
         dist: seg.dist,
         floor: seg.to.floor,
         point: seg.to,
+        gateTag,
       });
     }
   }

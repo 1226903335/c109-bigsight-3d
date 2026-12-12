@@ -16,6 +16,7 @@ import {
   CIRCLE_BLOCKS,
   CORPORATE_BOOTHS,
   LANDMARKS,
+  ACCESS_GATES,
 } from './venue-data.js';
 
 export class BigSightScene3D {
@@ -91,6 +92,9 @@ export class BigSightScene3D {
     this.groundPickPlanes = [];
     this.hallVisuals = new Map();
     this.boothVisuals = new Map();
+    this.gateVisuals = new Map();
+    this.showAllGates = false;
+    this._tmpGatePos = new THREE.Vector3();
     this.hallLabels = [];
     this.landmarkLabels = [];
     this.roofShells = [];
@@ -108,6 +112,7 @@ export class BigSightScene3D {
     this._buildHalls();
     this._buildBooths();
     this._buildLandmarks();
+    this._buildAccessGates();
     this._buildExplodeGuides();
     this._buildUserMarker();
     this._bindEvents();
@@ -1008,6 +1013,198 @@ export class BigSightScene3D {
   }
 
   /**
+   * Build 3D Crowd-Control Access Gate markers (Closed Barriers, One-Way Arrows, Clickable Pills)
+   */
+  _makeGateBadgeTexture(text, bg, border) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 72;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 5;
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(r + 4, 4);
+    ctx.lineTo(c.width - r - 4, 4);
+    ctx.quadraticCurveTo(c.width - 4, 4, c.width - 4, r + 4);
+    ctx.lineTo(c.width - 4, c.height - r - 4);
+    ctx.quadraticCurveTo(c.width - 4, c.height - 4, c.width - r - 4, c.height - 4);
+    ctx.lineTo(r + 4, c.height - 4);
+    ctx.quadraticCurveTo(4, c.height - 4, 4, c.height - r - 4);
+    ctx.lineTo(4, r + 4);
+    ctx.quadraticCurveTo(4, 4, r + 4, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px "Noto Sans SC", "Hiragino Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.width / 2, c.height / 2 + 1);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _makeBarrierStripeTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#fef08a';
+    for (let x = -64; x < 320; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 64);
+      ctx.lineTo(x + 18, 64);
+      ctx.lineTo(x + 42, 0);
+      ctx.lineTo(x + 24, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _buildAccessGates() {
+    const barrierTex = this._makeBarrierStripeTexture();
+
+    for (const gate of ACCESS_GATES) {
+      const parent = this.floorGroups[gate.floor] || this.floorGroups['1F'];
+      const group = new THREE.Group();
+      group.position.set(gate.x, 0.9, gate.z);
+
+      const dirX = gate.dirVec?.x ?? 0;
+      const dirZ = gate.dirVec?.z ?? 1;
+      const baseYaw = Math.atan2(dirX, dirZ);
+
+      // 1. Sealed barrier bar (perpendicular to passage direction)
+      const barrierMat = new THREE.MeshStandardMaterial({
+        map: barrierTex,
+        emissive: '#ef4444',
+        emissiveIntensity: 0.28,
+        roughness: 0.45,
+      });
+      const barWidth = gate.id === 'gate_east456_sealed' ? 62 : 11;
+      const barrierMesh = new THREE.Mesh(new THREE.BoxGeometry(barWidth, 2.2, 1.8), barrierMat);
+      barrierMesh.position.y = 1.4;
+      barrierMesh.rotation.y = baseYaw;
+      group.add(barrierMesh);
+
+      // 2. One-way 3D directional arrow (stem + cone pointing along +Z in local coords, rotated by yaw)
+      const arrowGroup = new THREE.Group();
+      arrowGroup.position.y = 1.5;
+      const arrowMat = new THREE.MeshStandardMaterial({
+        color: '#0ea5e9',
+        emissive: '#0284c7',
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+      });
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 5.4), arrowMat);
+      stem.position.z = -1.6;
+      arrowGroup.add(stem);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(2.7, 4.4, 4), arrowMat);
+      head.rotation.x = Math.PI / 2;
+      head.rotation.y = Math.PI / 4;
+      head.position.z = 2.6;
+      arrowGroup.add(head);
+      group.add(arrowGroup);
+
+      // 3. Open subtle green ring (shown only when user enables "show all gates")
+      const openRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 3.5, 20),
+        new THREE.MeshBasicMaterial({ color: '#10b981', transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      openRing.rotation.x = -Math.PI / 2;
+      openRing.position.y = 0.5;
+      group.add(openRing);
+
+      // 4. Floating clickable pill sprite
+      const pillMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false });
+      const pill = new THREE.Sprite(pillMat);
+      pill.position.set(0, 7.6, 0);
+      pill.scale.set(17, 4.8, 1);
+      pill.renderOrder = 24;
+      group.add(pill);
+
+      // 5. Generous invisible hit sphere for easy clicking/tapping on mobile & desktop
+      const hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(5.8, 10, 10),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })
+      );
+      hitMesh.position.y = 4.6;
+      hitMesh.userData = { kind: 'gate', gate };
+      group.add(hitMesh);
+      this.interactableMeshes.push(hitMesh);
+
+      parent.add(group);
+      this.gateVisuals.set(gate.id, {
+        gate,
+        group,
+        barrierMesh,
+        arrowGroup,
+        arrowMat,
+        openRing,
+        pill,
+        pillMat,
+        baseYaw,
+        status: 'open',
+      });
+    }
+  }
+
+  /**
+   * Update 3D gate visuals when Comiket traffic phase or individual gate states change
+   */
+  updateAccessGates(gateStates, showAllGates = this.showAllGates) {
+    this.showAllGates = showAllGates;
+    for (const [id, entry] of this.gateVisuals.entries()) {
+      const status = gateStates[id] || 'open';
+      entry.status = status;
+
+      const visible = status !== 'open' || showAllGates;
+      entry.group.visible = visible;
+      if (!visible) continue;
+
+      entry.barrierMesh.visible = status === 'closed';
+      entry.arrowGroup.visible = status === 'forward' || status === 'backward';
+      entry.openRing.visible = status === 'open';
+
+      let badgeText = '⇄ 双向';
+      let bg = 'rgba(5, 150, 105, 0.90)';
+      let border = '#6ee7b7';
+
+      if (status === 'closed') {
+        badgeText = entry.gate.locked ? '⛔ 改修封锁' : '⛔ 封死禁行';
+        bg = 'rgba(220, 38, 38, 0.94)';
+        border = '#fecaca';
+      } else if (status === 'forward') {
+        entry.arrowGroup.rotation.y = entry.baseYaw;
+        entry.arrowMat.color.set('#0ea5e9');
+        entry.arrowMat.emissive.set('#0284c7');
+        badgeText = `➡️ ${entry.gate.shortForward || '正向单行'}`;
+        bg = 'rgba(2, 132, 199, 0.94)';
+        border = '#bae6fd';
+      } else if (status === 'backward') {
+        entry.arrowGroup.rotation.y = entry.baseYaw + Math.PI;
+        entry.arrowMat.color.set('#f59e0b');
+        entry.arrowMat.emissive.set('#d97706');
+        badgeText = `⬅️ ${entry.gate.shortBackward || '反向单行'}`;
+        bg = 'rgba(217, 119, 6, 0.94)';
+        border = '#fde68a';
+      }
+
+      if (entry.pillMat.map) entry.pillMat.map.dispose();
+      entry.pillMat.map = this._makeGateBadgeTexture(badgeText, bg, border);
+      entry.pillMat.needsUpdate = true;
+    }
+  }
+
+  /**
    * Vertical alignment dashed guide shafts shown during Exploded View
    * so users immediately grasp West 1-2 <-> West 3-4 and South 1-2 <-> South 3-4 vertical stacking!
    */
@@ -1814,12 +2011,15 @@ export class BigSightScene3D {
       const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
       const hits = this.raycaster.intersectObjects(visibleMeshes, false);
       if (hits.length > 0) {
-        // Prioritize booths & landmarks over hall floor slabs!
+        // Prioritize gates, booths & landmarks over hall floor slabs!
+        const gateHit = hits.find((h) => h.object.userData.kind === 'gate');
         const boothHit = hits.find((h) => h.object.userData.kind === 'booth');
         const lmHit = hits.find((h) => h.object.userData.kind === 'landmark');
-        const chosen = boothHit || lmHit || hits[0];
+        const chosen = gateHit || boothHit || lmHit || hits[0];
         const ud = chosen.object.userData;
-        if (ud.kind === 'booth' && this.callbacks.onSelectBooth) {
+        if (ud.kind === 'gate' && this.callbacks.onSelectGate) {
+          this.callbacks.onSelectGate(ud.gate);
+        } else if (ud.kind === 'booth' && this.callbacks.onSelectBooth) {
           this.callbacks.onSelectBooth(ud.booth);
         } else if (ud.kind === 'landmark' && this.callbacks.onSelectLandmark) {
           this.callbacks.onSelectLandmark(ud.landmark);
@@ -1847,7 +2047,8 @@ export class BigSightScene3D {
     const hits = this.raycaster.intersectObjects(visibleMeshes, false);
 
     if (hits.length > 0) {
-      const chosen = hits.find((h) => h.object.userData.kind === 'booth')
+      const chosen = hits.find((h) => h.object.userData.kind === 'gate')
+        || hits.find((h) => h.object.userData.kind === 'booth')
         || hits.find((h) => h.object.userData.kind === 'landmark')
         || hits[0];
       const ud = chosen.object.userData;
@@ -1940,6 +2141,27 @@ export class BigSightScene3D {
       const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
       item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.14;
       item.sprite.material.opacity = hallLabelOpacity;
+    }
+
+    // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills
+    for (const entry of this.gateVisuals.values()) {
+      if (!entry.group.visible) continue;
+      if (this.fpv.active) {
+        entry.group.getWorldPosition(this._tmpGatePos);
+        const d = this._tmpGatePos.distanceTo(this.camera.position);
+        entry.pill.visible = d < 110;
+        entry.pill.scale.set(9.5, 2.7, 1);
+        entry.pill.position.y = 5.4;
+        entry.pillMat.depthTest = true;
+      } else {
+        entry.pill.visible = entry.status !== 'open' ? camDist < 720 : camDist < 360;
+        entry.pill.scale.set(17, 4.8, 1);
+        entry.pill.position.y = 7.6;
+        entry.pillMat.depthTest = false;
+      }
+      if (entry.arrowGroup.visible) {
+        entry.arrowGroup.position.y = 1.55 + Math.sin(t * 4.2) * 0.25;
+      }
     }
 
     // 4. Animate Target Pin

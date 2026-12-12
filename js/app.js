@@ -11,6 +11,10 @@ import {
   ALL_BOOTHS,
   CIRCLE_BLOCKS,
   CORPORATE_BOOTHS,
+  ACCESS_GATES,
+  ACCESS_GATE_BY_ID,
+  TRAFFIC_PHASES,
+  buildGateStateMap,
   latLonToScene,
   sceneToLatLon,
   getSpacePositionInBlock,
@@ -21,6 +25,7 @@ import { BigSightScene3D } from './scene3d.js';
 import { IndoorPDREngine } from './pdr.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
+const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
 
 class C109App {
   constructor() {
@@ -61,6 +66,11 @@ class C109App {
       onHeading: (ev) => this._handlePDRHeading(ev),
     });
     this.checklist = this._loadChecklist();
+    const savedTraffic = this._loadTrafficState();
+    this.trafficPhase = savedTraffic.phase;
+    this.gateOverrides = savedTraffic.overrides;
+    this.showAllGates = false;
+    this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
 
     this._cacheDom();
     this._initScene();
@@ -68,6 +78,8 @@ class C109App {
     this._bindUI();
     this._applyDayUI(1);
     this._renderChecklist();
+    this._refreshTrafficUI();
+    this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
 
     // Initialize user marker at Entrance Plaza 2F so user immediately sees where they enter Big Sight
     this.scene3d.setUserPosition({
@@ -105,6 +117,15 @@ class C109App {
       navEndInput: document.getElementById('nav-end-input'),
       endSuggest: document.getElementById('end-suggest'),
       routePanel: document.getElementById('route-panel'),
+      routeBlockedBox: document.getElementById('route-blocked-box'),
+      trafficBadge: document.getElementById('traffic-badge'),
+      trafficDesc: document.getElementById('traffic-desc'),
+      trafficPhasePills: document.getElementById('traffic-phase-pills'),
+      btnToggleGates: document.getElementById('btn-toggle-gates'),
+      btnResetGates: document.getElementById('btn-reset-gates'),
+      gateListPanel: document.getElementById('gate-list-panel'),
+      chkShowAllGates: document.getElementById('chk-show-all-gates'),
+      gateListItems: document.getElementById('gate-list-items'),
       rtDist: document.getElementById('rt-dist'),
       rtNormal: document.getElementById('rt-normal'),
       rtCrowd: document.getElementById('rt-crowd'),
@@ -118,6 +139,8 @@ class C109App {
       inspSub: document.getElementById('insp-sub'),
       inspBody: document.getElementById('insp-body'),
       inspSpacePicker: document.getElementById('insp-space-picker'),
+      inspGateControls: document.getElementById('insp-gate-controls'),
+      inspActions: document.getElementById('insp-actions'),
       inspSpaceNum: document.getElementById('insp-space-num'),
       inspSpaceAb: document.getElementById('insp-space-ab'),
       checklistCount: document.getElementById('checklist-count'),
@@ -174,6 +197,7 @@ class C109App {
       onSelectHall: (hall) => this.inspectHall(hall),
       onSelectBooth: (booth) => this.inspectBooth(booth),
       onSelectLandmark: (lm) => this.inspectLandmark(lm),
+      onSelectGate: (gate) => this.inspectGate(gate),
       onPickLocation: (pt) => this._handleManualMapPick(pt),
       onCameraUpdate: (azimuth) => {
         // Compute screen rotation of True North vector (northX, northZ) relative to camera azimuth
@@ -534,6 +558,24 @@ class C109App {
       const t = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
       this._addChecklistItem(t.label, this.inspectedItem.saveNote || '');
       this._switchTab('list');
+    });
+
+    // Comiket Traffic / Access Gate Restrictions Controls
+    this.el.trafficPhasePills.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => this._setTrafficPhase(btn.dataset.phase));
+    });
+    this.el.btnToggleGates.addEventListener('click', () => {
+      const opening = this.el.gateListPanel.classList.toggle('hidden') === false;
+      this.el.btnToggleGates.classList.toggle('active', opening);
+      if (opening) this._renderGateList();
+    });
+    this.el.btnResetGates.addEventListener('click', () => {
+      this.gateOverrides = {};
+      this._applyGateStatesAndReroute();
+    });
+    this.el.chkShowAllGates.addEventListener('change', () => {
+      this.showAllGates = this.el.chkShowAllGates.checked;
+      this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
     });
 
     // Checklist Actions
@@ -996,6 +1038,11 @@ class C109App {
     } else if (info.kind === 'hall') {
       const h = HALL_BY_ID[info.hallId];
       html = `<strong>${h.name} (${h.jpName})</strong><br/>${h.floor} · ${h.blockRange}`;
+    } else if (info.kind === 'gate') {
+      const g = info.gate;
+      const st = this.gateStates[g.id] || 'open';
+      const stTxt = this._formatGateStatusText(g, st);
+      html = `<strong>🚧 ${g.name}</strong><br/>当前：${stTxt} · 点击切换`;
     } else if (info.kind === 'landmark') {
       html = `<strong>${info.landmark.name}</strong><br/>${info.landmark.jpName}`;
     }
@@ -1033,6 +1080,8 @@ class C109App {
       <div style="color:var(--text-muted)">${hall.notes}</div>
     `;
     this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspGateControls.classList.add('hidden');
+    this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
   }
 
@@ -1102,6 +1151,8 @@ class C109App {
       }
     }
 
+    this.el.inspGateControls.classList.add('hidden');
+    this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
   }
 
@@ -1125,6 +1176,210 @@ class C109App {
     this.el.inspSub.textContent = lm.jpName;
     this.el.inspBody.innerHTML = `<p>${lm.desc}</p>`;
     this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspGateControls.classList.add('hidden');
+    this.el.inspActions.classList.remove('hidden');
+    this.el.inspector.classList.remove('hidden');
+  }
+
+  // ==================== COMIKET ACCESS GATES & TRAFFIC CONTROL ====================
+
+  _loadTrafficState() {
+    try {
+      const raw = localStorage.getItem(TRAFFIC_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const phase = TRAFFIC_PHASES[parsed.phase] ? parsed.phase : 'peak';
+        const overrides = parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {};
+        return { phase, overrides };
+      }
+    } catch { /* ignore */ }
+    return { phase: 'peak', overrides: {} };
+  }
+
+  _saveTrafficState() {
+    try {
+      localStorage.setItem(
+        TRAFFIC_STORAGE_KEY,
+        JSON.stringify({ phase: this.trafficPhase, overrides: this.gateOverrides })
+      );
+    } catch { /* ignore */ }
+  }
+
+  _formatGateStatusText(gate, status) {
+    if (status === 'closed') return gate.locked ? '⛔ 改修封锁' : '⛔ 封死禁行';
+    if (status === 'forward') return `➡️ ${gate.forwardLabel}`;
+    if (status === 'backward') return `⬅️ ${gate.backwardLabel}`;
+    return '🟢 双向通行';
+  }
+
+  _setTrafficPhase(phaseId) {
+    if (!TRAFFIC_PHASES[phaseId]) return;
+    this.trafficPhase = phaseId;
+    this.gateOverrides = {};
+    this._applyGateStatesAndReroute();
+  }
+
+  _setGateOverride(gateId, nextStatus) {
+    const gate = ACCESS_GATE_BY_ID[gateId];
+    if (!gate || gate.locked) return;
+    const phaseDefault = (TRAFFIC_PHASES[this.trafficPhase]?.states || {})[gateId] || 'open';
+    if (nextStatus === phaseDefault) {
+      delete this.gateOverrides[gateId];
+    } else {
+      this.gateOverrides[gateId] = nextStatus;
+    }
+    this._applyGateStatesAndReroute();
+  }
+
+  _applyGateStatesAndReroute() {
+    this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
+    this._saveTrafficState();
+    this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
+    this._refreshTrafficUI();
+    if (!this.el.gateListPanel.classList.contains('hidden')) {
+      this._renderGateList();
+    }
+    if (this.inspectedItem && this.inspectedItem.kind === 'gate') {
+      this.inspectGate(this.inspectedItem.data);
+    }
+    if (this.activeTarget) {
+      this.navigateToTarget(this.activeTarget, false);
+    }
+  }
+
+  _refreshTrafficUI() {
+    const phase = TRAFFIC_PHASES[this.trafficPhase] || TRAFFIC_PHASES.peak;
+    const overrideCount = Object.keys(this.gateOverrides).length;
+    const restrictedCount = ACCESS_GATES.filter((g) => (this.gateStates[g.id] || 'open') !== 'open').length;
+
+    this.el.trafficPhasePills.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.phase === this.trafficPhase);
+    });
+
+    this.el.trafficBadge.className = `status-pill ${
+      restrictedCount <= 1 ? 'live' : overrideCount > 0 ? 'sim' : 'warn'
+    }`;
+    this.el.trafficBadge.textContent =
+      overrideCount > 0
+        ? `自定义 · ${restrictedCount}处受限`
+        : `${phase.name} · ${restrictedCount}处受限`;
+
+    this.el.trafficDesc.textContent = phase.desc;
+    this.el.btnResetGates.classList.toggle('hidden', overrideCount === 0);
+  }
+
+  _renderGateList() {
+    const container = this.el.gateListItems;
+    container.innerHTML = '';
+
+    const groups = new Map();
+    for (const g of ACCESS_GATES) {
+      if (!groups.has(g.area)) groups.set(g.area, []);
+      groups.get(g.area).push(g);
+    }
+
+    for (const [area, gates] of groups.entries()) {
+      const grpEl = document.createElement('div');
+      const head = document.createElement('div');
+      head.className = 'gate-group-head';
+      head.textContent = area;
+      grpEl.appendChild(head);
+
+      for (const g of gates) {
+        const st = this.gateStates[g.id] || 'open';
+        const row = document.createElement('div');
+        row.className = 'gate-row';
+
+        const top = document.createElement('div');
+        top.className = 'gate-row-top';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'gate-row-name';
+        nameEl.textContent = `${g.name} (${g.floor})`;
+        nameEl.title = '点击定位到 3D 地图该出入口';
+        nameEl.addEventListener('click', () => {
+          this._ensureFloorVisible(g.floor);
+          this.inspectGate(g);
+          this.scene3d.focusPoint(g.x, g.z, g.floor, 55);
+          this.el.sidebar.classList.remove('open');
+        });
+        const badge = document.createElement('span');
+        badge.className = `gate-row-status ${st}`;
+        badge.textContent =
+          st === 'closed' ? (g.locked ? '改修封锁' : '封死') :
+          st === 'forward' ? (g.shortForward || '正向') :
+          st === 'backward' ? (g.shortBackward || '反向') : '双向';
+        top.appendChild(nameEl);
+        top.appendChild(badge);
+        row.appendChild(top);
+
+        const seg = document.createElement('div');
+        seg.className = 'gate-seg-btns';
+        const opts = [
+          { st: 'open', lbl: '双向' },
+          { st: 'forward', lbl: g.shortForward || '正向' },
+          { st: 'backward', lbl: g.shortBackward || '反向' },
+          { st: 'closed', lbl: '封死' },
+        ];
+        for (const o of opts) {
+          const btn = document.createElement('button');
+          btn.dataset.st = o.st;
+          btn.textContent = o.lbl;
+          btn.classList.toggle('active', st === o.st);
+          if (g.locked) btn.disabled = true;
+          btn.addEventListener('click', () => this._setGateOverride(g.id, o.st));
+          seg.appendChild(btn);
+        }
+        row.appendChild(seg);
+        grpEl.appendChild(row);
+      }
+
+      container.appendChild(grpEl);
+    }
+  }
+
+  inspectGate(gate) {
+    this.scene3d.highlightBooth(null);
+    const st = this.gateStates[gate.id] || 'open';
+    this.inspectedItem = { kind: 'gate', data: gate };
+
+    const badgeColors = {
+      open: '#10b981',
+      forward: '#0284c7',
+      backward: '#d97706',
+      closed: '#dc2626',
+    };
+    this.el.inspBadge.textContent = `${gate.floor} · 通行管制闸门`;
+    this.el.inspBadge.style.background = badgeColors[st] || '#dc2626';
+    this.el.inspTitle.textContent = `🚧 ${gate.name}`;
+    this.el.inspSub.textContent = `${gate.jp} · 当前：${this._formatGateStatusText(gate, st)}`;
+    this.el.inspBody.innerHTML = `<p style="color:var(--text-muted)">${gate.note}</p>`;
+
+    this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspActions.classList.add('hidden');
+    this.el.inspGateControls.innerHTML = '';
+
+    if (gate.locked) {
+      this.el.inspGateControls.innerHTML =
+        `<div style="grid-column:1/-1;font-size:11.5px;font-weight:700;color:#dc2626;padding:6px 8px;background:rgba(220,38,38,0.1);border-radius:8px;">🔒 东4–6馆改修施工期间物理封死，无法手动解锁</div>`;
+    } else {
+      const choices = [
+        { st: 'open', lbl: '🟢 双向通行' },
+        { st: 'forward', lbl: `🔵 ${gate.forwardLabel}` },
+        { st: 'backward', lbl: `🟠 ${gate.backwardLabel}` },
+        { st: 'closed', lbl: '🔴 封死禁行' },
+      ];
+      for (const ch of choices) {
+        const btn = document.createElement('button');
+        btn.className = 'insp-gate-btn';
+        btn.dataset.st = ch.st;
+        btn.textContent = ch.lbl;
+        btn.classList.toggle('active', st === ch.st);
+        btn.addEventListener('click', () => this._setGateOverride(gate.id, ch.st));
+        this.el.inspGateControls.appendChild(btn);
+      }
+    }
+
+    this.el.inspGateControls.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
   }
 
@@ -1907,12 +2162,58 @@ class C109App {
       this.scene3d.highlightBooth(null);
     }
 
-    const route = findRoute(this.userPos, target);
+    const route = findRoute(this.userPos, target, this.gateStates);
     if (!route) {
+      this.el.routeBlockedBox.classList.add('hidden');
       this._flashGpsStatus('warn', '未能计算出可行路径，请重新选择起点或终点。');
       return;
     }
 
+    if (route.unreachable) {
+      this.activeRoute = null;
+      this.scene3d.clearRoute();
+      this.scene3d.showTargetPin({
+        x: target.x,
+        z: target.z,
+        floor: target.floor,
+        title: target.label,
+        subtitle: '⛔ 当前管制下不可达',
+      });
+      this.el.routePanel.classList.add('hidden');
+      const phaseName = TRAFFIC_PHASES[this.trafficPhase]?.name || '当前管制';
+      const blockers = route.blockingGates || [];
+      const blockerHtml = blockers
+        .map((b) => `<li><strong>${b.gate.name}</strong>：${this._formatGateStatusText(b.gate, b.status)}</li>`)
+        .join('');
+      this.el.routeBlockedBox.innerHTML = `
+        <strong>⛔ 当前「${phaseName}」管制下无法到达 ${target.label}</strong>
+        <ul class="route-blocked-list">${blockerHtml || '<li>通往该区域的出入口均处于封锁或反向单行状态</li>'}</ul>
+        <div class="route-blocked-actions">
+          <button id="btn-unlock-blockers" class="btn-primary compact">🔓 临时放开受阻通道</button>
+          ${this.trafficPhase !== 'afternoon' && this.trafficPhase !== 'free'
+            ? `<button id="btn-switch-afternoon" class="btn-secondary compact">☀️ 切至午后缓和期</button>`
+            : ''}
+        </div>
+      `;
+      this.el.routeBlockedBox.classList.remove('hidden');
+
+      const btnUnlock = document.getElementById('btn-unlock-blockers');
+      if (btnUnlock) {
+        btnUnlock.addEventListener('click', () => {
+          for (const b of blockers) {
+            if (!b.gate.locked) this.gateOverrides[b.gate.id] = 'open';
+          }
+          this._applyGateStatesAndReroute();
+        });
+      }
+      const btnAft = document.getElementById('btn-switch-afternoon');
+      if (btnAft) {
+        btnAft.addEventListener('click', () => this._setTrafficPhase('afternoon'));
+      }
+      return;
+    }
+
+    this.el.routeBlockedBox.classList.add('hidden');
     this.activeRoute = route;
     this.scene3d.renderRoute(route);
     this.scene3d.showTargetPin({
@@ -1928,11 +2229,30 @@ class C109App {
     this.el.rtNormal.textContent = `约 ${route.normalMin} 分`;
     this.el.rtCrowd.textContent = `约 ${route.crowdMin} 分`;
 
+    const warnings = [];
+    const phaseName = TRAFFIC_PHASES[this.trafficPhase]?.name || '当前管制';
+    if (route.bypassedGates && route.bypassedGates.length > 0) {
+      const names = route.bypassedGates
+        .slice(0, 3)
+        .map((b) => `${b.gate.name}(${b.status === 'closed' ? '封锁' : '单向'})`)
+        .join('、');
+      const detourTxt = route.extraDist > 5 ? `，自动绕行 +${route.extraDist} m` : '';
+      warnings.push(`🚧 已按「${phaseName}」避开：${names}${detourTxt}。`);
+    } else if (route.usedOneWayGates && route.usedOneWayGates.length > 0) {
+      const names = route.usedOneWayGates
+        .slice(0, 2)
+        .map((u) => `${u.gate.name}(${u.status === 'forward' ? u.gate.shortForward : u.gate.shortBackward})`)
+        .join('、');
+      warnings.push(`➡️ 路线含单行通道：${names}（请注意现场引导牌）。`);
+    }
     if (route.crossesEastWest) {
-      this.el.rtWarning.textContent = '⚠️ 跨东西馆移动：C109期间东4–6馆闭馆，东画廊与2F北连廊高峰期极拥挤，建议预留 15–20 分钟！';
-      this.el.rtWarning.classList.remove('hidden');
-    } else if (route.floorChanges > 0) {
-      this.el.rtWarning.textContent = `↕️ 本路线包含 ${route.floorChanges} 次跨楼层换乘（可开启顶部「分层展开」查看立体扶梯路线）。`;
+      warnings.push('⚠️ 跨东西馆移动：C109期间东4–6馆闭馆，东画廊与2F北连廊高峰期极拥挤，建议预留 15–20 分钟！');
+    } else if (route.floorChanges > 0 && warnings.length === 0) {
+      warnings.push(`↕️ 本路线包含 ${route.floorChanges} 次跨楼层换乘（可开启顶部「分层展开」查看立体扶梯路线）。`);
+    }
+
+    if (warnings.length > 0) {
+      this.el.rtWarning.textContent = warnings.join(' ');
       this.el.rtWarning.classList.remove('hidden');
     } else {
       this.el.rtWarning.classList.add('hidden');
@@ -1956,6 +2276,7 @@ class C109App {
         <span class="step-ico">${iconMap[s.icon] || '👣'}</span>
         <div>
           <div>${s.text}</div>
+          ${s.gateTag ? `<span class="step-gate-badge">🚧 ${s.gateTag}</span>` : ''}
           <span class="step-meta">约 ${Math.max(1, Math.round(s.dist))} m · ${s.floor}</span>
         </div>
       `;
@@ -1988,6 +2309,7 @@ class C109App {
     this.scene3d.clearRoute();
     this.scene3d.clearTargetPin();
     this.el.routePanel.classList.add('hidden');
+    this.el.routeBlockedBox.classList.add('hidden');
   }
 
   // ==================== FIRST-PERSON (FPV) ROUTE GUIDANCE ====================
