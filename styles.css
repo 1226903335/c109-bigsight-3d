@@ -2342,35 +2342,67 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
 }
 
 @media (max-width: 720px) {
+  .fpv-turn-card {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .fpv-turn-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 19px;
+  }
+  .fpv-turn-top {
+    gap: 5px;
+    margin-bottom: 2px;
+  }
+  .fpv-seg-dist {
+    font-size: 11.5px;
+  }
+  .fpv-rem-meta {
+    margin-left: 0;
+    font-size: 10.5px;
+  }
+  .fpv-turn-text {
+    font-size: 13.5px;
+  }
+  .fpv-turn-sub {
+    font-size: 10.5px;
+  }
+  .fpv-exit-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
   .fpv-minimap-wrap {
-    bottom: 164px;
+    bottom: 122px;
     width: 142px;
   }
   .fpv-nearby-sheet {
-    bottom: 164px;
-    max-height: 42vh;
+    bottom: 122px;
+    max-height: 44vh;
   }
   .fpv-dock {
-    padding: 7px 8px;
+    padding: 6px 6px 5px;
     bottom: 8px;
-    gap: 5px;
+    gap: 4px;
   }
   .fpv-dock-row {
-    gap: 5px;
+    gap: 4px;
   }
   .fpv-ctl {
-    padding: 5px 7px;
-    font-size: 11px;
+    padding: 4.5px 5.5px;
+    font-size: 10.5px;
+    border-radius: 7px;
   }
   .fpv-ctl.primary {
     min-width: auto;
   }
   .fpv-floor-pills button {
-    padding: 4px 6px;
-    font-size: 10.5px;
+    padding: 3.5px 5px;
+    font-size: 10px;
   }
   .fpv-dock-hint {
-    font-size: 9.5px;
-    margin-top: 2px;
+    font-size: 9px;
+    margin-top: 1px;
   }
 }
