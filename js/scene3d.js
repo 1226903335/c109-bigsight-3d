@@ -44,6 +44,7 @@ export class BigSightScene3D {
     this.routeBeads = [];
     this.routeChevrons = [];
     this.routeCurve = null;
+    this.routeXRayTex = null;
 
     // First-Person View (FPV) navigation camera state
     this.fpv = {
@@ -97,6 +98,7 @@ export class BigSightScene3D {
     this._tmpGatePos = new THREE.Vector3();
     this.hallLabels = [];
     this.landmarkLabels = [];
+    this.macroLabels = [];
     this.roofShells = [];
 
     this.raycaster = new THREE.Raycaster();
@@ -375,6 +377,7 @@ export class BigSightScene3D {
     );
     eastQueueLbl.position.set(780, 14, -80);
     this.staticGroup.add(eastQueueLbl);
+    this.macroLabels.push(eastQueueLbl);
 
     // Symbol Promenade Park (西南待机列)
     const westQueue = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), parkMat);
@@ -389,6 +392,7 @@ export class BigSightScene3D {
     );
     westQueueLbl.position.set(-140, 14, -280);
     this.staticGroup.add(westQueueLbl);
+    this.macroLabels.push(westQueueLbl);
 
     // Elevated Yurikamome Monorail Viaduct
     const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65, metalness: 0.2 });
@@ -488,15 +492,16 @@ export class BigSightScene3D {
       towerGroup.add(cap);
     }
 
-    // Conference Tower label
+    // Conference Tower label (compact & automatically dimmed during active route navigation)
     const confLabel = this._makeLabelSprite(
       ['会议栋 (倒金字塔)', '1F女子更衣室 · 6F男子更衣室'],
       { bg: 'rgba(15, 23, 42, 0.86)', border: '#94a3b8', fontSize: 28, subFontSize: 19 },
-      54,
-      16
+      42,
+      12
     );
-    confLabel.position.set(0, 72, 0);
+    confLabel.position.set(0, 69, 0);
     towerGroup.add(confLabel);
+    this.macroLabels.push(confLabel);
 
     this.staticGroup.add(towerGroup);
   }
@@ -1512,11 +1517,34 @@ export class BigSightScene3D {
     this._rebuildRouteMeshes();
   }
 
+  _makeRouteXRayTexture(repeatCount = 24) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 16);
+    // Crisp glowing dashed X-Ray stripe so occluded behind-wall route segments are instantly legible!
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.95)';
+    ctx.fillRect(0, 0, 78, 16);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.42)';
+    ctx.fillRect(78, 0, 50, 16);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(8, repeatCount), 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   _rebuildRouteMeshes() {
     while (this.routeGroup.children.length > 0) {
       const c = this.routeGroup.children[0];
       if (c.geometry) c.geometry.dispose();
       this.routeGroup.remove(c);
+    }
+    if (this.routeXRayTex) {
+      this.routeXRayTex.dispose();
+      this.routeXRayTex = null;
     }
     this.routeBeads = [];
     this.routeChevrons = [];
@@ -1552,7 +1580,7 @@ export class BigSightScene3D {
     const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
     this.routeGroup.add(tubeMesh);
 
-    // Outer translucent glow sleeve
+    // Outer translucent glow sleeve (visible unoccluded segments)
     const glowGeo = new THREE.TubeGeometry(curvePath, tubeSegments, isFpv ? 0.85 : 2.35, 8, false);
     const glowMat = new THREE.MeshBasicMaterial({
       color: '#34d399',
@@ -1563,6 +1591,26 @@ export class BigSightScene3D {
     const glowMesh = new THREE.Mesh(glowGeo, glowMat);
     glowMesh.renderOrder = 4;
     this.routeGroup.add(glowMesh);
+
+    // X-Ray Ghost Pass (GreaterDepth): renders ONLY where route is occluded behind Conference Tower / 4F slabs!
+    if (!isFpv) {
+      const xrayTex = this._makeRouteXRayTexture(Math.round(totalLen / 9));
+      this.routeXRayTex = xrayTex;
+      const xrayTubeGeo = new THREE.TubeGeometry(curvePath, tubeSegments, tubeRadius + 0.05, 10, false);
+      const xrayTubeMat = new THREE.MeshBasicMaterial({
+        map: xrayTex,
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: 0.76,
+        depthTest: true,
+        depthFunc: THREE.GreaterDepth,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const xrayTubeMesh = new THREE.Mesh(xrayTubeGeo, xrayTubeMat);
+      xrayTubeMesh.renderOrder = 22;
+      this.routeGroup.add(xrayTubeMesh);
+    }
 
     // AR-Style 3D Glowing Floor Chevron Arrows along the route (especially vivid in First-Person mode!)
     if (isFpv) {
@@ -1601,7 +1649,7 @@ export class BigSightScene3D {
       }
     }
 
-    // Floor transition vertical beacons on escalator points
+    // Floor transition vertical beacons on escalator points (always readable in 3D overview!)
     for (let i = 1; i < this.activeRoute.points.length; i++) {
       const a = this.activeRoute.points[i - 1];
       const b = this.activeRoute.points[i];
@@ -1611,21 +1659,40 @@ export class BigSightScene3D {
           [`${a.floor} → ${b.floor}`],
           { bg: 'rgba(5, 150, 105, 0.95)', border: '#6ee7b7', fontSize: 34, width: 220, height: 80, radius: 18 },
           isFpv ? 7.5 : 18,
-          isFpv ? 2.7 : 6.5
+          isFpv ? 2.7 : 6.5,
+          !isFpv
         );
         tag.position.set(mid.x, mid.y + (isFpv ? 4.2 : 7), mid.z);
         this.routeGroup.add(tag);
       }
     }
 
-    // Animated streaming directional beads
+    // Animated streaming directional beads (with GreaterDepth X-Ray twin so dots flow visibly through buildings!)
     const beadCount = Math.max(6, Math.min(36, Math.floor(totalLen / 26)));
-    const beadGeo = new THREE.SphereGeometry(isFpv ? 0.55 : 1.85, 12, 12);
+    const beadRadius = isFpv ? 0.55 : 1.85;
+    const beadGeo = new THREE.SphereGeometry(beadRadius, 12, 12);
     const beadMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const xrayBeadGeo = !isFpv ? new THREE.SphereGeometry(beadRadius + 0.08, 10, 10) : null;
+    const xrayBeadMat = !isFpv
+      ? new THREE.MeshBasicMaterial({
+          color: '#fef08a',
+          transparent: true,
+          opacity: 0.86,
+          depthTest: true,
+          depthFunc: THREE.GreaterDepth,
+          depthWrite: false,
+        })
+      : null;
     for (let i = 0; i < beadCount; i++) {
       const bead = new THREE.Mesh(beadGeo, beadMat);
       this.routeGroup.add(bead);
-      this.routeBeads.push({ mesh: bead, offset: i / beadCount });
+      let xrayMesh = null;
+      if (!isFpv) {
+        xrayMesh = new THREE.Mesh(xrayBeadGeo, xrayBeadMat);
+        xrayMesh.renderOrder = 23;
+        this.routeGroup.add(xrayMesh);
+      }
+      this.routeBeads.push({ mesh: bead, xrayMesh, offset: i / beadCount });
     }
   }
 
@@ -1633,6 +1700,10 @@ export class BigSightScene3D {
     if (this.fpv.active) this.exitFPV(false);
     this.activeRoute = null;
     this.routeCurve = null;
+    if (this.routeXRayTex) {
+      this.routeXRayTex.dispose();
+      this.routeXRayTex = null;
+    }
     this.routeBeads = [];
     this.routeChevrons = [];
     while (this.routeGroup.children.length > 0) {
@@ -2148,11 +2219,24 @@ export class BigSightScene3D {
     }
 
     const showAllFloors = this.floorFilter === 'ALL';
-    const hallLabelOpacity = this.fpv.active ? 0.0 : camDist < 210 ? Math.max(0.0, (camDist - 115) / 95) : 1.0;
+    const hasRoute = !!this.activeRoute;
+    const baseHallOpacity = this.fpv.active ? 0.0 : camDist < 220 ? Math.max(0.0, (camDist - 125) / 95) : 1.0;
+    const hallLabelOpacity = hasRoute ? baseHallOpacity * 0.78 : baseHallOpacity;
     for (const item of this.hallLabels) {
       const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
       item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12;
       item.sprite.material.opacity = hallLabelOpacity;
+    }
+
+    // Dim/hide Conference Tower & macro queue labels when zoomed in or viewing an active route so they never block paths
+    const macroOpacity = this.fpv.active
+      ? 0.0
+      : hasRoute
+        ? (camDist < 340 ? Math.max(0.0, (camDist - 230) / 110) * 0.42 : 0.55)
+        : (camDist < 210 ? Math.max(0.0, (camDist - 120) / 90) : 1.0);
+    for (const sp of this.macroLabels) {
+      sp.visible = macroOpacity > 0.1;
+      sp.material.opacity = macroOpacity;
     }
 
     // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills (always depth-tested!)
@@ -2192,13 +2276,17 @@ export class BigSightScene3D {
       this.userPulse.material.opacity = Math.max(0, 0.72 * (1 - ((t * 0.9) % 1)));
     }
 
-    // 6. Animate Navigation Route Streaming Beads & FPV AR Floor Chevrons
+    // 6. Animate Navigation Route Streaming Beads, X-Ray Dashed Flow & FPV AR Floor Chevrons
+    if (this.routeXRayTex && !this.fpv.active) {
+      this.routeXRayTex.offset.x = -(t * 1.15) % 1;
+    }
     if (this.routeCurve && this.routeBeads.length > 0) {
       const speed = 0.085;
       for (const b of this.routeBeads) {
         const u = (b.offset + t * speed) % 1;
         const pos = this.routeCurve.getPointAt(u);
         b.mesh.position.copy(pos);
+        if (b.xrayMesh) b.xrayMesh.position.copy(pos);
       }
     }
     if (this.fpv.active && this.routeChevrons.length > 0) {
