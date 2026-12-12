@@ -2489,14 +2489,14 @@ class C109App {
     const sensorTag = this.pdr.hasCompassSensor || this.pdr.hasMotionSensor
       ? '传感器实时'
       : this.pdr.active
-        ? '实景漫游(步进/拖屏)'
+        ? '实景漫游'
         : '手动漫游';
 
     this.el.fpvTurnIcon.textContent = '🧭';
     this.el.fpvFloorPill.textContent = floor;
     this.el.fpvMinimapFloor.textContent = floor;
     this.el.fpvSegDist.textContent = `${deg}° ${cardinal} · ${sensorTag}`;
-    this.el.fpvRemMeta.textContent = `👣 ${this.pdr.stepsSinceCalib}步 · ${this.pdr.distSinceCalib.toFixed(1)}m · ±${this.pdr.getEstimatedDriftRadius()}m`;
+    this.el.fpvRemMeta.textContent = `👣 ${this.pdr.stepsSinceCalib}步 · ${this.pdr.distSinceCalib.toFixed(1)}m`;
 
     let mainText = `当前位置：${this.userPos.label}`;
     if (hall && nearestBooth) {
