@@ -3113,16 +3113,16 @@ class C109App {
     if (cur.mode === 'moving_walk' || toId.includes('north_concourse') || toId.includes('galleria')) {
       return '👀 现场参照：沿 2F 自动步道直行，经过「赤大玉 (红大玉)」；东4–6侧目前改修封锁';
     }
-    if (toId === 'west_atrium_2f' || toId === 'west_atrium_1f' || toId === 'south_concourse') {
+    if (toId.startsWith('west_atrium') || toId.startsWith('west_1f_esc') || toId.startsWith('west_2f_esc') || toId === 'south_concourse') {
       return '👀 现场参照：西展示栋挑高中庭「青大玉 (蓝大玉)」与 LAWSON 便利店方向';
     }
-    if (toId === 'west_4f_hub' || fromId === 'west_4f_hub') {
-      return '👀 现场参照：西展示栋 4F 企业馆大厅（上4F走2F外部EX阶梯，下1F走中庭内部扶梯）';
+    if (toId.startsWith('west_4f') || fromId.startsWith('west_4f')) {
+      return '👀 现场参照：西展示栋 4F 企业馆大厅（上4F走东侧EX阶梯，下1F走西侧中庭内部扶梯）';
     }
-    if (toId === 'south_2f_hub' || toId === 'south_2f_north') {
+    if (toId.startsWith('south_2f')) {
       return '👀 现场参照：南展示栋 2F 连廊大厅（下1F为南1/2社团馆，上4F为南3/4企业馆）';
     }
-    if (toId === 'south_4f_hub' || toId === 'south_4f_foyer_s4') {
+    if (toId.startsWith('south_4f')) {
       return '👀 现场参照：沿南展示栋 4F 外廊直行，留意右侧粉色「南3ホール / 南4ホール」门头牌';
     }
     if (toId.includes('link_space') || toId.includes('e7_') || toId.includes('e8_')) {

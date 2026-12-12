@@ -17,6 +17,8 @@ import {
   CORPORATE_BOOTHS,
   LANDMARKS,
   ACCESS_GATES,
+  NAV_NODES,
+  NAV_EDGES,
 } from './venue-data.js';
 
 export class BigSightScene3D {
@@ -556,11 +558,17 @@ export class BigSightScene3D {
     sawHandle.rotation.z = -0.32;
     f2.add(sawHandle);
 
-    // 2. Entrance Hall floor (2F)
-    const entHall = new THREE.Mesh(new THREE.BoxGeometry(88, 1.2, 74), deckMat);
-    entHall.position.set(0, -0.6, 0);
-    entHall.receiveShadow = true;
-    f2.add(entHall);
+    // 2. Entrance Hall floor (2F) — with real stairwell cutout around conf_1f <-> conf_2f_esc_top (x:-28..-20, z:-14..12)
+    const addDeckPart = (parent, x1, x2, z1, z2, thick = 1.2) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, thick, z2 - z1), deckMat);
+      m.position.set((x1 + x2) / 2, -thick / 2, (z1 + z2) / 2);
+      m.receiveShadow = true;
+      parent.add(m);
+    };
+    addDeckPart(f2, -44, -28, -37, 37, 1.2); // west wing
+    addDeckPart(f2, -20, 44, -37, 37, 1.2);  // main central hall (Grey Big Sphere & Info desk)
+    addDeckPart(f2, -28, -20, -37, -14, 1.2); // north bridge around stairwell
+    addDeckPart(f2, -28, -20, 12, 37, 1.2);   // south landing at top of conf_1f escalator
 
     // 3. North Concourse Bridge (2F connecting Entrance Hall -> East Galleria)
     const northBridge = new THREE.Mesh(new THREE.BoxGeometry(184, 1.2, 22), deckMat);
@@ -582,9 +590,9 @@ export class BigSightScene3D {
       f2.add(r);
     }
 
-    // 4. East Galleria (2F upper walkway + 1F lower boulevard + arched glass canopy)
-    const galleria2F = new THREE.Mesh(new THREE.BoxGeometry(320, 1.2, 30), deckMat);
-    galleria2F.position.set(385, -0.6, 0);
+    // 4. East Galleria (2F balcony z:-15..+8 leaving open south & east escalator drop-offs + 1F lower boulevard)
+    const galleria2F = new THREE.Mesh(new THREE.BoxGeometry(301, 1.2, 23), deckMat);
+    galleria2F.position.set(375.5, -0.6, -3.5);
     galleria2F.receiveShadow = true;
     f2.add(galleria2F);
 
@@ -593,12 +601,12 @@ export class BigSightScene3D {
     f2.add(galleriaGlass);
     this.roofShells.push(galleriaGlass);
 
-    const mwGalleria = new THREE.Mesh(new THREE.BoxGeometry(280, 0.25, 4), movingWalkMat);
-    mwGalleria.position.set(385, 0.15, 0);
+    const mwGalleria = new THREE.Mesh(new THREE.BoxGeometry(272, 0.25, 4), movingWalkMat);
+    mwGalleria.position.set(381, 0.15, 0);
     f2.add(mwGalleria);
     for (const rz of [-2.3, 2.3]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(280, 1.0, 0.25), railSteelMat);
-      r.position.set(385, 0.65, rz);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(272, 1.0, 0.25), railSteelMat);
+      r.position.set(381, 0.65, rz);
       f2.add(r);
     }
 
@@ -635,8 +643,8 @@ export class BigSightScene3D {
     atriumFloor.receiveShadow = true;
     f1.add(atriumFloor);
 
-    const atrium2FBalcony = new THREE.Mesh(new THREE.BoxGeometry(58, 1.0, 26), deckMat);
-    atrium2FBalcony.position.set(8, -0.5, 108);
+    const atrium2FBalcony = new THREE.Mesh(new THREE.BoxGeometry(58, 1.0, 20), deckMat);
+    atrium2FBalcony.position.set(8, -0.5, 106);
     f2.add(atrium2FBalcony);
 
     const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(56, 18.5, 56), glassRoofMat);
@@ -684,22 +692,69 @@ export class BigSightScene3D {
     // West Atrium 2F <-> South 2F North connecting bridge (exact match for west_atrium_2f <-> south_2f_north!)
     buildWalkwaySegment([8, 112], [-99, 112], 14, f2);
 
-    // South 2F foyer strip
-    const southFoyer2F = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 148), deckMat);
-    southFoyer2F.position.set(-100, -0.6, 234);
+    // South 2F foyer strip (x:-100..-87 leaving west escalator drop-off cleanly open!)
+    const southFoyer2F = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 152), deckMat);
+    southFoyer2F.position.set(-93, -0.6, 232);
+    southFoyer2F.receiveShadow = true;
     f2.add(southFoyer2F);
 
-    // West 4F Foyer Lobby & South 4F Exterior Foyer walkway (so 4F routes walk on real visible floors!)
+    // West 4F Foyer Lobby with REAL OPEN ATRIUM VOID (x:-13..+24, z:116..158) + Glass Atrium Guardrails!
     const f4 = this.floorGroups['4F'];
-    const west4FFoyer = new THREE.Mesh(new THREE.BoxGeometry(60, 1.0, 88), deckMat);
-    west4FFoyer.position.set(8, -0.5, 162);
-    west4FFoyer.receiveShadow = true;
-    f4.add(west4FFoyer);
+    addDeckPart(f4, -22, 38, 158, 206, 1.0); // Main 4F Foyer south of open atrium (connects West 3 & West 4!)
+    addDeckPart(f4, 24, 38, 114, 158, 1.0);  // East 4F Gallery walkway leading north to Rooftop Cosplay area
+    addDeckPart(f4, -22, -13, 114, 158, 1.0); // West 4F balcony gallery
 
-    const south4FFoyer = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 148), deckMat);
-    south4FFoyer.position.set(-97, -0.5, 234);
+    // Sleek glass + stainless guardrails framing the open West Atrium drop-off on 4F (with gaps for x=-6 & x=+18 escalators)
+    const atriumRailGlassMat = new THREE.MeshPhysicalMaterial({
+      color: '#bae6fd',
+      roughness: 0.12,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const addGlassRailing = (parent, x1, z1, x2, z2) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.8) return;
+      const yaw = Math.atan2(dx, dz);
+      const mx = (x1 + x2) / 2;
+      const mz = (z1 + z2) / 2;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, len), atriumRailGlassMat);
+      glass.position.set(mx, 0.58, mz);
+      glass.rotation.y = yaw;
+      parent.add(glass);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, len), railSteelMat);
+      bar.position.set(mx, 1.18, mz);
+      bar.rotation.y = yaw;
+      parent.add(bar);
+    };
+    // West 4F south atrium edge (z=158): open bays at x=-6 (4F->1F down) and x=+18 (2F->4F up)!
+    addGlassRailing(f4, -13, 158, -8.1, 158);
+    addGlassRailing(f4, -3.9, 158, 15.9, 158);
+    addGlassRailing(f4, 20.1, 158, 24, 158);
+    addGlassRailing(f4, 24, 158, 24, 116);
+    addGlassRailing(f4, -13, 158, -13, 116);
+    // East Galleria 2F south balcony edge (z=8): open bays at x=245, 280, 380, 480!
+    addGlassRailing(f2, 225, 8, 242.8, 8);
+    addGlassRailing(f2, 247.2, 8, 277.8, 8);
+    addGlassRailing(f2, 282.2, 8, 377.8, 8);
+    addGlassRailing(f2, 382.2, 8, 477.8, 8);
+    addGlassRailing(f2, 482.2, 8, 526, 8);
+    // Central Entrance Hall 2F stairwell railing around conf_1f escalator opening (x:-28..-20, z:-14..12)
+    addGlassRailing(f2, -28, -14, -20, -14);
+    addGlassRailing(f2, -28, -14, -28, 12);
+    addGlassRailing(f2, -20, -14, -20, 12);
+
+    // South 4F Exterior Foyer walkway (x:-106..-94 so east escalator bay at x=-91 climbs unobstructed!)
+    const south4FFoyer = new THREE.Mesh(new THREE.BoxGeometry(12, 1.0, 150), deckMat);
+    south4FFoyer.position.set(-100, -0.5, 232);
     south4FFoyer.receiveShadow = true;
     f4.add(south4FFoyer);
+    // Side landing platform connecting South 4F escalator top (-91, 194) cleanly onto South 4F foyer
+    addDeckPart(f4, -95, -88, 190, 199, 1.0);
 
     // 1F West Atrium <-> Conference 1F indoor passage floor (matches 1F peak detour!)
     const west1FPassage = new THREE.Mesh(new THREE.BoxGeometry(16, 0.7, 152), deckMat);
@@ -1557,50 +1612,142 @@ export class BigSightScene3D {
       parent.add(grp);
     }
 
-    // 3. Real Stepped 3D Escalator Units spanning 1F / 2F / 4F
-    const escalators = [
-      { from: { x: 280, y: FLOOR_Y['2F'], z: 0 }, to: { x: 280, y: FLOOR_Y['1F'], z: 24 } },
-      { from: { x: 380, y: FLOOR_Y['2F'], z: 0 }, to: { x: 380, y: FLOOR_Y['1F'], z: 24 } },
-      { from: { x: 480, y: FLOOR_Y['2F'], z: 0 }, to: { x: 480, y: FLOOR_Y['1F'], z: 24 } },
-      { from: { x: 245, y: FLOOR_Y['1F'], z: 24 }, to: { x: 245, y: FLOOR_Y['2F'], z: 0 } },
-      { from: { x: 540, y: FLOOR_Y['2F'], z: 0 }, to: { x: 542, y: FLOOR_Y['1F'], z: 0 } },
-      { from: { x: 8, y: FLOOR_Y['2F'], z: 112 }, to: { x: 8, y: FLOOR_Y['1F'], z: 145 } },
-      { from: { x: 8, y: FLOOR_Y['2F'], z: 112 }, to: { x: 8, y: FLOOR_Y['4F'], z: 150 } },
-      { from: { x: 8, y: FLOOR_Y['4F'], z: 150 }, to: { x: 8, y: FLOOR_Y['1F'], z: 145 } },
-      { from: { x: -100, y: FLOOR_Y['2F'], z: 184 }, to: { x: -108, y: FLOOR_Y['1F'], z: 198 } },
-      { from: { x: -108, y: FLOOR_Y['1F'], z: 270 }, to: { x: -100, y: FLOOR_Y['2F'], z: 184 } },
-      { from: { x: -100, y: FLOOR_Y['2F'], z: 184 }, to: { x: -98, y: FLOOR_Y['4F'], z: 190 } },
-      { from: { x: -24, y: FLOOR_Y['1F'], z: -12 }, to: { x: 0, y: FLOOR_Y['2F'], z: 0 } },
-    ];
+    // 3. Architecturally Accurate Stepped 3D Escalator Units (auto-synced 1:1 with NAV_EDGES!)
+    // Strictly horizontal treads + yellow safety comb/nose stripes + glass balustrades + flush landings (zero floor clipping!)
+    const landingPlateMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.65, roughness: 0.3 });
+    const safetyYellowMat = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      emissive: '#ca8a04',
+      emissiveIntensity: 0.25,
+      roughness: 0.4,
+    });
+    const treadDarkMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.52, roughness: 0.48 });
+    const trussSteelMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.55, roughness: 0.45 });
+    const escGlassMat = new THREE.MeshPhysicalMaterial({
+      color: '#bae6fd',
+      roughness: 0.12,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const handrailMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.25 });
+
+    const escalators = [];
+    for (const [uId, vId, mode] of NAV_EDGES) {
+      if (mode !== 'escalator') continue;
+      const u = NAV_NODES[uId];
+      const v = NAV_NODES[vId];
+      if (!u || !v) continue;
+      escalators.push({
+        from: { x: u.x, y: FLOOR_Y[u.floor] ?? 0, z: u.z },
+        to: { x: v.x, y: FLOOR_Y[v.floor] ?? 0, z: v.z },
+      });
+    }
 
     for (const esc of escalators) {
-      const dx = esc.to.x - esc.from.x;
-      const dy = esc.to.y - esc.from.y;
-      const dz = esc.to.z - esc.from.z;
+      // Orient local +Z strictly downhill from higher landing (hi) to lower landing (lo)
+      const hi = esc.from.y >= esc.to.y ? esc.from : esc.to;
+      const lo = esc.from.y >= esc.to.y ? esc.to : esc.from;
+      const dx = lo.x - hi.x;
+      const dz = lo.z - hi.z;
       const horiz = Math.hypot(dx, dz);
-      const len = Math.hypot(horiz, dy);
-      if (len < 3) continue;
+      const dy = hi.y - lo.y;
+      if (horiz < 4 || dy < 2) continue;
 
-      const midX = (esc.from.x + esc.to.x) / 2;
-      const midY = (esc.from.y + esc.to.y) / 2;
-      const midZ = (esc.from.z + esc.to.z) / 2;
-
+      const yaw = Math.atan2(dx, dz);
       const grp = new THREE.Group();
-      grp.position.set(midX, midY, midZ);
-      grp.lookAt(esc.to.x, esc.to.y, esc.to.z);
+      grp.position.set(hi.x, hi.y, hi.z);
+      grp.rotation.y = yaw;
 
-      // Inclined base ramp + stepped treads + twin balustrades with glowing guide rail
-      const ramp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, len), stepMat);
-      ramp.position.y = -0.35;
-      grp.add(ramp);
+      const treadW = 3.1;
+      const totalW = 3.85;
+      const railX = 1.78;
+      const landingTrim = 0.7;
+      const runLen = Math.max(2.0, horiz - landingTrim * 2);
 
+      // 3a. Flush Horizontal Top & Bottom Landing Comb-Plates + Entry Newels (never poke above floor!)
+      for (const end of [
+        { zPlate: -0.65, yBase: 0, zComb: landingTrim - 0.15, zRail: -0.55 },
+        { zPlate: horiz + 0.65, yBase: -dy, zComb: horiz - landingTrim + 0.15, zRail: horiz + 0.55 },
+      ]) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(totalW, 0.14, 2.7), landingPlateMat);
+        plate.position.set(0, end.yBase + 0.03, end.zPlate);
+        grp.add(plate);
+
+        const comb = new THREE.Mesh(new THREE.BoxGeometry(treadW, 0.16, 0.32), safetyYellowMat);
+        comb.position.set(0, end.yBase + 0.04, end.zComb);
+        grp.add(comb);
+
+        for (const side of [-1, 1]) {
+          const endGlass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.05, 2.4), escGlassMat);
+          endGlass.position.set(side * railX, end.yBase + 0.58, end.zRail);
+          grp.add(endGlass);
+          const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.55), handrailMat);
+          endCap.position.set(side * railX, end.yBase + 1.14, end.zRail);
+          grp.add(endCap);
+        }
+      }
+
+      // 3b. Real Strictly-Horizontal Stepped Escalator Treads + Yellow Safety Edge Stripes (InstancedMesh)
+      const stepCount = Math.max(10, Math.min(44, Math.round(dy / 0.8)));
+      const stepD = runLen / stepCount;
+      const stepH = dy / stepCount;
+
+      const stepGeo = new THREE.BoxGeometry(treadW, stepH + 0.18, stepD + 0.1);
+      const noseGeo = new THREE.BoxGeometry(treadW - 0.12, 0.08, 0.16);
+      const stepInst = new THREE.InstancedMesh(stepGeo, treadDarkMat, stepCount);
+      const noseInst = new THREE.InstancedMesh(noseGeo, safetyYellowMat, stepCount);
+      const mtx = new THREE.Matrix4();
+
+      for (let i = 0; i < stepCount; i++) {
+        const sz = landingTrim + (i + 0.5) * stepD;
+        const topY = -((i + 0.5) * stepH);
+        mtx.makeTranslation(0, topY - (stepH + 0.18) / 2, sz);
+        stepInst.setMatrixAt(i, mtx);
+        mtx.makeTranslation(0, topY + 0.02, sz + stepD * 0.42);
+        noseInst.setMatrixAt(i, mtx);
+      }
+      stepInst.instanceMatrix.needsUpdate = true;
+      noseInst.instanceMatrix.needsUpdate = true;
+      grp.add(stepInst);
+      grp.add(noseInst);
+
+      // 3c. Recessed Structural Under-Truss Spine (shortened at ends so corners never pierce upper/lower floor!)
+      const trussRun = Math.max(1.5, horiz - 2.0);
+      const trussDy = Math.max(0.5, dy - 0.5);
+      const trussLen = Math.hypot(trussRun, trussDy);
+      const trussPitch = Math.atan2(trussDy, trussRun);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(totalW - 0.2, 0.85, trussLen), trussSteelMat);
+      truss.position.set(0, -dy / 2 - 0.72, horiz / 2);
+      truss.rotation.x = trussPitch;
+      grp.add(truss);
+
+      // 3d. Sloped Tempered-Glass Balustrades, Moving Black Handrails & Glowing Cyan Guide Strips
+      const slopeRun = Math.max(1.5, horiz - 1.1);
+      const slopeLen = Math.hypot(slopeRun, dy);
+      const slopePitch = Math.atan2(dy, slopeRun);
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, len), darkMetalMat);
-        wall.position.set(side * 2.15, 0.55, 0);
-        grp.add(wall);
-        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, len), escRailMat);
-        topRail.position.set(side * 2.15, 1.28, 0);
-        grp.add(topRail);
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, slopeLen), trussSteelMat);
+        skirt.position.set(side * railX, -dy / 2 - 0.02, horiz / 2);
+        skirt.rotation.x = slopePitch;
+        grp.add(skirt);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.96, slopeLen), escGlassMat);
+        glass.position.set(side * railX, -dy / 2 + 0.62, horiz / 2);
+        glass.rotation.x = slopePitch;
+        grp.add(glass);
+
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, slopeLen + 0.3), handrailMat);
+        rail.position.set(side * railX, -dy / 2 + 1.14, horiz / 2);
+        rail.rotation.x = slopePitch;
+        grp.add(rail);
+
+        const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, slopeLen), escRailMat);
+        ledStrip.position.set(side * (railX - 0.14), -dy / 2 + 0.22, horiz / 2);
+        ledStrip.rotation.x = slopePitch;
+        grp.add(ledStrip);
       }
 
       this.escalatorGroup.add(grp);
