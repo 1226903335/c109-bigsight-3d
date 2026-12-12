@@ -198,6 +198,36 @@
         </div>
       </div>
 
+      <!-- Comiket Traffic / Access Gate Restrictions Card -->
+      <div id="traffic-card" class="traffic-card">
+        <div class="pos-header">
+          <span class="pos-title">🚧 会场通行管制（只进/只出/封死）</span>
+          <span id="traffic-badge" class="status-pill warn">高峰管制</span>
+        </div>
+        <p id="traffic-desc" class="pos-desc">还原 Comiket 各时段单向分流与封锁规则，路线规划自动绕行，也可现场手动开关任意出入口。</p>
+
+        <div class="traffic-phases" id="traffic-phase-pills">
+          <button data-phase="peak" class="active">🔥 开场高峰<small>10:30–12:30</small></button>
+          <button data-phase="afternoon">☀️ 午后缓和<small>12:30–15:30</small></button>
+          <button data-phase="closing">🌇 闭馆散场<small>15:30–17:00</small></button>
+          <button data-phase="free">🔓 无管制<small>物理最短路</small></button>
+        </div>
+
+        <div class="traffic-toolbar">
+          <button id="btn-toggle-gates" class="btn-secondary compact">⚙️ 逐门实时调整 (18)</button>
+          <button id="btn-reset-gates" class="btn-ghost compact hidden" title="恢复当前时段默认管制">↺ 恢复默认</button>
+        </div>
+
+        <div id="gate-list-panel" class="gate-list-panel hidden">
+          <label class="gate-show-all">
+            <input type="checkbox" id="chk-show-all-gates" />
+            <span>在 3D 地图上显示全部出入口（含双向开放）</span>
+          </label>
+          <div class="gate-list-tip">💡 提示：也可直接点击 3D 地图中的红/蓝/橙管制标牌现场切换状态</div>
+          <div id="gate-list-items" class="gate-list-items"></div>
+        </div>
+      </div>
+
       <!-- Start & Destination Selectors -->
       <div class="route-form">
         <div class="field">
@@ -237,6 +267,7 @@
       </div>
 
       <!-- Active Route Summary & Turn-by-Turn Steps -->
+      <div id="route-blocked-box" class="route-blocked-box hidden"></div>
       <div id="route-panel" class="route-panel hidden">
         <div class="route-metrics">
           <div class="metric">
@@ -319,7 +350,9 @@
       </select>
       <button id="btn-pin-space" class="btn-secondary compact">标点</button>
     </div>
-    <div class="insp-actions">
+    <!-- Access Gate live status override controls when inspecting a 3D gate -->
+    <div id="insp-gate-controls" class="insp-gate-controls hidden"></div>
+    <div id="insp-actions" class="insp-actions">
       <button id="btn-insp-nav" class="btn-primary">🧭 导航到这里</button>
       <button id="btn-insp-setstart" class="btn-secondary">📍 设为起点</button>
       <button id="btn-insp-save" class="btn-ghost">⭐ 收藏</button>
@@ -334,6 +367,8 @@
     <span><i style="background:#d97706"></i>西3–4 / 南3–4 企业</span>
     <span><i style="background:#db2777"></i>Cosplay区</span>
     <span><i style="background:#facc15;border:1px solid #334155"></i>东4–6 改修闭馆</span>
+    <span><i style="background:#0284c7"></i>单行出入口</span>
+    <span><i style="background:#dc2626"></i>封锁禁行</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->

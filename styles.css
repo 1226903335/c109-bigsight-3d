@@ -1874,3 +1874,262 @@ body.dark .loc-tile.wall { color: #fdba74; }
     max-height: 88vh;
   }
 }
+
+/* ==================== COMIKET ACCESS GATE / TRAFFIC RESTRICTIONS ==================== */
+.traffic-card {
+  background: var(--bg-card);
+  border: 1px solid rgba(234, 88, 12, 0.30);
+  border-radius: 11px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.traffic-phases {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.traffic-phases button {
+  border: 1px solid var(--border);
+  background: var(--bg-glass);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 6px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: all 0.14s ease;
+}
+
+.traffic-phases button small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.traffic-phases button:hover {
+  border-color: var(--primary);
+}
+
+.traffic-phases button.active {
+  background: linear-gradient(135deg, #ea580c, #dc2626);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+}
+
+.traffic-phases button.active[data-phase="afternoon"] {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.traffic-phases button.active[data-phase="closing"] {
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.25);
+}
+
+.traffic-phases button.active[data-phase="free"] {
+  background: linear-gradient(135deg, #059669, #10b981);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+}
+
+.traffic-phases button.active small {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.traffic-toolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.traffic-toolbar .btn-secondary {
+  flex: 1;
+}
+
+.gate-list-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gate-show-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gate-list-tip {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.gate-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.gate-group-head {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.gate-row {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 7px;
+  background: var(--bg-glass);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.gate-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gate-row-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--text);
+}
+.gate-row-name:hover { color: var(--primary); text-decoration: underline; }
+
+.gate-row-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.gate-row-status.open { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.gate-row-status.forward { background: rgba(2, 132, 199, 0.16); color: #0369a1; }
+.gate-row-status.backward { background: rgba(217, 119, 6, 0.18); color: #b45309; }
+.gate-row-status.closed { background: rgba(220, 38, 38, 0.16); color: #b91c1c; }
+body.dark .gate-row-status.open { color: #6ee7b7; }
+body.dark .gate-row-status.forward { color: #7dd3fc; }
+body.dark .gate-row-status.backward { color: #fcd34d; }
+body.dark .gate-row-status.closed { color: #fca5a5; }
+
+.gate-seg-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+
+.gate-seg-btns button {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gate-seg-btns button.active[data-st="open"] { background: #10b981; border-color: #10b981; color: #fff; }
+.gate-seg-btns button.active[data-st="forward"] { background: #0284c7; border-color: #0284c7; color: #fff; }
+.gate-seg-btns button.active[data-st="backward"] { background: #d97706; border-color: #d97706; color: #fff; }
+.gate-seg-btns button.active[data-st="closed"] { background: #dc2626; border-color: #dc2626; color: #fff; }
+.gate-seg-btns button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.step-gate-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+body.dark .step-gate-badge {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.route-blocked-box {
+  background: rgba(220, 38, 38, 0.10);
+  border: 1.5px solid rgba(220, 38, 38, 0.45);
+  border-radius: 12px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.route-blocked-box strong {
+  color: #b91c1c;
+  font-size: 13px;
+}
+body.dark .route-blocked-box strong { color: #fca5a5; }
+
+.route-blocked-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.route-blocked-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.insp-gate-controls {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.insp-gate-btn {
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.14s;
+}
+.insp-gate-btn:hover { border-color: var(--primary); }
+.insp-gate-btn.active[data-st="open"] { background: #10b981; border-color: #10b981; color: #fff; }
+.insp-gate-btn.active[data-st="forward"] { background: #0284c7; border-color: #0284c7; color: #fff; }
+.insp-gate-btn.active[data-st="backward"] { background: #d97706; border-color: #d97706; color: #fff; }
+.insp-gate-btn.active[data-st="closed"] { background: #dc2626; border-color: #dc2626; color: #fff; }
