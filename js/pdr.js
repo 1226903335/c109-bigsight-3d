@@ -284,9 +284,8 @@ export class IndoorPDREngine {
    */
   triggerStep(stepMultiplier = 1, overrideSceneRad = null) {
     const len = this.strideLength * stepMultiplier;
-    const sceneRad = overrideSceneRad !== null && Number.isFinite(overrideSceneRad)
-      ? overrideSceneRad
-      : this.getSceneHeadingRad();
+    const isOverrideHeading = overrideSceneRad !== null && Number.isFinite(overrideSceneRad);
+    const sceneRad = isOverrideHeading ? overrideSceneRad : this.getSceneHeadingRad();
     const dx = Math.cos(sceneRad) * len;
     const dz = Math.sin(sceneRad) * len;
 
@@ -299,6 +298,7 @@ export class IndoorPDREngine {
         dz,
         stepLen: len,
         sceneHeadingRad: sceneRad,
+        isOverrideHeading,
         compassDeg: (((sceneRad * 180) / Math.PI + SCENE_X_AZIMUTH_DEG) % 360 + 360) % 360,
         stepsSinceCalib: this.stepsSinceCalib,
         distSinceCalib: this.distSinceCalib,

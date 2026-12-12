@@ -2176,7 +2176,8 @@ class C109App {
         x: nx,
         z: nz,
         floor: nFloor,
-        heading: ev.sceneHeadingRad,
+        // Never overwrite camera targetHeading with override lookRad (which already includes lookYawOffset!)
+        heading: ev.isOverrideHeading ? null : this.pdr.getSceneHeadingRad(),
         pitch,
       });
       this._syncFPVFloorPills(nFloor);
@@ -2632,12 +2633,6 @@ class C109App {
   _stepInLiveFPV(multiplier = 1) {
     if (!this.fpvState.active) return;
     const lookRad = this.scene3d.getFPVLookHeading();
-    // Keep camera heading synced smoothly to look direction without jerking
-    if (!this.pdr.hasCompassSensor) {
-      const deg = (((lookRad * 180) / Math.PI + 56.5) % 360 + 360) % 360;
-      this.pdr.setManualHeadingDeg(deg);
-      this.scene3d.resetFPVLook();
-    }
     this.pdr.triggerStep(multiplier, lookRad);
   }
 
@@ -2690,7 +2685,7 @@ class C109App {
       x: this.userPos.x,
       z: this.userPos.z,
       floor,
-      heading: this.scene3d.getFPVLookHeading(),
+      heading: null,
       pitch,
     });
     this._refreshLiveFPVBanner();

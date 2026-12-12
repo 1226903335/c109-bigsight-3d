@@ -2141,17 +2141,25 @@ export class BigSightScene3D {
     }
   }
 
-  updateFPVPose({ x, y = null, z, floor = '1F', heading = 0, pitch = -0.07, instant = false }) {
+  updateFPVPose({ x, y = null, z, floor = '1F', heading = null, pitch = null, instant = false }) {
     if (!this.fpv.active) return;
     const eyeY = y !== null ? y + 3.4 : (FLOOR_Y[floor] ?? 0) + 3.4;
     this.fpv.targetPos.set(x, eyeY, z);
-    this.fpv.targetHeading = heading;
-    this.fpv.targetPitch = pitch;
+    if (heading !== null && Number.isFinite(heading)) {
+      this.fpv.targetHeading = heading;
+    }
+    if (pitch !== null && Number.isFinite(pitch)) {
+      this.fpv.targetPitch = pitch;
+    }
 
     if (instant) {
       this.fpv.pos.copy(this.fpv.targetPos);
-      this.fpv.heading = heading;
-      this.fpv.pitch = pitch;
+      if (heading !== null && Number.isFinite(heading)) {
+        this.fpv.heading = heading;
+      }
+      if (pitch !== null && Number.isFinite(pitch)) {
+        this.fpv.pitch = pitch;
+      }
       this._applyFPVCameraImmediate();
     }
   }
