@@ -123,6 +123,7 @@
         <p id="gps-status-text" class="pos-desc">点击下方单手速选定位、开启 GPS，或启用室内计步+罗盘惯性导航。</p>
 
         <button id="btn-quick-locate" class="btn-where-launch">🎯 我在哪？单手速选定位盘（免打日文）</button>
+        <button id="btn-live-fpv-card" class="btn-live-fpv-launch">👁️ 当前位置第一人称实景（传感器实时漫游）</button>
 
         <div class="pos-actions">
           <button id="btn-gps" class="btn-primary">🛰️ 开启实时 GPS</button>
@@ -328,6 +329,12 @@
       <button class="fl-btn" data-floor="2F">2F<small>连廊</small></button>
       <button class="fl-btn" data-floor="1F">1F<small>社团</small></button>
     </div>
+
+    <!-- 1-Tap Live Sensor First-Person Explorer Launch -->
+    <button id="btn-live-fpv-fab" class="live-fpv-fab glass" title="进入当前位置第一人称实景（传感器实时行走与转向）">
+      <span>👁️</span>
+      <small>实景</small>
+    </button>
   </div>
 
   <!-- Bottom Floating Inspector Card (Appears when selecting any Hall, Booth, or Landmark) -->
@@ -397,20 +404,52 @@
       <canvas id="fpv-minimap" width="360" height="240"></canvas>
     </div>
 
-    <!-- Bottom-Center Playback & Scrubber Dock -->
+    <!-- Floating Nearby Radar & Quick Comiket Utilities Drawer (Toggled via 🔍 周边) -->
+    <div id="fpv-nearby-sheet" class="fpv-nearby-sheet hidden">
+      <div class="fpv-nearby-head">
+        <span>🔍 周边速查（按实时距离排序）</span>
+        <button id="btn-fpv-nearby-close" class="fpv-nearby-close" title="关闭">✕</button>
+      </div>
+      <div id="fpv-nearby-body" class="fpv-nearby-body"></div>
+    </div>
+
+    <!-- Floating Toast inside FPV (e.g. compass calibrated / bookmark saved) -->
+    <div id="fpv-toast" class="fpv-toast hidden"></div>
+
+    <!-- Bottom-Center Adaptive Playback & Live Sensor Explorer Dock -->
     <div class="fpv-dock">
-      <div class="fpv-dock-row">
+      <!-- Row 1A: Route Playback Controls (shown when an active route is loaded) -->
+      <div id="fpv-route-row" class="fpv-dock-row">
         <button id="btn-fpv-prev" class="fpv-ctl" title="上一段">⏮</button>
         <button id="btn-fpv-play" class="fpv-ctl primary" title="暂停/继续">⏸ 暂停</button>
         <button id="btn-fpv-next" class="fpv-ctl" title="下一段">⏭</button>
         <input id="fpv-scrubber" class="fpv-scrubber" type="range" min="0" max="1000" value="0" />
         <span id="fpv-progress-label" class="fpv-progress-label">0 / 0 m</span>
         <button id="btn-fpv-speed" class="fpv-ctl" title="切换行进速度">2x</button>
-        <button id="btn-fpv-pdr-mode" class="fpv-ctl" title="切换为手机计步+罗盘实走控制">🧭 惯性</button>
-        <button id="btn-fpv-recalib" class="fpv-ctl accent" title="打开单手速选定位盘一键校准当前位置">📍 校准</button>
+      </div>
+
+      <!-- Row 1B: Live Sensor Movement, Floor Switch & Heading Calibration (shown in Free-Roam or Live Sensor Mode) -->
+      <div id="fpv-sensor-row" class="fpv-dock-row fpv-sensor-row hidden">
+        <button id="btn-fpv-step" class="fpv-ctl primary" title="沿当前朝向前进一步（支持无传感器桌面端体验）">👣 +1步</button>
+        <button id="btn-fpv-walk-hold" class="fpv-ctl" title="连续沿当前视角方向前进">▶ 行走</button>
+        <div class="fpv-floor-pills" id="fpv-live-floors" role="group" aria-label="实时楼层切换">
+          <button data-lfloor="1F">1F</button>
+          <button data-lfloor="2F" class="active">2F</button>
+          <button data-lfloor="4F">4F</button>
+        </div>
+        <button id="btn-fpv-pitch-toggle" class="fpv-ctl active-pdr" title="开启/关闭手机前后倾斜控制抬头低头">📱 俯仰</button>
+        <button id="btn-fpv-cal-heading" class="fpv-ctl accent" title="把手机罗盘朝向校准为当前3D画面正前方（消除钢结构磁偏）">🧭 锁朝向</button>
+      </div>
+
+      <!-- Row 2: Core Shared Live Actions -->
+      <div class="fpv-dock-row fpv-action-row">
+        <button id="btn-fpv-pdr-mode" class="fpv-ctl" title="开启/关闭手机加速度计计步 + 电子罗盘实时移动">🧭 传感器</button>
+        <button id="btn-fpv-recalib" class="fpv-ctl accent" title="打开单手速选定位盘一键校准当前位置">📍 校准位置</button>
+        <button id="btn-fpv-nearby" class="fpv-ctl" title="查看最近巡礼清单摊位、洗手间、便利店与封锁闸门">🔍 周边</button>
+        <button id="btn-fpv-bookmark" class="fpv-ctl" title="将当前位置标记收藏到巡礼清单（如集合点/寄存处）">📌 标记</button>
         <button id="btn-fpv-recenter" class="fpv-ctl" title="视角回正前方">🎯 回正</button>
       </div>
-      <div class="fpv-dock-hint">🖱️ 拖拽画面可 360° 环顾场馆 · 点「📍 校准」免打字秒定当前位置 · 按 ESC 退出第一人称</div>
+      <div id="fpv-dock-hint" class="fpv-dock-hint">📱 转动手机/拖拽画面 360° 环顾 · 迈步自动前进 · 偏航时拖动画面对齐实景后点「🧭 锁朝向」</div>
     </div>
   </div>
 
