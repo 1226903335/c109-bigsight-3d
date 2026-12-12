@@ -1,0 +1,19 @@
+{
+  "name": "Comic Market 109 · 东京 Big Sight 3D 导航",
+  "short_name": "C109 3D地图",
+  "description": "Comic Market 109 东京 Big Sight 3D 场馆关系、社团/企业摊位定位与第一人称室内导航（支持离线使用）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#dce9f5",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

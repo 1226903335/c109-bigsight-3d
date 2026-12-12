@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="C109 3D地图" />
+  <title>Comic Market 109 · 东京Big Sight 3D会场与摊位导航</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-Viewport 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+  <!-- Pick-Location Banner -->
+  <div id="pick-banner" class="pick-banner hidden">
+    <span>📍 请直接点击 3D 地图中的任意摊位/展馆/连廊设为起点（自动识别楼层与桌号，空地默认 <strong id="pick-floor-label">2F</strong>）</span>
+    <div class="pick-floor-btns">
+      <button class="pick-fl-btn" data-pfloor="1F">1F</button>
+      <button class="pick-fl-btn" data-pfloor="2F">2F</button>
+      <button class="pick-fl-btn" data-pfloor="4F">4F</button>
+    </div>
+    <button id="btn-cancel-pick" class="btn-chip">取消</button>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="top-bar glass">
+    <div class="brand">
+      <button id="btn-toggle-sidebar" class="icon-btn mobile-only" title="展开/收起侧栏" aria-label="切换侧栏">☰</button>
+      <div class="brand-badge">C109</div>
+      <div class="brand-text">
+        <h1>东京 Big Sight 3D 场馆与摊位导航</h1>
+        <p id="day-meta-line">2026.12.29 (火) · 1日目 · 东4–6馆改修闭馆中</p>
+      </div>
+    </div>
+
+    <!-- C109 3-Day Official Switcher -->
+    <div class="day-switcher" role="tablist" aria-label="C109日程切换">
+      <button class="day-btn active" data-day="1">1日目 <small>12/29</small></button>
+      <button class="day-btn" data-day="2">2日目 <small>12/30</small></button>
+      <button class="day-btn" data-day="3">3日目 <small>12/31</small></button>
+    </div>
+
+    <!-- Quick Wing Jump & Theme -->
+    <div class="top-actions">
+      <button id="btn-where-am-i-top" class="btn-chip accent-where" title="单手速选我在哪（免打日文假名）">🎯 我在哪</button>
+      <button id="btn-overview" class="btn-chip" title="返回全景视角">全景</button>
+      <button id="btn-explode" class="btn-chip" title="垂直分层展开 1F/2F/4F">分层展开</button>
+      <button id="btn-xray" class="btn-chip active" title="透明屋顶透视摊位">透视</button>
+      <button id="btn-theme" class="icon-btn" title="切换日间/夜间模式">🌙</button>
+    </div>
+  </header>
+
+  <!-- Main Left Control Sidebar -->
+  <aside id="sidebar" class="sidebar glass">
+    <!-- Tab Navigation -->
+    <nav class="panel-tabs">
+      <button class="tab-btn active" data-tab="explore">场馆 &amp; 摊位</button>
+      <button class="tab-btn" data-tab="nav">位置 &amp; 导航</button>
+      <button class="tab-btn" data-tab="list">巡礼清单 <span id="checklist-count" class="count-pill">0</span></button>
+    </nav>
+
+    <!-- TAB 1: EXPLORE & SEARCH -->
+    <section id="tab-explore" class="tab-pane active">
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
+        <input
+          id="search-input"
+          type="text"
+          autocomplete="off"
+          placeholder="搜摊位/企业/作品，如：東1 ア-05a、Yostar、2221、绝区零、蔚蓝档案"
+        />
+        <button id="btn-clear-search" class="clear-btn hidden" title="清除">✕</button>
+      </div>
+      <div id="search-results" class="search-results hidden"></div>
+
+      <!-- Quick Wing Camera Jumps -->
+      <div class="section-block">
+        <div class="section-head">快速视角定位</div>
+        <div class="wing-grid">
+          <button class="wing-btn" data-wing="east"><span class="dot" style="background:#2563eb"></span>东1–3馆 <small>1F社团</small></button>
+          <button class="wing-btn" data-wing="east_new"><span class="dot" style="background:#0284c7"></span>东7/东8 <small>1F社团/Cos</small></button>
+          <button class="wing-btn" data-wing="west"><span class="dot" style="background:#0d9488"></span>西1–4馆 <small>1F社团/4F企业</small></button>
+          <button class="wing-btn" data-wing="south"><span class="dot" style="background:#4f46e5"></span>南1–4馆 <small>1F社团/4F企业</small></button>
+          <button class="wing-btn" data-wing="conference"><span class="dot" style="background:#64748b"></span>会议栋 <small>更衣室/广场</small></button>
+          <button class="wing-btn" data-wing="overview"><span class="dot" style="background:#10b981"></span>全馆鸟瞰 <small>位置关系</small></button>
+        </div>
+      </div>
+
+      <!-- Day Genre Overview / Hall Cards -->
+      <div class="section-block">
+        <div class="section-head">
+          <span>C109 <strong id="hall-list-day-tag">1日目</strong> 各展馆配置</span>
+          <span class="badge-warn">东4–6 改修闭馆</span>
+        </div>
+        <div id="hall-cards" class="hall-cards"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: POSITIONING & 3D NAVIGATION -->
+    <section id="tab-nav" class="tab-pane">
+      <!-- Live GPS / Positioning Card -->
+      <div class="pos-card">
+        <div class="pos-header">
+          <span class="pos-title">📍 我的当前位置</span>
+          <span id="gps-badge" class="status-pill idle">未定位</span>
+        </div>
+        <p id="gps-status-text" class="pos-desc">点击下方单手速选定位、开启 GPS，或启用室内计步+罗盘惯性导航。</p>
+
+        <button id="btn-quick-locate" class="btn-where-launch">🎯 我在哪？单手速选定位盘（免打日文）</button>
+
+        <div class="pos-actions">
+          <button id="btn-gps" class="btn-primary">🛰️ 开启实时 GPS</button>
+          <button id="btn-pick-map" class="btn-secondary">🖱️ 点地图定位</button>
+        </div>
+
+        <div class="floor-override">
+          <label>当前所在楼层（室内辅助）：</label>
+          <div class="mini-pills" id="user-floor-pills">
+            <button data-ufloor="1F">1F 社团</button>
+            <button data-ufloor="2F" class="active">2F 连廊</button>
+            <button data-ufloor="4F">4F 企业</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Indoor Inertial Navigation (PDR: Step Counter + Compass) Card -->
+      <div id="pdr-card" class="pdr-card">
+        <div class="pos-header">
+          <span class="pos-title">🧭 室内惯性导航（计步+罗盘）</span>
+          <span id="pdr-badge" class="status-pill idle">未开启</span>
+        </div>
+        <p id="pdr-desc" class="pos-desc">无 GPS 的展馆内可用手机加速度计计步 + 电子罗盘实时推算位置，随时看牌校准。</p>
+
+        <div class="pdr-actions">
+          <button id="btn-pdr-toggle" class="btn-pdr-start">🧭 开启计步+罗盘</button>
+          <button id="btn-pdr-calib" class="btn-secondary compact" title="看一眼头顶挂牌快速校准">📍 校准</button>
+        </div>
+
+        <div id="pdr-telemetry" class="pdr-telemetry hidden">
+          <div class="pdr-stats">
+            <div class="pdr-stat"><strong id="pdr-steps">0 步</strong><small>已计步</small></div>
+            <div class="pdr-stat"><strong id="pdr-dist">0.0 m</strong><small>推算距离</small></div>
+            <div class="pdr-stat"><strong id="pdr-heading">57° NE</strong><small>当前朝向</small></div>
+            <div class="pdr-stat"><strong id="pdr-err">±4 m</strong><small>漂移估计</small></div>
+          </div>
+
+          <div id="pdr-drift-warn" class="route-tip hidden">
+            ⚠️ 已连续推算超过 35m，建议抬头看最近区段牌，点上方「📍 校准」清零误差！
+          </div>
+
+          <div class="pdr-settings">
+            <div class="pdr-stride-row">
+              <span>步幅：</span>
+              <div class="mini-pills" id="pdr-stride-pills">
+                <button data-stride="0.48">0.48m 拥挤</button>
+                <button data-stride="0.65" class="active">0.65m 标准</button>
+                <button data-stride="0.78">0.78m 快走</button>
+              </div>
+            </div>
+            <div class="pdr-checks">
+              <label><input type="checkbox" id="pdr-snap-route" checked /> 贴合路线纠偏</label>
+              <label><input type="checkbox" id="pdr-link-fpv" /> 联动第一人称视角</label>
+            </div>
+          </div>
+
+          <!-- Heading calibration / Desktop test controls -->
+          <div class="pdr-sim-box">
+            <div class="pdr-sim-head">
+              <span>罗盘朝向 / 桌面模拟</span>
+              <button id="btn-pdr-align-route" class="link-btn" title="把朝向自动对齐当前导航路线方向">对齐路线方向</button>
+            </div>
+            <div class="pdr-heading-row">
+              <input id="pdr-heading-slider" type="range" min="0" max="359" value="57" />
+              <span id="pdr-heading-deg-val">57°</span>
+            </div>
+            <div class="pdr-step-btns">
+              <button id="btn-pdr-step1" class="btn-secondary compact">👣 +1 步</button>
+              <button id="btn-pdr-step5" class="btn-secondary compact">🏃 +5 步</button>
+              <button id="btn-pdr-step-auto" class="btn-ghost compact">▶ 自动迈步</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start & Destination Selectors -->
+      <div class="route-form">
+        <div class="field">
+          <div class="field-label-row">
+            <label for="nav-start-input">起点（可精确到摊位桌号 / 企业号 / 坐标）</label>
+            <button id="btn-swap-route" class="link-btn" title="互换起点与终点">⇄ 互换</button>
+          </div>
+          <div class="end-input-row">
+            <input
+              id="nav-start-input"
+              type="text"
+              autocomplete="off"
+              value="入口广场 (2F室外)"
+              placeholder="如：東1 ア-05a、西2 あ-12b、1111、35.6312,139.7971"
+            />
+            <button id="btn-set-start" class="btn-secondary compact">定位</button>
+          </div>
+          <div id="start-suggest" class="search-results compact-results hidden"></div>
+          <select id="nav-start-select" class="preset-select" title="快捷选择常用起点"></select>
+        </div>
+
+        <div class="field">
+          <label for="nav-end-input">终点（摊位桌号 / 企业名 / 展馆 / 地标 / 坐标）</label>
+          <div class="end-input-row">
+            <input id="nav-end-input" type="text" autocomplete="off" placeholder="如：東1 ア-05a、西3 1111、南4 绝区零" />
+            <button id="btn-go-route" class="btn-primary compact">导航</button>
+          </div>
+          <div id="end-suggest" class="search-results compact-results hidden"></div>
+          <div class="quick-dest-chips">
+            <button class="chip-dest" data-dest="東1 ア-05a">東1 ア-05a</button>
+            <button class="chip-dest" data-dest="東7 B-12a">東7 B-12a</button>
+            <button class="chip-dest" data-dest="1111">西3 Yostar</button>
+            <button class="chip-dest" data-dest="2621">南4 绝区零</button>
+            <button class="chip-dest" data-dest="西1 め-22a">西1 め-22a</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Route Summary & Turn-by-Turn Steps -->
+      <div id="route-panel" class="route-panel hidden">
+        <div class="route-metrics">
+          <div class="metric">
+            <span class="m-val" id="rt-dist">0 m</span>
+            <span class="m-lbl">步行距离</span>
+          </div>
+          <div class="metric">
+            <span class="m-val" id="rt-normal">0 分</span>
+            <span class="m-lbl">通常耗时</span>
+          </div>
+          <div class="metric highlight">
+            <span class="m-val" id="rt-crowd">0 分</span>
+            <span class="m-lbl">C109高峰预估</span>
+          </div>
+        </div>
+        <div id="rt-warning" class="route-tip hidden"></div>
+        <div class="route-controls">
+          <button id="btn-fpv-start" class="btn-fpv-launch">👁️ 第一人称实景导引</button>
+        </div>
+        <div class="route-controls">
+          <button id="btn-sim-walk" class="btn-secondary">▶ 俯视模拟行走</button>
+          <button id="btn-follow-cam" class="btn-secondary">🎥 跟随视角</button>
+          <button id="btn-clear-route" class="btn-ghost">清除</button>
+        </div>
+        <ol id="route-steps" class="route-steps"></ol>
+      </div>
+    </section>
+
+    <!-- TAB 3: PERSONAL C109 BOOTH CHECKLIST -->
+    <section id="tab-list" class="tab-pane">
+      <div class="checklist-add">
+        <input id="chk-code" type="text" placeholder="摊位号（如：東1 ア-05a 或 1111）" />
+        <input id="chk-note" type="text" placeholder="社团/备注（选填，如：新刊套装）" />
+        <button id="btn-add-chk" class="btn-primary">+ 加入清单</button>
+      </div>
+      <div class="checklist-toolbar">
+        <button id="btn-nav-next-chk" class="btn-secondary full">🧭 导航到下一个未去摊位</button>
+      </div>
+      <div id="checklist-items" class="checklist-items"></div>
+    </section>
+  </aside>
+
+  <!-- Right Floating Floor Control + Compass + Legend -->
+  <div class="right-hud">
+    <!-- Live Compass showing True North -->
+    <div class="compass-widget glass" title="点击复位正视方向">
+      <div id="compass-dial" class="compass-dial">
+        <span class="compass-n">N</span>
+        <div class="compass-needle"></div>
+      </div>
+      <small>真北</small>
+    </div>
+
+    <!-- Floor Isolation Switcher -->
+    <div class="floor-stack glass" role="group" aria-label="楼层视图切换">
+      <button class="fl-btn active" data-floor="ALL">全层</button>
+      <button class="fl-btn" data-floor="4F">4F<small>企业</small></button>
+      <button class="fl-btn" data-floor="2F">2F<small>连廊</small></button>
+      <button class="fl-btn" data-floor="1F">1F<small>社团</small></button>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Inspector Card (Appears when selecting any Hall, Booth, or Landmark) -->
+  <div id="inspector" class="inspector glass hidden">
+    <button id="btn-close-inspector" class="close-x" title="关闭">✕</button>
+    <div class="insp-top">
+      <span id="insp-badge" class="insp-badge">1F · 社团区</span>
+      <h2 id="insp-title">东1馆 · ア区</h2>
+      <p id="insp-sub" class="insp-sub">東1ホール · ア01–39</p>
+    </div>
+    <div id="insp-body" class="insp-body"></div>
+    <!-- Space number quick-locator when inspecting a Circle Block -->
+    <div id="insp-space-picker" class="insp-space-picker hidden">
+      <label for="insp-space-num">精确定位桌号：</label>
+      <input id="insp-space-num" type="number" min="1" max="95" value="1" />
+      <select id="insp-space-ab">
+        <option value="a">a</option>
+        <option value="b">b</option>
+        <option value="ab">ab</option>
+      </select>
+      <button id="btn-pin-space" class="btn-secondary compact">标点</button>
+    </div>
+    <div class="insp-actions">
+      <button id="btn-insp-nav" class="btn-primary">🧭 导航到这里</button>
+      <button id="btn-insp-setstart" class="btn-secondary">📍 设为起点</button>
+      <button id="btn-insp-save" class="btn-ghost">⭐ 收藏</button>
+    </div>
+  </div>
+
+  <!-- Legend Bar (Bottom Left on Desktop) -->
+  <div class="legend-bar glass">
+    <span><i style="background:#2563eb"></i>东1–3 / 东7 社团</span>
+    <span><i style="background:#0d9488"></i>西1–2 社团</span>
+    <span><i style="background:#4f46e5"></i>南1–2 社团</span>
+    <span><i style="background:#d97706"></i>西3–4 / 南3–4 企业</span>
+    <span><i style="background:#db2777"></i>Cosplay区</span>
+    <span><i style="background:#facc15;border:1px solid #334155"></i>东4–6 改修闭馆</span>
+  </div>
+
+  <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
+  <div id="fpv-hud" class="fpv-hud hidden">
+    <!-- Top Turn-by-Turn AR Banner -->
+    <div class="fpv-turn-card">
+      <div id="fpv-turn-icon" class="fpv-turn-icon">⬆️</div>
+      <div class="fpv-turn-info">
+        <div class="fpv-turn-top">
+          <span id="fpv-floor-pill" class="fpv-floor-pill">2F</span>
+          <span id="fpv-seg-dist" class="fpv-seg-dist">前方 60 m</span>
+          <span id="fpv-rem-meta" class="fpv-rem-meta">全程剩余 320 m · 约 5 分</span>
+        </div>
+        <div id="fpv-turn-text" class="fpv-turn-text">直行前往东画廊2F</div>
+        <div id="fpv-turn-sub" class="fpv-turn-sub">随后：乘扶梯下至 1F · 东1馆入口</div>
+      </div>
+      <button id="btn-fpv-exit-top" class="fpv-exit-btn" title="退出第一人称 (ESC)">✕ 退出</button>
+    </div>
+
+    <!-- Bottom-Right Live 2D Radar Mini-Map -->
+    <div class="fpv-minimap-wrap">
+      <div class="fpv-minimap-title">
+        <span>🗺️ 实时位置雷达</span>
+        <span id="fpv-minimap-floor">2F</span>
+      </div>
+      <canvas id="fpv-minimap" width="360" height="240"></canvas>
+    </div>
+
+    <!-- Bottom-Center Playback & Scrubber Dock -->
+    <div class="fpv-dock">
+      <div class="fpv-dock-row">
+        <button id="btn-fpv-prev" class="fpv-ctl" title="上一段">⏮</button>
+        <button id="btn-fpv-play" class="fpv-ctl primary" title="暂停/继续">⏸ 暂停</button>
+        <button id="btn-fpv-next" class="fpv-ctl" title="下一段">⏭</button>
+        <input id="fpv-scrubber" class="fpv-scrubber" type="range" min="0" max="1000" value="0" />
+        <span id="fpv-progress-label" class="fpv-progress-label">0 / 0 m</span>
+        <button id="btn-fpv-speed" class="fpv-ctl" title="切换行进速度">2x</button>
+        <button id="btn-fpv-pdr-mode" class="fpv-ctl" title="切换为手机计步+罗盘实走控制">🧭 惯性</button>
+        <button id="btn-fpv-recalib" class="fpv-ctl accent" title="打开单手速选定位盘一键校准当前位置">📍 校准</button>
+        <button id="btn-fpv-recenter" class="fpv-ctl" title="视角回正前方">🎯 回正</button>
+      </div>
+      <div class="fpv-dock-hint">🖱️ 拖拽画面可 360° 环顾场馆 · 点「📍 校准」免打字秒定当前位置 · 按 ESC 退出第一人称</div>
+    </div>
+  </div>
+
+  <!-- ==================== ONE-THUMB "WHERE AM I?" QUICK LOCATOR MODAL ==================== -->
+  <div id="locator-modal" class="locator-backdrop hidden" role="dialog" aria-modal="true" aria-label="我在哪单手速选定位盘">
+    <div class="locator-sheet glass">
+      <div class="locator-header">
+        <div>
+          <h2>🎯 我在哪？单手速选定位盘</h2>
+          <p>抬头看一眼挂牌字符或摊位号，点选即可 2 秒锁定精准位置（免切日文键盘）</p>
+        </div>
+        <button id="btn-close-locator" class="close-x" title="关闭">✕</button>
+      </div>
+
+      <!-- 6 Visual Category Tabs matching Tokyo Big Sight C109 signage -->
+      <div class="loc-tabs" id="loc-tabs">
+        <button class="loc-tab active" data-cat="kana_katakana"><strong>ア〜ユ</strong><small>东1–3 · 1F</small></button>
+        <button class="loc-tab" data-cat="alpha_upper"><strong>A〜W</strong><small>东7 · 1F</small></button>
+        <button class="loc-tab" data-cat="kana_hiragana"><strong>あ〜め</strong><small>西1–2 · 1F</small></button>
+        <button class="loc-tab" data-cat="alpha_lower"><strong>a〜t</strong><small>南1–2 · 1F</small></button>
+        <button class="loc-tab" data-cat="corporate"><strong>1xxx / 2xxx</strong><small>企业 · 4F</small></button>
+        <button class="loc-tab" data-cat="landmarks"><strong>大玉 / 地标</strong><small>走廊/车站</small></button>
+      </div>
+
+      <!-- Dynamic Thumb-Friendly Block / Booth Grid -->
+      <div id="loc-grid" class="loc-grid"></div>
+
+      <!-- Bottom Fine-Tune & Confirm Bar -->
+      <div id="loc-confirm-bar" class="loc-confirm-bar hidden">
+        <div class="loc-picked-summary">
+          <span id="loc-picked-badge" class="insp-badge">1F</span>
+          <strong id="loc-picked-title">东1馆 · 「ア」区</strong>
+          <small id="loc-picked-sub">壁摊位 01–39</small>
+        </div>
+
+        <div id="loc-space-controls" class="loc-space-controls">
+          <div class="loc-slider-row">
+            <span class="loc-num-pill">桌号 <strong id="loc-num-display">01</strong></span>
+            <button class="nudge-btn" data-nudge="-5">-5</button>
+            <button class="nudge-btn" data-nudge="-1">-1</button>
+            <input id="loc-space-slider" type="range" min="1" max="60" value="1" />
+            <button class="nudge-btn" data-nudge="1">+1</button>
+            <button class="nudge-btn" data-nudge="5">+5</button>
+          </div>
+          <div class="loc-ab-row">
+            <span>左右侧：</span>
+            <div class="mini-pills" id="loc-ab-pills">
+              <button data-ab="a" class="active">a 侧</button>
+              <button data-ab="b">b 侧</button>
+              <button data-ab="">中间 / 不限</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-loc-confirm" class="btn-where-launch">✅ 确认我在这里（锁定位置并校准路线）</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
