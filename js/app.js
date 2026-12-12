@@ -2475,6 +2475,45 @@ class C109App {
     return { ...p, heading, pitch };
   }
 
+  _getRealWorldLandmarkCue(cur, next) {
+    const toId = cur.to.id || '';
+    const fromId = cur.from.id || '';
+    const hallId = cur.to.hallId || cur.from.hallId || '';
+
+    if (toId === 'plaza_south_deck' || fromId === 'plaza_south_deck' || toId === 'event_plaza_walk') {
+      return '👀 现场参照：入口广场西侧红柄巨锯雕塑 & 7-Eleven/Tully\'s 旁进入南展示栋 2F 高架天桥';
+    }
+    if (toId === 'entrance_hall' || fromId === 'entrance_hall') {
+      return '👀 现场参照：逆金字塔正下方 2F「灰大玉」与総合案内服务台，抬头看蓝色分流吊牌';
+    }
+    if (cur.mode === 'moving_walk' || toId.includes('north_concourse') || toId.includes('galleria')) {
+      return '👀 现场参照：沿 2F 自动步道直行，经过「赤大玉 (红大玉)」；东4–6侧目前改修封锁';
+    }
+    if (toId === 'west_atrium_2f' || toId === 'west_atrium_1f' || toId === 'south_concourse') {
+      return '👀 现场参照：西展示栋挑高中庭「青大玉 (蓝大玉)」与 LAWSON 便利店方向';
+    }
+    if (toId === 'west_4f_hub' || fromId === 'west_4f_hub') {
+      return '👀 现场参照：西展示栋 4F 企业馆大厅（上4F走2F外部EX阶梯，下1F走中庭内部扶梯）';
+    }
+    if (toId === 'south_2f_hub' || toId === 'south_2f_north') {
+      return '👀 现场参照：南展示栋 2F 连廊大厅（下1F为南1/2社团馆，上4F为南3/4企业馆）';
+    }
+    if (toId === 'south_4f_hub' || toId === 'south_4f_foyer_s4') {
+      return '👀 现场参照：沿南展示栋 4F 外廊直行，留意右侧粉色「南3ホール / 南4ホール」门头牌';
+    }
+    if (toId.includes('link_space') || toId.includes('e7_') || toId.includes('e8_')) {
+      return '👀 现场参照：东画廊尽头连廊 → Link Space 分岔大厅（左进东7社团 A–W，右进东8 Cosplay）';
+    }
+    if (hallId && HALL_BY_ID[hallId]) {
+      const h = HALL_BY_ID[hallId];
+      if (h.type === 'corporate') {
+        return `👀 现场参照：已进入「${h.jpName}」4F，沿展位间主过道核对墙面 No.编号与企业大招牌`;
+      }
+      return `👀 现场参照：已进入「${h.jpName}」1F，沿主通道核对岛摊端头字母/假名立牌 (${h.blockRange})`;
+    }
+    return next ? `下一步：前往 ${next.to.label} (${next.to.floor})` : `目标就在前方：${cur.to.label}`;
+  }
+
   _computeTurnBadge(segIdx, segRemaining) {
     const segs = this.activeRoute.segments;
     const cur = segs[segIdx];
@@ -2485,9 +2524,11 @@ class C109App {
         icon: '🏁',
         distLabel: '已抵达目标',
         mainText: `到达：${cur.to.label}`,
-        subText: `${cur.to.floor} · 可拖拽画面环顾周围摊位`,
+        subText: `${cur.to.floor} · 拖动画面可 360° 核对周围摊位立牌与门头`,
       };
     }
+
+    const landmarkCue = this._getRealWorldLandmarkCue(cur, next);
 
     if (cur.from.floor !== cur.to.floor) {
       const up = (FLOOR_Y[cur.to.floor] ?? 0) > (FLOOR_Y[cur.from.floor] ?? 0);
@@ -2495,7 +2536,7 @@ class C109App {
         icon: up ? '🔼' : '🔽',
         distLabel: `${cur.from.floor} → ${cur.to.floor}`,
         mainText: `乘扶梯/电梯${up ? '上至' : '下至'} ${cur.to.floor} · ${cur.to.label}`,
-        subText: next ? `随后前往：${next.to.label} (${next.to.floor})` : '即将抵达目标展位',
+        subText: landmarkCue,
       };
     }
 
@@ -2534,9 +2575,7 @@ class C109App {
       icon,
       distLabel: `前方 ${Math.max(1, Math.round(segRemaining))} m`,
       mainText: `${turnHint} → ${cur.to.label}${jp}`,
-      subText: next
-        ? `下一步：前往 ${next.to.label} (${next.to.floor})`
-        : `目标就在前方：${cur.to.label}`,
+      subText: landmarkCue,
     };
   }
 
@@ -2593,15 +2632,26 @@ class C109App {
     const sx = (x) => ((x - minX) / (maxX - minX)) * (W - 24) + 12;
     const sy = (z) => ((z - minZ) / (maxZ - minZ)) * (H - 20) + 10;
 
-    // Draw Conference Tower
+    // Draw Conference Tower + Key Skybridges
     ctx.fillStyle = '#475569';
     ctx.fillRect(sx(-44), sy(-38), sx(44) - sx(-44), sy(38) - sy(-38));
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sx(-36), sy(-66));
+    ctx.lineTo(sx(-96), sy(58));
+    ctx.lineTo(sx(-100), sy(184));
+    ctx.moveTo(sx(8), sy(112));
+    ctx.lineTo(sx(-99), sy(112));
+    ctx.stroke();
 
     // Draw Galleria strip
     ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.fillRect(sx(45), sy(-12), sx(540) - sx(45), sy(12) - sy(-12));
 
-    // Draw Halls (highlight current floor halls!)
+    // Draw Halls (highlight current floor halls + crisp hall labels!)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (const h of HALLS) {
       if (h.id === 'rooftop') continue;
       const isCurFloor = h.floor === pose.floor;
@@ -2618,6 +2668,29 @@ class C109App {
       const rh = sy(h.z + h.d / 2) - ry;
       ctx.fillRect(rx, ry, rw, rh);
       ctx.strokeRect(rx, ry, rw, rh);
+
+      if (isCurFloor || h.wing === 'east' || h.wing === 'east_new') {
+        const shortName = h.name.replace(/\s*\(.*\)/g, '');
+        ctx.fillStyle = h.status === 'closed' ? '#fde047' : '#e2e8f0';
+        ctx.font = '700 10px "Noto Sans SC", sans-serif';
+        ctx.fillText(shortName, rx + rw / 2, ry + rh / 2);
+      }
+    }
+
+    // Draw Conference Tower label & iconic Big Spheres (灰/赤/青大玉) as map anchors
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px "Noto Sans SC", sans-serif';
+    ctx.fillText('会议栋', sx(0), sy(0));
+    const sphereDots = [
+      { x: 0, z: 0, c: '#94a3b8' },
+      { x: 245, z: 0, c: '#ef4444' },
+      { x: 8, z: 145, c: '#3b82f6' },
+    ];
+    for (const sd of sphereDots) {
+      ctx.fillStyle = sd.c;
+      ctx.beginPath();
+      ctx.arc(sx(sd.x), sy(sd.z), 3.2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Draw active route polyline

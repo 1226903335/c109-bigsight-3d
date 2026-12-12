@@ -84,6 +84,7 @@ export class BigSightScene3D {
     };
     this.staticGroup = new THREE.Group();
     this.explodeGuideGroup = new THREE.Group();
+    this.escalatorGroup = new THREE.Group();
     this.routeGroup = new THREE.Group();
     this.pinGroup = new THREE.Group();
     this.userGroup = new THREE.Group();
@@ -115,6 +116,7 @@ export class BigSightScene3D {
     this._buildBooths();
     this._buildLandmarks();
     this._buildAccessGates();
+    this._buildEyeLevelLandmarks();
     this._buildExplodeGuides();
     this._buildUserMarker();
     this._bindEvents();
@@ -173,6 +175,7 @@ export class BigSightScene3D {
     this.scene.add(this.floorGroups['2F']);
     this.scene.add(this.floorGroups['4F']);
     this.scene.add(this.explodeGuideGroup);
+    this.scene.add(this.escalatorGroup);
     this.scene.add(this.routeGroup);
     this.scene.add(this.pinGroup);
     this.scene.add(this.userGroup);
@@ -568,10 +571,16 @@ export class BigSightScene3D {
     northGlass.position.set(134, 4.5, 0);
     f2.add(northGlass);
     this.roofShells.push(northGlass);
-    // Moving walkway strips
+    // Moving walkway strips + stainless steel side handrails (recognizable Big Sight landmark in FPV!)
+    const railSteelMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.7, roughness: 0.25 });
     const mwNorth = new THREE.Mesh(new THREE.BoxGeometry(156, 0.25, 3.2), movingWalkMat);
     mwNorth.position.set(134, 0.15, 0);
     f2.add(mwNorth);
+    for (const rz of [-1.9, 1.9]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(156, 1.0, 0.25), railSteelMat);
+      r.position.set(134, 0.65, rz);
+      f2.add(r);
+    }
 
     // 4. East Galleria (2F upper walkway + 1F lower boulevard + arched glass canopy)
     const galleria2F = new THREE.Mesh(new THREE.BoxGeometry(320, 1.2, 30), deckMat);
@@ -587,6 +596,11 @@ export class BigSightScene3D {
     const mwGalleria = new THREE.Mesh(new THREE.BoxGeometry(280, 0.25, 4), movingWalkMat);
     mwGalleria.position.set(385, 0.15, 0);
     f2.add(mwGalleria);
+    for (const rz of [-2.3, 2.3]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(280, 1.0, 0.25), railSteelMat);
+      r.position.set(385, 0.65, rz);
+      f2.add(r);
+    }
 
     const galleria1F = new THREE.Mesh(new THREE.BoxGeometry(330, 0.6, 30), deckMat);
     galleria1F.position.set(390, -0.3, 0);
@@ -631,38 +645,77 @@ export class BigSightScene3D {
     f1.add(atriumGlass);
     this.roofShells.push(atriumGlass);
 
-    // 7. South 2F Concourse Walkway (from Entrance Plaza -> Event Plaza -> South Exhibition Hall)
+    // 7. South 2F Concourse Walkway (with metallic side guardrails so FPV clearly sees the elevated bridge!)
+    const guardrailMat = new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.55, roughness: 0.35 });
     const buildWalkwaySegment = (p1, p2, width, group) => {
       const dx = p2[0] - p1[0];
       const dz = p2[1] - p1[1];
       const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const mx = (p1[0] + p2[0]) / 2;
+      const mz = (p1[1] + p2[1]) / 2;
+
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 1.2, len), deckMat);
-      mesh.position.set((p1[0] + p2[0]) / 2, -0.6, (p1[1] + p2[1]) / 2);
-      mesh.rotation.y = Math.atan2(dx, dz);
+      mesh.position.set(mx, -0.6, mz);
+      mesh.rotation.y = yaw;
       mesh.receiveShadow = true;
       group.add(mesh);
 
+      // Left & right low safety guardrails
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      for (const side of [-1, 1]) {
+        const off = side * (width / 2 - 0.35);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.25, len), guardrailMat);
+        rail.position.set(mx + cosY * off, 0.65, mz - sinY * off);
+        rail.rotation.y = yaw;
+        group.add(rail);
+      }
+
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(width, 6, len), glassRoofMat);
-      canopy.position.set((p1[0] + p2[0]) / 2, 3, (p1[1] + p2[1]) / 2);
-      canopy.rotation.y = Math.atan2(dx, dz);
+      canopy.position.set(mx, 3, mz);
+      canopy.rotation.y = yaw;
       group.add(canopy);
       this.roofShells.push(canopy);
     };
 
     buildWalkwaySegment([-36, -66], [-96, 58], 14, f2);
-    buildWalkwaySegment([-96, 58], [-102, 178], 16, f2);
+    buildWalkwaySegment([-96, 58], [-100, 178], 16, f2);
+    // West Atrium 2F <-> South 2F North connecting bridge (exact match for west_atrium_2f <-> south_2f_north!)
+    buildWalkwaySegment([8, 112], [-99, 112], 14, f2);
+
     // South 2F foyer strip
-    const southFoyer2F = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 140), deckMat);
-    southFoyer2F.position.set(-100, -0.6, 232);
+    const southFoyer2F = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 148), deckMat);
+    southFoyer2F.position.set(-100, -0.6, 234);
     f2.add(southFoyer2F);
+
+    // West 4F Foyer Lobby & South 4F Exterior Foyer walkway (so 4F routes walk on real visible floors!)
+    const f4 = this.floorGroups['4F'];
+    const west4FFoyer = new THREE.Mesh(new THREE.BoxGeometry(60, 1.0, 88), deckMat);
+    west4FFoyer.position.set(8, -0.5, 162);
+    west4FFoyer.receiveShadow = true;
+    f4.add(west4FFoyer);
+
+    const south4FFoyer = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 148), deckMat);
+    south4FFoyer.position.set(-97, -0.5, 234);
+    south4FFoyer.receiveShadow = true;
+    f4.add(south4FFoyer);
+
+    // 1F West Atrium <-> Conference 1F indoor passage floor (matches 1F peak detour!)
+    const west1FPassage = new THREE.Mesh(new THREE.BoxGeometry(16, 0.7, 152), deckMat);
+    west1FPassage.position.set(8, -0.35, 62);
+    f1.add(west1FPassage);
+    const conf1FLink = new THREE.Mesh(new THREE.BoxGeometry(40, 0.7, 16), deckMat);
+    conf1FLink.position.set(-8, -0.35, -12);
+    f1.add(conf1FLink);
 
     // West <-> South 1F & 4F connector bridges
     const ws1F = new THREE.Mesh(new THREE.BoxGeometry(22, 0.8, 22), deckMat);
     ws1F.position.set(-97, 0, 198);
     f1.add(ws1F);
-    const ws4F = new THREE.Mesh(new THREE.BoxGeometry(22, 1.0, 24), deckMat);
-    ws4F.position.set(-97, -0.5, 185);
-    this.floorGroups['4F'].add(ws4F);
+    const ws4F = new THREE.Mesh(new THREE.BoxGeometry(22, 1.0, 20), deckMat);
+    ws4F.position.set(-95, -0.5, 190);
+    f4.add(ws4F);
 
     // 8. Train Station Walkways & Station Buildings (2F)
     buildWalkwaySegment([-175, -165], [-85, -110], 11, f2);
@@ -908,6 +961,45 @@ export class BigSightScene3D {
       pill.position.set(block.x, height + 2.6, block.z);
       parent.add(pill);
 
+      // Eye-level Aisle-End Letter Signpost for Circle Islands (visible when walking main aisle in FPV!)
+      if (!isWall) {
+        const endSignTex = this._makeTextTexture(block.code, {
+          bg: '#1e293b',
+          border: HALL_BY_ID[block.hallId].accent,
+          color: '#ffffff',
+          fontSize: 66,
+          width: 128,
+          height: 128,
+          radius: 18,
+        });
+        const signMat = new THREE.MeshBasicMaterial({ map: endSignTex });
+        const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.8, 0.3), [
+          sideMat, sideMat, sideMat, sideMat, signMat, signMat,
+        ]);
+        const poleMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.6, roughness: 0.3 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.0, 6), poleMat);
+
+        let sx = block.x;
+        let sz = block.z;
+        let rotY = 0;
+        if (['east1', 'east2', 'east3'].includes(block.hallId)) {
+          sz = block.z - block.d / 2 - 0.3;
+        } else if (block.hallId === 'east7') {
+          sz = block.z + block.d / 2 + 0.3;
+        } else if (block.hallId === 'west1') {
+          sx = block.x - block.w / 2 - 0.3;
+          rotY = Math.PI / 2;
+        } else {
+          sx = block.x + block.w / 2 + 0.3;
+          rotY = Math.PI / 2;
+        }
+        pole.position.set(sx, 1.5, sz);
+        signBox.position.set(sx, 3.4, sz);
+        signBox.rotation.y = rotY;
+        parent.add(pole);
+        parent.add(signBox);
+      }
+
       this.boothVisuals.set(block.id, {
         mesh,
         pill,
@@ -919,15 +1011,50 @@ export class BigSightScene3D {
       });
     }
 
-    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) ---
+    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) with Eye-Level 4-Wall Facade Signage! ---
+    const makeCorpWallTexture = (corp) => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 192;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 192);
+      // Colored top corporate header fascia
+      ctx.fillStyle = corp.color;
+      ctx.fillRect(0, 0, 512, 54);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 32px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`No.${corp.code}`, 256, 28, 480);
+      // Large booth name & IP line at eye level
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 42px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.fillText(corp.name, 256, 102, 476);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.fillText(corp.ip, 256, 152, 476);
+      // Crisp frame border
+      ctx.strokeStyle = corp.color;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 504, 184);
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
     for (const corp of CORPORATE_BOOTHS) {
       const parent = this.floorGroups[corp.floor];
-      const height = 4.6;
-      const sideMat = new THREE.MeshStandardMaterial({
-        color: corp.color,
+      const height = 4.8;
+      const wallTex = makeCorpWallTexture(corp);
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        color: '#ffffff',
         roughness: 0.35,
-        metalness: 0.15,
+        metalness: 0.08,
       });
+      const bottomMat = new THREE.MeshStandardMaterial({ color: corp.color, roughness: 0.5 });
 
       const topTex = this._makeTextTexture([`No.${corp.code}`, corp.name], {
         bg: '#0f172a',
@@ -944,7 +1071,7 @@ export class BigSightScene3D {
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(corp.w, height, corp.d),
-        [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+        [wallMat, wallMat, topMat, bottomMat, wallMat, wallMat]
       );
       mesh.position.set(corp.x, height / 2, corp.z);
       mesh.castShadow = true;
@@ -974,8 +1101,8 @@ export class BigSightScene3D {
         pill,
         basePillScale: { x: 17, y: 3.6 },
         basePillY: height + 3.8,
-        sideMat,
-        baseColor: corp.color,
+        sideMat: wallMat,
+        baseColor: '#ffffff',
         booth: { ...corp, boothType: 'corporate' },
       });
     }
@@ -995,6 +1122,14 @@ export class BigSightScene3D {
       const parent = this.floorGroups[lm.floor];
 
       if (sphereColors[lm.id]) {
+        // Stone plinth beneath each iconic Big Sight Big Sphere (赤/灰/青 大玉)
+        const plinth = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.8, 5.4, 1.2, 24),
+          new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6, metalness: 0.3 })
+        );
+        plinth.position.set(lm.x, 0.6, lm.z);
+        parent.add(plinth);
+
         const orb = new THREE.Mesh(
           new THREE.SphereGeometry(4.2, 24, 24),
           new THREE.MeshStandardMaterial({
@@ -1005,7 +1140,7 @@ export class BigSightScene3D {
             emissiveIntensity: 0.18,
           })
         );
-        orb.position.set(lm.x, 4.5, lm.z);
+        orb.position.set(lm.x, 5.2, lm.z);
         orb.castShadow = true;
         orb.userData = { kind: 'landmark', landmark: lm };
         parent.add(orb);
@@ -1251,6 +1386,174 @@ export class BigSightScene3D {
   }
 
   /**
+   * Authentic Eye-Level Tokyo Big Sight Landmarks for First-Person Walkthrough Reference:
+   *  - Hall Entrance Portals / Archways (東1〜東8, 西1〜西4, 南1〜南4)
+   *  - Overhead Japanese+Chinese Directional Gantry Signs at major concourse hubs
+   *  - Real 3D Stepped Escalators with metallic handrails between 1F / 2F / 4F
+   *  - Convenience Store / Info Counter / Restroom architectural reference kiosks
+   */
+  _buildEyeLevelLandmarks() {
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.65, roughness: 0.25 });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.55, roughness: 0.35 });
+    const stepMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.5, roughness: 0.45 });
+    const escRailMat = new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.45 });
+
+    const makeBoardMat = (mainText, subText, bg, accent) => {
+      const tex = this._makeTextTexture(subText ? [mainText, subText] : [mainText], {
+        bg,
+        border: accent,
+        color: '#ffffff',
+        subColor: '#fde68a',
+        fontSize: 38,
+        subFontSize: 22,
+        width: 512,
+        height: 128,
+        radius: 14,
+      });
+      return new THREE.MeshBasicMaterial({ map: tex });
+    };
+
+    // 1. Hall Entrance Portal Archways (walk straight underneath them in FPV!)
+    const portals = [
+      { floor: '1F', x: 280, z: 21, rotY: 0, w: 12, main: '東1ホール · 东1馆', sub: '1F 社团区 ア01–39 / イ〜シ', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 380, z: 21, rotY: 0, w: 12, main: '東2ホール · 东2馆', sub: '1F 社团区 ア40–56 / ス〜ハ', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 480, z: 21, rotY: 0, w: 12, main: '東3ホール · 东3馆', sub: '1F 社团区 ア57–95 / ヒ〜ユ', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 585, z: -17, rotY: 0, w: 11, main: '東7ホール 西入口', sub: '1F 东7社团区 A〜W', bg: '#075985', accent: '#38bdf8' },
+      { floor: '1F', x: 634, z: -17, rotY: 0, w: 12, main: '東7ホール 中央口', sub: '1F 东7社团区 A〜W', bg: '#075985', accent: '#38bdf8' },
+      { floor: '1F', x: 620, z: 17, rotY: 0, w: 11, main: '東8ホール · Cosplay', sub: '1F 室内/外 Cosplay 摄影区', bg: '#831843', accent: '#f472b6' },
+      { floor: '1F', x: 38, z: 145, rotY: Math.PI / 2, w: 12, main: '西1ホール · 西1馆', sub: '1F 社团区 つ〜め (壁め)', bg: '#115e59', accent: '#2dd4bf' },
+      { floor: '1F', x: -22, z: 145, rotY: Math.PI / 2, w: 12, main: '西2ホール · 西2馆', sub: '1F 社团区 あ〜ち (壁あ)', bg: '#115e59', accent: '#2dd4bf' },
+      { floor: '4F', x: 38, z: 164, rotY: Math.PI / 2, w: 12, main: '西3ホール · 4F企业摊', sub: 'No.1111 Yostar / 鹰角 / KADOKAWA', bg: '#9a3412', accent: '#fbbf24' },
+      { floor: '4F', x: -22, z: 164, rotY: Math.PI / 2, w: 12, main: '西4ホール · 4F企业摊', sub: 'No.1324–1431 / MIRESI / 白银之城', bg: '#9a3412', accent: '#fbbf24' },
+      { floor: '1F', x: -105, z: 198, rotY: Math.PI / 2, w: 11, main: '南1ホール · 南1馆', sub: '1F 社团区 a33–54 / k〜t', bg: '#312e81', accent: '#818cf8' },
+      { floor: '1F', x: -105, z: 270, rotY: Math.PI / 2, w: 11, main: '南2ホール · 南2馆', sub: '1F 社团区 a01–32 / b〜j', bg: '#312e81', accent: '#818cf8' },
+      { floor: '4F', x: -105, z: 190, rotY: Math.PI / 2, w: 11, main: '南3ホール · 4F企业摊', sub: 'No.2121–2434 ANIPLEX / 武士道', bg: '#881337', accent: '#fb7185' },
+      { floor: '4F', x: -105, z: 262, rotY: Math.PI / 2, w: 11, main: '南4ホール · 4F企业摊', sub: 'No.2432–2913 绝区零 / hololive', bg: '#881337', accent: '#fb7185' },
+    ];
+
+    for (const p of portals) {
+      const parent = this.floorGroups[p.floor];
+      const grp = new THREE.Group();
+      grp.position.set(p.x, 0, p.z);
+      grp.rotation.y = p.rotY;
+
+      for (const side of [-1, 1]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.4, 0.65), pillarMat);
+        col.position.set(side * (p.w / 2), 3.2, 0);
+        grp.add(col);
+      }
+      const boardMat = makeBoardMat(p.main, p.sub, p.bg, p.accent);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.8, 2.3, 0.55), [
+        darkMetalMat, darkMetalMat, darkMetalMat, darkMetalMat, boardMat, boardMat,
+      ]);
+      beam.position.set(0, 5.8, 0);
+      grp.add(beam);
+      parent.add(grp);
+    }
+
+    // 2. Overhead Directional Gantry Signs at Tokyo Big Sight major junctions
+    const gantries = [
+      { floor: '2F', x: 0, z: -26, rotY: 0, w: 16, main: '← 東展示棟 (東1–3・7)  |  西・南展示棟 ↓', sub: '中央入口大厅 · 灰大玉 (エントランスホール 2F)' },
+      { floor: '2F', x: 130, z: 0, rotY: Math.PI / 2, w: 15, main: '東1–3・7ホール →  |  ← 会議棟・西・南', sub: '2F 北コンコース (動く歩道 / 自动步道)' },
+      { floor: '2F', x: 256, z: 0, rotY: Math.PI / 2, w: 16, main: '東1–3 下扶梯 ↓  |  東7・8 直行 →', sub: '東ガレリア2F · 赤大玉 (東4–6 改修閉鎖)' },
+      { floor: '2F', x: 8, z: 54, rotY: 0, w: 15, main: '西展示棟 (西1–4) ↓  |  屋上コスプレ 4F', sub: '2F 南コンコース · 西アトリウム方向' },
+      { floor: '2F', x: -36, z: -66, rotY: -0.45, w: 13, main: '南展示棟 (南1–4ホール) 専用連絡通路 ↓', sub: 'エントランスプラザ 2F 西側天桥口' },
+      { floor: '2F', x: -100, z: 162, rotY: 0, w: 14, main: '南1・2 社团 (1F ↓)  |  南3・4 企业 (4F ↑)', sub: '南展示棟 2F コンコース大厅' },
+      { floor: '4F', x: -98, z: 224, rotY: 0, w: 13, main: '↑ 南3ホール  |  南4ホール (绝区零/holo) ↓', sub: '南展示棟 4F 企業ブース外廊' },
+      { floor: '1F', x: 608, z: 0, rotY: Math.PI / 2, w: 14, main: '← 東7ホール (A–W)  |  東8 (Cosplay) →', sub: 'リンクスペース (Link Space 1F)' },
+    ];
+
+    for (const g of gantries) {
+      const parent = this.floorGroups[g.floor];
+      const grp = new THREE.Group();
+      grp.position.set(g.x, 0, g.z);
+      grp.rotation.y = g.rotY;
+
+      // Slim ceiling suspension rods
+      for (const sx of [-g.w / 2 + 1.2, g.w / 2 - 1.2]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6), pillarMat);
+        rod.position.set(sx, 7.6, 0);
+        grp.add(rod);
+      }
+      const bMat = makeBoardMat(g.main, g.sub, '#0c4a6e', '#38bdf8');
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(g.w, 2.1, 0.4), [
+        darkMetalMat, darkMetalMat, darkMetalMat, darkMetalMat, bMat, bMat,
+      ]);
+      sign.position.set(0, 5.9, 0);
+      grp.add(sign);
+      parent.add(grp);
+    }
+
+    // 3. Real Stepped 3D Escalator Units spanning 1F / 2F / 4F
+    const escalators = [
+      { from: { x: 280, y: FLOOR_Y['2F'], z: 0 }, to: { x: 280, y: FLOOR_Y['1F'], z: 24 } },
+      { from: { x: 380, y: FLOOR_Y['2F'], z: 0 }, to: { x: 380, y: FLOOR_Y['1F'], z: 24 } },
+      { from: { x: 480, y: FLOOR_Y['2F'], z: 0 }, to: { x: 480, y: FLOOR_Y['1F'], z: 24 } },
+      { from: { x: 245, y: FLOOR_Y['1F'], z: 24 }, to: { x: 245, y: FLOOR_Y['2F'], z: 0 } },
+      { from: { x: 540, y: FLOOR_Y['2F'], z: 0 }, to: { x: 542, y: FLOOR_Y['1F'], z: 0 } },
+      { from: { x: 8, y: FLOOR_Y['2F'], z: 112 }, to: { x: 8, y: FLOOR_Y['1F'], z: 145 } },
+      { from: { x: 8, y: FLOOR_Y['2F'], z: 112 }, to: { x: 8, y: FLOOR_Y['4F'], z: 150 } },
+      { from: { x: 8, y: FLOOR_Y['4F'], z: 150 }, to: { x: 8, y: FLOOR_Y['1F'], z: 145 } },
+      { from: { x: -100, y: FLOOR_Y['2F'], z: 184 }, to: { x: -108, y: FLOOR_Y['1F'], z: 198 } },
+      { from: { x: -108, y: FLOOR_Y['1F'], z: 270 }, to: { x: -100, y: FLOOR_Y['2F'], z: 184 } },
+      { from: { x: -100, y: FLOOR_Y['2F'], z: 184 }, to: { x: -98, y: FLOOR_Y['4F'], z: 190 } },
+      { from: { x: -24, y: FLOOR_Y['1F'], z: -12 }, to: { x: 0, y: FLOOR_Y['2F'], z: 0 } },
+    ];
+
+    for (const esc of escalators) {
+      const dx = esc.to.x - esc.from.x;
+      const dy = esc.to.y - esc.from.y;
+      const dz = esc.to.z - esc.from.z;
+      const horiz = Math.hypot(dx, dz);
+      const len = Math.hypot(horiz, dy);
+      if (len < 3) continue;
+
+      const midX = (esc.from.x + esc.to.x) / 2;
+      const midY = (esc.from.y + esc.to.y) / 2;
+      const midZ = (esc.from.z + esc.to.z) / 2;
+
+      const grp = new THREE.Group();
+      grp.position.set(midX, midY, midZ);
+      grp.lookAt(esc.to.x, esc.to.y, esc.to.z);
+
+      // Inclined base ramp + stepped treads + twin balustrades with glowing guide rail
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, len), stepMat);
+      ramp.position.y = -0.35;
+      grp.add(ramp);
+
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, len), darkMetalMat);
+        wall.position.set(side * 2.15, 0.55, 0);
+        grp.add(wall);
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, len), escRailMat);
+        topRail.position.set(side * 2.15, 1.28, 0);
+        grp.add(topRail);
+      }
+
+      this.escalatorGroup.add(grp);
+    }
+
+    // 4. Recognizable Tokyo Big Sight Reference Facilities (Convenience Stores / Info Desks / Restrooms)
+    const kiosks = [
+      { floor: '2F', x: -34, z: -48, w: 12, d: 7, h: 4.0, main: '🏪 7-Eleven / Tully\'s', sub: '入口广场 2F 西侧咖啡与便利店', bg: '#065f46', accent: '#34d399' },
+      { floor: '2F', x: 28, z: -22, w: 10, d: 6, h: 3.6, main: 'ℹ️ 総合案内 / Info', sub: '中央入口大厅 综合服务台', bg: '#1e40af', accent: '#93c5fd' },
+      { floor: '2F', x: -32, z: 100, w: 10, d: 6, h: 3.8, main: '🏪 LAWSON 便利店', sub: '西展示栋 2F / 南连廊前', bg: '#0369a1', accent: '#38bdf8' },
+      { floor: '1F', x: 332, z: 10, w: 9, d: 5, h: 3.4, main: '🚻 トイレ / 救护', sub: '东画廊 1F 东1–2间洗手间', bg: '#334155', accent: '#cbd5e1' },
+      { floor: '2F', x: -86, z: 215, w: 8, d: 5, h: 3.4, main: '🚻 南展示栋 洗手间', sub: '南2F 连廊大厅旁', bg: '#334155', accent: '#cbd5e1' },
+    ];
+
+    for (const k of kiosks) {
+      const parent = this.floorGroups[k.floor];
+      const mat = makeBoardMat(k.main, k.sub, k.bg, k.accent);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(k.w, k.h, k.d), [
+        mat, mat, darkMetalMat, darkMetalMat, mat, mat,
+      ]);
+      box.position.set(k.x, k.h / 2, k.z);
+      parent.add(box);
+    }
+  }
+
+  /**
    * Build live user GPS / Simulated Location beacon (pulsing orb + accuracy ring + compass cone)
    */
   _buildUserMarker() {
@@ -1357,6 +1660,7 @@ export class BigSightScene3D {
   setExploded(enabled) {
     this.exploded = !!enabled;
     this.explodeGuideGroup.visible = this.exploded;
+    this.escalatorGroup.visible = !this.exploded;
   }
 
   setXRay(enabled) {
@@ -1734,6 +2038,7 @@ export class BigSightScene3D {
       this.floorGroups['2F'].position.y = FLOOR_Y['2F'];
       this.floorGroups['4F'].position.y = FLOOR_Y['4F'];
     }
+    this.escalatorGroup.visible = true;
     this.setFloorFilter('ALL');
     this.camera.near = 0.5;
     this.camera.updateProjectionMatrix();

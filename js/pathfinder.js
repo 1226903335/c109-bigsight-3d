@@ -3,7 +3,7 @@
  * Supports dynamic attachment of any arbitrary start/end point (GPS, clicked point, or specific booth space),
  * AND Comic Market directed crowd-control gates (open / one-way forward / one-way backward / closed).
  */
-import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID, ACCESS_GATES } from './venue-data.js';
+import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID, ACCESS_GATES, CORPORATE_BOOTHS } from './venue-data.js';
 
 // Map every directed node pair "u->v" to its governing access gate (if any)
 const EDGE_GATE_MAP = new Map();
@@ -136,13 +136,229 @@ function snapToOpenAisleCoord(hallId, val) {
 }
 
 /**
+ * Obstacle-avoiding 2D orthogonal grid A* inside a Corporate Hall (West 3/4, South 3/4)
+ * Guarantees routes NEVER cut diagonally through corporate pavilions!
+ */
+function routeInCorporateHall(hallId, fromPt, toPt) {
+  const hall = HALL_BY_ID[hallId];
+  if (!hall) return [{ from: fromPt, to: toPt, mode: 'walk', dist: dist3D(fromPt, toPt) }];
+
+  const booths = CORPORATE_BOOTHS.filter((b) => b.hallId === hallId);
+  const step = 2;
+  const minX = Math.floor(hall.x - hall.w / 2 + 1);
+  const maxX = Math.ceil(hall.x + hall.w / 2 - 1);
+  const minZ = Math.floor(hall.z - hall.d / 2 + 1);
+  const maxZ = Math.ceil(hall.z + hall.d / 2 - 1);
+  const cols = Math.max(2, Math.floor((maxX - minX) / step) + 1);
+  const rows = Math.max(2, Math.floor((maxZ - minZ) / step) + 1);
+
+  const toGrid = (x, z) => ({
+    c: Math.max(0, Math.min(cols - 1, Math.round((x - minX) / step))),
+    r: Math.max(0, Math.min(rows - 1, Math.round((z - minZ) / step))),
+  });
+  const toWorld = (c, r) => ({ x: minX + c * step, z: minZ + r * step });
+
+  // Build obstacle grid (1.1m clearance around every corporate booth box)
+  const blocked = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    const wz = minZ + r * step;
+    for (let c = 0; c < cols; c++) {
+      const wx = minX + c * step;
+      for (const b of booths) {
+        if (Math.abs(wx - b.x) <= b.w / 2 + 1.1 && Math.abs(wz - b.z) <= b.d / 2 + 1.1) {
+          blocked[r * cols + c] = 1;
+          break;
+        }
+      }
+    }
+  }
+
+  // Snap a point (which may sit inside a booth center) to the nearest open aisle cell!
+  const snapFree = (pt) => {
+    const g = toGrid(pt.x, pt.z);
+    if (!blocked[g.r * cols + g.c]) return g;
+    let best = g;
+    let bestD = Infinity;
+    for (let rad = 1; rad <= 14; rad++) {
+      for (let dr = -rad; dr <= rad; dr++) {
+        for (let dc = -rad; dc <= rad; dc++) {
+          if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+          const nr = g.r + dr;
+          const nc = g.c + dc;
+          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+          if (blocked[nr * cols + nc]) continue;
+          const w = toWorld(nc, nr);
+          const d = Math.hypot(w.x - pt.x, w.z - pt.z);
+          if (d < bestD) {
+            bestD = d;
+            best = { c: nc, r: nr };
+          }
+        }
+      }
+      if (bestD < Infinity) return best;
+    }
+    return best;
+  };
+
+  const sCell = snapFree(fromPt);
+  const eCell = snapFree(toPt);
+  const startKey = sCell.r * cols + sCell.c;
+  const endKey = eCell.r * cols + eCell.c;
+
+  // Orthogonal 4-direction A* with mild turn penalty for clean straight aisles
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const gScore = new Float32Array(cols * rows).fill(Infinity);
+  const fScore = new Float32Array(cols * rows).fill(Infinity);
+  const cameFrom = new Int32Array(cols * rows).fill(-1);
+  const dirFrom = new Int8Array(cols * rows).fill(-1);
+  const inOpen = new Uint8Array(cols * rows);
+  const openList = [startKey];
+  inOpen[startKey] = 1;
+  gScore[startKey] = 0;
+  fScore[startKey] = (Math.abs(eCell.c - sCell.c) + Math.abs(eCell.r - sCell.r)) * step;
+
+  let found = false;
+  while (openList.length > 0) {
+    let bestIdx = 0;
+    let bestF = fScore[openList[0]];
+    for (let i = 1; i < openList.length; i++) {
+      const f = fScore[openList[i]];
+      if (f < bestF) {
+        bestF = f;
+        bestIdx = i;
+      }
+    }
+    const cur = openList[bestIdx];
+    openList[bestIdx] = openList[openList.length - 1];
+    openList.pop();
+    inOpen[cur] = 0;
+
+    if (cur === endKey) {
+      found = true;
+      break;
+    }
+
+    const cr = Math.floor(cur / cols);
+    const cc = cur % cols;
+    const prevDir = dirFrom[cur];
+
+    for (let dIdx = 0; dIdx < 4; dIdx++) {
+      const nc = cc + dirs[dIdx][0];
+      const nr = cr + dirs[dIdx][1];
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const nk = nr * cols + nc;
+      if (blocked[nk] && nk !== endKey) continue;
+      const turnPenalty = prevDir >= 0 && prevDir !== dIdx ? 0.65 : 0;
+      const tentG = gScore[cur] + step + turnPenalty;
+      if (tentG < gScore[nk]) {
+        cameFrom[nk] = cur;
+        dirFrom[nk] = dIdx;
+        gScore[nk] = tentG;
+        fScore[nk] = tentG + (Math.abs(eCell.c - nc) + Math.abs(eCell.r - nr)) * step;
+        if (!inOpen[nk]) {
+          inOpen[nk] = 1;
+          openList.push(nk);
+        }
+      }
+    }
+  }
+
+  if (!found) {
+    return [{ from: fromPt, to: toPt, mode: 'walk', dist: dist3D(fromPt, toPt) }];
+  }
+
+  // Reconstruct and simplify collinear orthogonal cells into crisp aisle corners!
+  const rawGrid = [];
+  let k = endKey;
+  while (k !== -1) {
+    rawGrid.unshift({ c: k % cols, r: Math.floor(k / cols) });
+    k = cameFrom[k];
+  }
+
+  const corners = [rawGrid[0]];
+  for (let i = 1; i < rawGrid.length - 1; i++) {
+    const a = rawGrid[i - 1];
+    const b = rawGrid[i];
+    const c = rawGrid[i + 1];
+    if (b.c - a.c !== c.c - b.c || b.r - a.r !== c.r - b.r) {
+      corners.push(b);
+    }
+  }
+  if (rawGrid.length > 1) corners.push(rawGrid[rawGrid.length - 1]);
+
+  // Assemble clean waypoints: start -> aisle corners -> stand right in front aisle facing target booth!
+  const waypoints = [];
+  const firstWorld = toWorld(corners[0].c, corners[0].r);
+  const startInsideBooth = blocked[toGrid(fromPt.x, fromPt.z).r * cols + toGrid(fromPt.x, fromPt.z).c] === 1;
+  const endInsideBooth = blocked[toGrid(toPt.x, toPt.z).r * cols + toGrid(toPt.x, toPt.z).c] === 1;
+
+  if (startInsideBooth) {
+    waypoints.push({ ...fromPt, x: firstWorld.x, z: firstWorld.z });
+  } else {
+    waypoints.push(fromPt);
+    if (Math.hypot(firstWorld.x - fromPt.x, firstWorld.z - fromPt.z) > 1.5) {
+      waypoints.push({ id: `__corp_s_${hallId}__`, x: firstWorld.x, z: firstWorld.z, floor: fromPt.floor, label: `${hall.name} 展位过道`, jp: `${hall.jpName} 通路`, hallId });
+    }
+  }
+
+  for (let i = 1; i < corners.length - 1; i++) {
+    const w = toWorld(corners[i].c, corners[i].r);
+    waypoints.push({
+      id: `__corp_${hallId}_${i}__`,
+      x: w.x,
+      z: w.z,
+      floor: fromPt.floor,
+      label: `${hall.name} 展位过道`,
+      jp: `${hall.jpName} 通路`,
+      hallId,
+    });
+  }
+
+  const lastWorld = toWorld(corners[corners.length - 1].c, corners[corners.length - 1].r);
+  if (endInsideBooth) {
+    // Stop cleanly in the open aisle right outside the booth facade so route & FPV face the booth without clipping inside!
+    waypoints.push({ ...toPt, x: lastWorld.x, z: lastWorld.z });
+  } else {
+    if (Math.hypot(lastWorld.x - toPt.x, lastWorld.z - toPt.z) > 1.5) {
+      waypoints.push({ id: `__corp_e_${hallId}__`, x: lastWorld.x, z: lastWorld.z, floor: fromPt.floor, label: `${hall.name} 展位过道`, jp: `${hall.jpName} 通路`, hallId });
+    }
+    waypoints.push(toPt);
+  }
+
+  const segs = [];
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const d = dist3D(waypoints[i], waypoints[i + 1]);
+    if (d < 0.2 && waypoints.length > 2) continue;
+    segs.push({ from: waypoints[i], to: waypoints[i + 1], mode: 'walk', dist: d });
+  }
+  return segs.length > 0 ? segs : [{ from: fromPt, to: toPt, mode: 'walk', dist: dist3D(fromPt, toPt) }];
+}
+
+/**
  * Insert clean orthogonal open-aisle waypoints when moving between a hall entrance and an interior booth,
- * ensuring First-Person walkthroughs follow real open aisles and never walk over booth island tables!
+ * ensuring First-Person walkthroughs follow real open aisles and NEVER walk over circle tables or corporate pavilions!
  */
 function expandHallAisleSegment(fromPt, toPt, mode) {
   if (fromPt.floor !== toPt.floor || mode !== 'walk') {
     return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
   }
+
+  // Corporate hall obstacle-free orthogonal routing (West 3/4, South 3/4) — including entry<->booth AND internal cross-hall edges!
+  const corpHallId =
+    (fromPt.hallId && HALL_BY_ID[fromPt.hallId]?.type === 'corporate' && (toPt.hallId === fromPt.hallId || toPt.id === '__END__'))
+      ? fromPt.hallId
+      : (toPt.hallId && HALL_BY_ID[toPt.hallId]?.type === 'corporate' && (fromPt.hallId === toPt.hallId || fromPt.id === '__START__'))
+        ? toPt.hallId
+        : null;
+  if (corpHallId) {
+    return routeInCorporateHall(corpHallId, fromPt, toPt);
+  }
+
   const hallId = toPt.id === '__END__' ? toPt.hallId : fromPt.id === '__START__' ? fromPt.hallId : null;
   if (!hallId || !HALL_BY_ID[hallId]) {
     return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
@@ -359,13 +575,18 @@ function runAStar(start, end, gateStates = null) {
               }
             : null;
           const expanded = expandHallAisleSegment(prevPt, ptObj, edge?.mode || 'walk');
-          for (const seg of expanded) {
+          for (let j = 0; j < expanded.length; j++) {
+            const seg = expanded[j];
             seg.gateMeta = gateMeta;
             segments.push(seg);
-            if (seg.to !== ptObj) rawPoints.push(seg.to);
+            if (j === 0 && seg.from !== prevPt) {
+              rawPoints[rawPoints.length - 1] = seg.from;
+            }
+            rawPoints.push(seg.to);
           }
+        } else {
+          rawPoints.push(ptObj);
         }
-        rawPoints.push(ptObj);
       }
 
       const cleaned = pruneCollinearBacktracks(rawPoints, segments);
@@ -401,19 +622,65 @@ function runAStar(start, end, gateStates = null) {
 export function findRoute(start, end, gateStates = null) {
   if (!start || !end) return null;
 
-  // Same hall & same floor shortcut (short direct walk inside hall)
+  // Same hall & same floor routing (respecting open aisles & booth obstacles — NEVER diagonal across tables!)
   if (
     start.floor === end.floor &&
     start.hallId &&
     end.hallId &&
     start.hallId === end.hallId
   ) {
-    const directDist = Math.hypot(start.x - end.x, start.z - end.z);
-    const pts = [
-      { x: start.x, z: start.z, floor: start.floor, label: start.label || '起点' },
-      { x: end.x, z: end.z, floor: end.floor, label: end.label || '终点' },
-    ];
-    const res = formatRouteResult(pts, [{ from: pts[0], to: pts[1], mode: 'walk', dist: directDist }]);
+    const hall = HALL_BY_ID[start.hallId];
+    const pStart = { id: '__START__', x: start.x, z: start.z, floor: start.floor, label: start.label || '起点', hallId: start.hallId };
+    const pEnd = { id: '__END__', x: end.x, z: end.z, floor: end.floor, label: end.label || '终点', hallId: end.hallId };
+
+    let segs;
+    if (hall && hall.type === 'corporate') {
+      segs = routeInCorporateHall(hall.id, pStart, pEnd);
+    } else if (hall && hall.type === 'circle') {
+      const frontAisleHorizontal = ['east1', 'east2', 'east3', 'east7'].includes(hall.id);
+      const entryNode = NAV_NODES[hall.entryNode];
+      const wps = [pStart];
+      if (frontAisleHorizontal) {
+        const ax1 = snapToOpenAisleCoord(hall.id, pStart.x);
+        const ax2 = snapToOpenAisleCoord(hall.id, pEnd.x);
+        const frontZ = entryNode ? entryNode.z : hall.z - hall.d / 2 + 6;
+        if (Math.abs(ax1 - ax2) < 2.2) {
+          wps.push({ id: '__aisle_s__', x: ax1, z: pStart.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+          wps.push({ id: '__aisle_e__', x: ax1, z: pEnd.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+        } else {
+          wps.push({ id: '__aisle_s1__', x: ax1, z: pStart.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+          wps.push({ id: '__aisle_f1__', x: ax1, z: frontZ, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
+          wps.push({ id: '__aisle_f2__', x: ax2, z: frontZ, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
+          wps.push({ id: '__aisle_e1__', x: ax2, z: pEnd.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+        }
+      } else {
+        const az1 = snapToOpenAisleCoord(hall.id, pStart.z);
+        const az2 = snapToOpenAisleCoord(hall.id, pEnd.z);
+        const frontX = entryNode ? entryNode.x : hall.x;
+        if (Math.abs(az1 - az2) < 2.2) {
+          wps.push({ id: '__aisle_s__', x: pStart.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+          wps.push({ id: '__aisle_e__', x: pEnd.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+        } else {
+          wps.push({ id: '__aisle_s1__', x: pStart.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+          wps.push({ id: '__aisle_f1__', x: frontX, z: az1, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
+          wps.push({ id: '__aisle_f2__', x: frontX, z: az2, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
+          wps.push({ id: '__aisle_e1__', x: pEnd.x, z: az2, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
+        }
+      }
+      wps.push(pEnd);
+      segs = [];
+      for (let i = 0; i < wps.length - 1; i++) {
+        const d = dist3D(wps[i], wps[i + 1]);
+        if (d > 0.3) segs.push({ from: wps[i], to: wps[i + 1], mode: 'walk', dist: d });
+      }
+      if (segs.length === 0) segs = [{ from: pStart, to: pEnd, mode: 'walk', dist: dist3D(pStart, pEnd) }];
+    } else {
+      segs = [{ from: pStart, to: pEnd, mode: 'walk', dist: dist3D(pStart, pEnd) }];
+    }
+
+    const pts = [segs[0].from, ...segs.map((s) => s.to)];
+    const cleaned = pruneCollinearBacktracks(pts, segs);
+    const res = formatRouteResult(cleaned.points, cleaned.segments);
     res.extraDist = 0;
     res.usedOneWayGates = [];
     res.bypassedGates = [];

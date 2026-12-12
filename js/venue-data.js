@@ -1145,8 +1145,11 @@ export const NAV_NODES = {
 
   // ---- Central Conference Tower / Entrance Hub ----
   entrance_plaza: { id: 'entrance_plaza', name: '入口广场 (2F)', jp: 'エントランスプラザ (2F)', x: 0, z: -72, floor: '2F', type: 'hub' },
+  plaza_south_deck: { id: 'plaza_south_deck', name: '入口广场西侧 · 南展栋天桥口', jp: '南展示棟連絡通路入口 (2F)', x: -36, z: -66, floor: '2F', type: 'outdoor' },
   entrance_hall: { id: 'entrance_hall', name: '中央入口大厅 · 灰大玉 (2F)', jp: 'エントランスホール (灰大玉)', x: 0, z: 0, floor: '2F', type: 'hub' },
   conf_1f: { id: 'conf_1f', name: '会议栋1F (女子更衣室/救护室)', jp: '会議棟1F', x: -24, z: -12, floor: '1F', type: 'facility' },
+  conf_1f_east: { id: 'conf_1f_east', name: '会议栋1F东侧联络口', jp: '会議棟1F東通路', x: 8, z: -12, floor: '1F', type: 'corridor' },
+  west_1f_passage: { id: 'west_1f_passage', name: '1F中央联络通道 (西中庭↔会议栋)', jp: '1F連絡通路', x: 8, z: 64, floor: '1F', type: 'corridor' },
 
   // ---- North Concourse -> East Galleria (2F) -> East 1-3 & East 7-8 (1F) ----
   north_concourse_mid: { id: 'north_concourse_mid', name: '2F北连廊 (自动步道)', jp: '北コンコース (動く歩道)', x: 130, z: 0, floor: '2F', type: 'moving_walk' },
@@ -1167,6 +1170,7 @@ export const NAV_NODES = {
   e3_center: { id: 'e3_center', name: '东3馆 中心主通道', jp: '東3ホール中央', x: 480, z: 65, floor: '1F', type: 'hall_inside', hallId: 'east3' },
 
   // East 7 & East 8 (1F via Link Space — aligned West & Center doors into East 7!)
+  galleria_e3_1f: { id: 'galleria_e3_1f', name: '东画廊1F · 东3东口外', jp: '東ガレリア1F (東3東口)', x: 520, z: 0, floor: '1F', type: 'corridor' },
   galleria_end_1f: { id: 'galleria_end_1f', name: '东画廊1F尽头 (通往东7/8连廊)', jp: '東ガレリア1F東端', x: 542, z: 0, floor: '1F', type: 'corridor' },
   link_space_w: { id: 'link_space_w', name: 'Link Space 西口 (东7馆西入口)', jp: 'リンクスペース西 (1F)', x: 585, z: 0, floor: '1F', type: 'corridor' },
   link_space: { id: 'link_space', name: 'Link Space (东7/东8分岔大厅)', jp: 'リンクスペース (1F)', x: 634, z: 0, floor: '1F', type: 'hub' },
@@ -1187,26 +1191,29 @@ export const NAV_NODES = {
 
   // West 4F (Corporate + Rooftop)
   west_4f_hub: { id: 'west_4f_hub', name: '西展示栋 4F企业馆大厅', jp: '西展示棟4Fホワイエ', x: 8, z: 150, floor: '4F', type: 'hub' },
-  w3_entry: { id: 'w3_entry', name: '西3馆 (4F企业摊入口)', jp: '西3ホール入口 (4F)', x: 42, z: 170, floor: '4F', type: 'hall_entry', hallId: 'west3' },
-  w3_center: { id: 'w3_center', name: '西3馆 4F中心', jp: '西3ホール中央', x: 72, z: 178, floor: '4F', type: 'hall_inside', hallId: 'west3' },
-  w4_entry: { id: 'w4_entry', name: '西4馆 (4F企业摊入口)', jp: '西4ホール入口 (4F)', x: -24, z: 160, floor: '4F', type: 'hall_entry', hallId: 'west4' },
-  w4_center: { id: 'w4_center', name: '西4馆 4F中心', jp: '西4ホール中央', x: -56, z: 165, floor: '4F', type: 'hall_inside', hallId: 'west4' },
+  w3_entry: { id: 'w3_entry', name: '西3馆 (4F企业摊入口)', jp: '西3ホール入口 (4F)', x: 40, z: 164, floor: '4F', type: 'hall_entry', hallId: 'west3' },
+  w3_center: { id: 'w3_center', name: '西3馆 4F中心通道', jp: '西3ホール中央', x: 66, z: 164, floor: '4F', type: 'hall_inside', hallId: 'west3' },
+  w4_entry: { id: 'w4_entry', name: '西4馆 (4F企业摊入口)', jp: '西4ホール入口 (4F)', x: -24, z: 164, floor: '4F', type: 'hall_entry', hallId: 'west4' },
+  w4_center: { id: 'w4_center', name: '西4馆 4F中心通道', jp: '西4ホール中央', x: -50, z: 164, floor: '4F', type: 'hall_inside', hallId: 'west4' },
+  w4_west_exit: { id: 'w4_west_exit', name: '西4馆 4F西侧连桥口', jp: '西4ホール西連絡口 (4F)', x: -88, z: 190, floor: '4F', type: 'hall_entry', hallId: 'west4' },
   rooftop_entry: { id: 'rooftop_entry', name: '4F屋上展示场 (Cosplay入口)', jp: '屋上展示場入口 (4F)', x: 20, z: 118, floor: '4F', type: 'hall_entry', hallId: 'rooftop' },
 
   // ---- South Exhibition Hall (2F Walkway, 1F South 1-2, 4F South 3-4) ----
   event_plaza_walk: { id: 'event_plaza_walk', name: '南展示栋2F专用联络天桥', jp: '南展示棟連絡通路 (2F)', x: -96, z: 58, floor: '2F', type: 'bridge' },
-  south_2f_hub: { id: 'south_2f_hub', name: '南展示栋 2F连廊大厅', jp: '南展示棟2Fコンコース', x: -102, z: 175, floor: '2F', type: 'hub' },
+  south_2f_north: { id: 'south_2f_north', name: '南展示栋2F北口 (西/南连廊交汇)', jp: '南展示棟2F北コンコース', x: -99, z: 112, floor: '2F', type: 'corridor' },
+  south_2f_hub: { id: 'south_2f_hub', name: '南展示栋 2F连廊大厅', jp: '南展示棟2Fコンコース', x: -100, z: 184, floor: '2F', type: 'hub' },
   s1_entry: { id: 's1_entry', name: '南1馆 1F入口', jp: '南1ホール入口 (1F)', x: -108, z: 198, floor: '1F', type: 'hall_entry', hallId: 'south1' },
   s1_center: { id: 's1_center', name: '南1馆 中心主通道', jp: '南1ホール中央', x: -140, z: 198, floor: '1F', type: 'hall_inside', hallId: 'south1' },
   s2_entry: { id: 's2_entry', name: '南2馆 1F入口', jp: '南2ホール入口 (1F)', x: -108, z: 270, floor: '1F', type: 'hall_entry', hallId: 'south2' },
   s2_center: { id: 's2_center', name: '南2馆 中心主通道', jp: '南2ホール中央', x: -140, z: 274, floor: '1F', type: 'hall_inside', hallId: 'south2' },
 
-  // South 4F
-  south_4f_hub: { id: 'south_4f_hub', name: '南展示栋 4F企业馆大厅', jp: '南展示棟4Fコンコース', x: -102, z: 185, floor: '4F', type: 'hub' },
-  s3_entry: { id: 's3_entry', name: '南3馆 (4F企业摊入口)', jp: '南3ホール入口 (4F)', x: -108, z: 198, floor: '4F', type: 'hall_entry', hallId: 'south3' },
-  s3_center: { id: 's3_center', name: '南3馆 4F中心', jp: '南3ホール中央', x: -140, z: 198, floor: '4F', type: 'hall_inside', hallId: 'south3' },
-  s4_entry: { id: 's4_entry', name: '南4馆 (4F企业摊入口)', jp: '南4ホール入口 (4F)', x: -108, z: 270, floor: '4F', type: 'hall_entry', hallId: 'south4' },
-  s4_center: { id: 's4_center', name: '南4馆 4F中心', jp: '南4ホール中央', x: -140, z: 274, floor: '4F', type: 'hall_inside', hallId: 'south4' },
+  // South 4F (with dedicated 4F foyer walkway along X = -98 outside South 3 & South 4!)
+  south_4f_hub: { id: 'south_4f_hub', name: '南展示栋 4F企业馆大厅', jp: '南展示棟4Fコンコース', x: -98, z: 190, floor: '4F', type: 'hub' },
+  south_4f_foyer_s4: { id: 'south_4f_foyer_s4', name: '南展示栋 4F外廊 (南4入口外)', jp: '南展示棟4Fコンコース (南4前)', x: -98, z: 262, floor: '4F', type: 'corridor' },
+  s3_entry: { id: 's3_entry', name: '南3馆 (4F企业摊入口)', jp: '南3ホール入口 (4F)', x: -106, z: 190, floor: '4F', type: 'hall_entry', hallId: 'south3' },
+  s3_center: { id: 's3_center', name: '南3馆 4F中心通道', jp: '南3ホール中央', x: -131, z: 190, floor: '4F', type: 'hall_inside', hallId: 'south3' },
+  s4_entry: { id: 's4_entry', name: '南4馆 (4F企业摊入口)', jp: '南4ホール入口 (4F)', x: -106, z: 262, floor: '4F', type: 'hall_entry', hallId: 'south4' },
+  s4_center: { id: 's4_center', name: '南4馆 4F中心通道', jp: '南4ホール中央', x: -131, z: 262, floor: '4F', type: 'hall_inside', hallId: 'south4' },
 };
 
 // Undirected weighted edges: [from, to, mode]
@@ -1217,10 +1224,12 @@ export const NAV_EDGES = [
   ['st_bigsight', 'west_deck', 'outdoor'],
   ['west_deck', 'entrance_plaza', 'outdoor'],
 
-  // Entrance Plaza <-> Entrance Hall <-> Conference 1F
+  // Entrance Plaza <-> Entrance Hall <-> Conference 1F (aligned along real indoor 1F corridor!)
   ['entrance_plaza', 'entrance_hall', 'walk'],
   ['conf_1f', 'entrance_hall', 'escalator'],
-  ['west_atrium_1f', 'conf_1f', 'walk'],
+  ['west_atrium_1f', 'west_1f_passage', 'walk'],
+  ['west_1f_passage', 'conf_1f_east', 'walk'],
+  ['conf_1f_east', 'conf_1f', 'walk'],
 
   // Entrance Hall -> North Concourse -> East Galleria (2F)
   ['entrance_hall', 'north_concourse_mid', 'moving_walk'],
@@ -1247,7 +1256,8 @@ export const NAV_EDGES = [
   ['e1_center', 'e2_center', 'walk'],
   ['e2_center', 'e3_center', 'walk'],
   ['e3_entry', 'e3_entry_e', 'walk'],
-  ['e3_entry_e', 'galleria_end_1f', 'walk'],
+  ['e3_entry_e', 'galleria_e3_1f', 'walk'],
+  ['galleria_e3_1f', 'galleria_end_1f', 'walk'],
 
   // Galleria End 1F <-> Link Space <-> East 7 & East 8
   ['galleria_end_1f', 'link_space_w', 'bridge'],
@@ -1277,14 +1287,16 @@ export const NAV_EDGES = [
   ['w3_entry', 'w3_center', 'walk'],
   ['west_4f_hub', 'w4_entry', 'walk'],
   ['w4_entry', 'w4_center', 'walk'],
+  ['w4_entry', 'w4_west_exit', 'walk'],
   ['west_4f_hub', 'rooftop_entry', 'walk'],
   ['w3_entry', 'w4_entry', 'walk'],
 
-  // Entrance Plaza <-> South 2F Walkway <-> South Hall
-  ['entrance_plaza', 'event_plaza_walk', 'bridge'],
-  ['entrance_hall', 'event_plaza_walk', 'bridge'],
-  ['event_plaza_walk', 'south_2f_hub', 'bridge'],
-  ['west_atrium_2f', 'south_2f_hub', 'walk'],
+  // Entrance Plaza <-> South 2F Walkway <-> South Hall (strictly centered on actual 3D skybridges!)
+  ['entrance_plaza', 'plaza_south_deck', 'outdoor'],
+  ['plaza_south_deck', 'event_plaza_walk', 'bridge'],
+  ['event_plaza_walk', 'south_2f_north', 'bridge'],
+  ['south_2f_north', 'south_2f_hub', 'walk'],
+  ['west_atrium_2f', 'south_2f_north', 'bridge'],
 
   // South 2F Hub <-> South 1F & South 4F
   ['south_2f_hub', 's1_entry', 'escalator'],
@@ -1297,13 +1309,13 @@ export const NAV_EDGES = [
 
   // Direct West <-> South connectors (1F & 4F)
   ['w2_center', 's1_entry', 'walk'],
-  ['w4_center', 'south_4f_hub', 'bridge'],
+  ['w4_west_exit', 'south_4f_hub', 'bridge'],
 
-  // South 4F
+  // South 4F (uses exterior 4F foyer along X=-98 between South 3 & South 4!)
   ['south_4f_hub', 's3_entry', 'walk'],
   ['s3_entry', 's3_center', 'walk'],
-  ['s3_entry', 's4_entry', 'walk'],
-  ['s3_center', 's4_center', 'walk'],
+  ['south_4f_hub', 'south_4f_foyer_s4', 'walk'],
+  ['south_4f_foyer_s4', 's4_entry', 'walk'],
   ['s4_entry', 's4_center', 'walk'],
 ];
 
@@ -1574,10 +1586,10 @@ export const ACCESS_GATES = [
     jp: '西4〜南4 4F連絡ブリッジ',
     area: '西/南联络',
     floor: '4F',
-    x: -94,
-    z: 175,
-    dirVec: { x: -1, z: 0.25 },
-    edges: [['w4_center', 'south_4f_hub']],
+    x: -93,
+    z: 190,
+    dirVec: { x: -1, z: 0 },
+    edges: [['w4_west_exit', 'south_4f_hub']],
     forwardLabel: '单向 (西4→南4)',
     backwardLabel: '单向 (南4→西4)',
     shortForward: '西4→南4',
