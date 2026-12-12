@@ -16,12 +16,15 @@ export class IndoorPDREngine {
     this.active = false;
     this.hasMotionSensor = false;
     this.hasCompassSensor = false;
+    this.hasPitchSensor = false;
+    this._gotAbsoluteOrient = false;
 
     // Heading in degrees clockwise from True North (0 = N, 90 = E, 180 = S, 270 = W)
     this.rawHeadingDeg = 56.5; // default facing NE along East Galleria
     this.smoothedSin = Math.sin((56.5 * Math.PI) / 180);
     this.smoothedCos = Math.cos((56.5 * Math.PI) / 180);
     this.compassOffsetDeg = 0; // manual calibration offset for steel-building magnetic bias
+    this.smoothedPitchRad = -0.06; // subtle downward eye pitch when walking
 
     // Step parameters
     this.strideLength = 0.65; // meters per step (adjustable 0.45..0.85m)
@@ -38,7 +41,8 @@ export class IndoorPDREngine {
     this._minStepIntervalMs = 320;
 
     this._onMotion = this._handleMotion.bind(this);
-    this._onOrient = this._handleOrientation.bind(this);
+    this._onOrientAbs = (e) => this._handleOrientation(e, true);
+    this._onOrientRel = (e) => this._handleOrientation(e, false);
   }
 
   /**
@@ -77,12 +81,14 @@ export class IndoorPDREngine {
     this.active = true;
     this.hasMotionSensor = false;
     this.hasCompassSensor = false;
+    this.hasPitchSensor = false;
+    this._gotAbsoluteOrient = false;
 
     window.addEventListener('devicemotion', this._onMotion, true);
     if ('ondeviceorientationabsolute' in window) {
-      window.addEventListener('deviceorientationabsolute', this._onOrient, true);
+      window.addEventListener('deviceorientationabsolute', this._onOrientAbs, true);
     }
-    window.addEventListener('deviceorientation', this._onOrient, true);
+    window.addEventListener('deviceorientation', this._onOrientRel, true);
 
     return {
       ok: permissionErrors.length === 0,
@@ -94,8 +100,8 @@ export class IndoorPDREngine {
     if (!this.active) return;
     this.active = false;
     window.removeEventListener('devicemotion', this._onMotion, true);
-    window.removeEventListener('deviceorientationabsolute', this._onOrient, true);
-    window.removeEventListener('deviceorientation', this._onOrient, true);
+    window.removeEventListener('deviceorientationabsolute', this._onOrientAbs, true);
+    window.removeEventListener('deviceorientation', this._onOrientRel, true);
   }
 
   /**
@@ -113,6 +119,30 @@ export class IndoorPDREngine {
   setCompassOffset(deg) {
     this.compassOffsetDeg = Number(deg) || 0;
     this._emitHeading();
+  }
+
+  /**
+   * Calibrate compass offset so the sensor's current heading matches a visually confirmed 3D scene yaw (rad)!
+   * Essential inside Tokyo Big Sight's steel halls where magnetometers often have ±20°–45° iron bias.
+   */
+  calibrateHeadingToSceneRad(targetSceneRad) {
+    const targetCompassDeg = (((targetSceneRad * 180) / Math.PI + SCENE_X_AZIMUTH_DEG) % 360 + 360) % 360;
+    if (this.hasCompassSensor) {
+      const base = ((Math.atan2(this.smoothedSin, this.smoothedCos) * 180) / Math.PI + 360) % 360;
+      let diff = targetCompassDeg - base;
+      while (diff > 180) diff -= 360;
+      while (diff < -180) diff += 360;
+      this.compassOffsetDeg = diff;
+      this._emitHeading();
+    } else {
+      this.compassOffsetDeg = 0;
+      this.setManualHeadingDeg(targetCompassDeg);
+    }
+    return targetCompassDeg;
+  }
+
+  getPitchRad() {
+    return this.smoothedPitchRad;
   }
 
   /**
@@ -152,11 +182,13 @@ export class IndoorPDREngine {
   }
 
   /**
-   * Trigger a single step (either detected from phone accelerometer OR triggered via manual test button)
+   * Trigger a single step (either detected from phone accelerometer OR triggered via manual test/walk button)
    */
-  triggerStep(stepMultiplier = 1) {
+  triggerStep(stepMultiplier = 1, overrideSceneRad = null) {
     const len = this.strideLength * stepMultiplier;
-    const sceneRad = this.getSceneHeadingRad();
+    const sceneRad = overrideSceneRad !== null && Number.isFinite(overrideSceneRad)
+      ? overrideSceneRad
+      : this.getSceneHeadingRad();
     const dx = Math.cos(sceneRad) * len;
     const dz = Math.sin(sceneRad) * len;
 
@@ -169,7 +201,7 @@ export class IndoorPDREngine {
         dz,
         stepLen: len,
         sceneHeadingRad: sceneRad,
-        compassDeg: this.getEffectiveHeadingDeg(),
+        compassDeg: (((sceneRad * 180) / Math.PI + SCENE_X_AZIMUTH_DEG) % 360 + 360) % 360,
         stepsSinceCalib: this.stepsSinceCalib,
         distSinceCalib: this.distSinceCalib,
         estimatedAccuracy: this.getEstimatedDriftRadius(),
@@ -179,19 +211,39 @@ export class IndoorPDREngine {
 
   // ==================== SENSOR HANDLERS ====================
 
-  _handleOrientation(e) {
-    let headingDeg = null;
+  _handleOrientation(e, isAbsoluteEvent = false) {
+    // On Android Chrome, prefer deviceorientationabsolute over relative deviceorientation to avoid North jumps
+    if (isAbsoluteEvent && typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
+      this._gotAbsoluteOrient = true;
+    } else if (!isAbsoluteEvent && this._gotAbsoluteOrient && typeof e.webkitCompassHeading !== 'number') {
+      return;
+    }
 
+    const screenAngle =
+      (window.screen?.orientation && typeof window.screen.orientation.angle === 'number')
+        ? window.screen.orientation.angle
+        : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+    let headingDeg = null;
     // iOS Safari provides direct true/magnetic heading in degrees clockwise from North
     if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
       headingDeg = e.webkitCompassHeading;
     } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
       // Standard W3C alpha is counter-clockwise from North; compensate screen rotation
-      const screenAngle =
-        (window.screen?.orientation && typeof window.screen.orientation.angle === 'number')
-          ? window.screen.orientation.angle
-          : (typeof window.orientation === 'number' ? window.orientation : 0);
       headingDeg = (360 - e.alpha + screenAngle) % 360;
+    }
+
+    // Read device tilt pitch (portrait handheld ~72° = level eye horizon; tilting phone up looks up!)
+    if (typeof e.beta === 'number' && !Number.isNaN(e.beta)) {
+      let tiltDeg = e.beta - 72;
+      if (screenAngle === 90 && typeof e.gamma === 'number') {
+        tiltDeg = -e.gamma - 72;
+      } else if ((screenAngle === -90 || screenAngle === 270) && typeof e.gamma === 'number') {
+        tiltDeg = e.gamma - 72;
+      }
+      const clampedRad = Math.max(-0.55, Math.min(0.55, (tiltDeg * Math.PI) / 180));
+      this.smoothedPitchRad = this.smoothedPitchRad * 0.82 + clampedRad * 0.18;
+      this.hasPitchSensor = true;
     }
 
     if (headingDeg === null) return;
@@ -239,8 +291,10 @@ export class IndoorPDREngine {
       this.callbacks.onHeading({
         compassDeg: this.getEffectiveHeadingDeg(),
         sceneHeadingRad: this.getSceneHeadingRad(),
+        pitchRad: this.smoothedPitchRad,
         hasCompassSensor: this.hasCompassSensor,
         hasMotionSensor: this.hasMotionSensor,
+        hasPitchSensor: this.hasPitchSensor,
       });
     }
   }

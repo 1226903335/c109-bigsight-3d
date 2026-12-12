@@ -45,14 +45,19 @@ class C109App {
     this.simTimer = null;
     this.fpvState = {
       active: false,
+      freeRoam: false,
       playing: false,
       pdrDriven: false,
+      sensorPitchEnabled: true,
       dist: 0,
       totalDist: 0,
       cumDists: [],
       speedIdx: 1, // 0: 1x (8 m/s), 1: 2x (16 m/s), 2: 4x (30 m/s)
       rafId: null,
       lastTs: 0,
+      autoWalkTimer: null,
+      wakeLock: null,
+      toastTimer: null,
     };
     this.pdrAutoStepTimer = null;
     this.locatorState = {
@@ -161,6 +166,19 @@ class C109App {
       btnFpvPlay: document.getElementById('btn-fpv-play'),
       btnFpvSpeed: document.getElementById('btn-fpv-speed'),
       btnFpvPdrMode: document.getElementById('btn-fpv-pdr-mode'),
+      fpvRouteRow: document.getElementById('fpv-route-row'),
+      fpvSensorRow: document.getElementById('fpv-sensor-row'),
+      fpvLiveFloors: document.getElementById('fpv-live-floors'),
+      fpvNearbySheet: document.getElementById('fpv-nearby-sheet'),
+      fpvNearbyBody: document.getElementById('fpv-nearby-body'),
+      fpvToast: document.getElementById('fpv-toast'),
+      fpvDockHint: document.getElementById('fpv-dock-hint'),
+      btnFpvStep: document.getElementById('btn-fpv-step'),
+      btnFpvWalkHold: document.getElementById('btn-fpv-walk-hold'),
+      btnFpvPitchToggle: document.getElementById('btn-fpv-pitch-toggle'),
+      btnFpvCalHeading: document.getElementById('btn-fpv-cal-heading'),
+      btnFpvNearby: document.getElementById('btn-fpv-nearby'),
+      btnFpvBookmark: document.getElementById('btn-fpv-bookmark'),
       // Indoor PDR DOM
       pdrBadge: document.getElementById('pdr-badge'),
       pdrDesc: document.getElementById('pdr-desc'),
@@ -420,20 +438,48 @@ class C109App {
       });
     });
 
-    // Route Simulation, First-Person AR Guidance & Follow Camera
-    document.getElementById('btn-fpv-start').addEventListener('click', () => this.startFPVGuidance());
+    // Route Simulation, First-Person AR Guidance & Live Sensor Explorer
+    document.getElementById('btn-live-fpv-fab').addEventListener('click', () => this.startLiveFPV());
+    document.getElementById('btn-live-fpv-card').addEventListener('click', () => this.startLiveFPV());
+    document.getElementById('btn-fpv-start').addEventListener('click', () => this.startFPVGuidance(false));
     document.getElementById('btn-fpv-exit-top').addEventListener('click', () => this.stopFPVGuidance());
     this.el.btnFpvPlay.addEventListener('click', () => this._toggleFPVPlay());
     document.getElementById('btn-fpv-prev').addEventListener('click', () => this._jumpFPVSegment(-1));
     document.getElementById('btn-fpv-next').addEventListener('click', () => this._jumpFPVSegment(1));
     this.el.btnFpvSpeed.addEventListener('click', () => this._cycleFPVSpeed());
-    document.getElementById('btn-fpv-recenter').addEventListener('click', () => this.scene3d.resetFPVLook());
+    document.getElementById('btn-fpv-recenter').addEventListener('click', () => {
+      this.scene3d.resetFPVLook();
+      this._showFPVToast('🎯 视角已回正');
+    });
     document.getElementById('btn-fpv-recalib').addEventListener('click', () => this.openQuickLocator());
     this.el.btnFpvPdrMode.addEventListener('click', () => this._toggleFPVPDRMode());
+    this.el.btnFpvStep.addEventListener('click', () => this._stepInLiveFPV(1));
+    this.el.btnFpvWalkHold.addEventListener('click', () => this._toggleLiveFPVAutoWalk());
+    this.el.fpvLiveFloors.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => this._switchFloorInLiveFPV(btn.dataset.lfloor));
+    });
+    this.el.btnFpvPitchToggle.addEventListener('click', () => {
+      this.fpvState.sensorPitchEnabled = !this.fpvState.sensorPitchEnabled;
+      this.el.btnFpvPitchToggle.classList.toggle('active-pdr', this.fpvState.sensorPitchEnabled);
+      this._showFPVToast(
+        this.fpvState.sensorPitchEnabled
+          ? '📱 已开启手机俯仰联动（抬头/低头看牌）'
+          : '📱 已锁定水平视角（仅左右转向）'
+      );
+    });
+    this.el.btnFpvCalHeading.addEventListener('click', () => this._calibrateHeadingInLiveFPV());
+    this.el.btnFpvNearby.addEventListener('click', () => this._toggleFPVNearbySheet());
+    document.getElementById('btn-fpv-nearby-close').addEventListener('click', () => {
+      this.el.fpvNearbySheet.classList.add('hidden');
+      this.el.btnFpvNearby.classList.remove('active-pdr');
+    });
+    this.el.btnFpvBookmark.addEventListener('click', () => this._bookmarkCurrentSpotInFPV());
     this.el.fpvScrubber.addEventListener('input', () => {
-      if (!this.fpvState.active) return;
+      if (!this.fpvState.active || this.fpvState.freeRoam) return;
       this.fpvState.pdrDriven = false;
       this.el.btnFpvPdrMode.classList.remove('active-pdr');
+      this.el.fpvSensorRow.classList.add('hidden');
+      this._stopLiveFPVAutoWalk();
       const frac = Number(this.el.fpvScrubber.value) / 1000;
       this.fpvState.dist = frac * this.fpvState.totalDist;
       this._applyFPVAtDistance(this.fpvState.dist, true);
@@ -442,12 +488,22 @@ class C109App {
       if (e.key === 'Escape') {
         if (!this.el.locatorModal.classList.contains('hidden')) {
           this.closeQuickLocator();
+        } else if (this.fpvState.active && !this.el.fpvNearbySheet.classList.contains('hidden')) {
+          this.el.fpvNearbySheet.classList.add('hidden');
+          this.el.btnFpvNearby.classList.remove('active-pdr');
         } else if (this.fpvState.active) {
           this.stopFPVGuidance();
         }
       } else if (e.key === ' ' && this.fpvState.active && document.activeElement.tagName !== 'INPUT') {
         e.preventDefault();
-        this._toggleFPVPlay();
+        if (this.fpvState.freeRoam || this.fpvState.pdrDriven) {
+          this._stepInLiveFPV(1);
+        } else {
+          this._toggleFPVPlay();
+        }
+      } else if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') && this.fpvState.active && (this.fpvState.freeRoam || this.fpvState.pdrDriven) && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        this._stepInLiveFPV(1);
       }
     });
 
@@ -594,7 +650,7 @@ class C109App {
         alert('清单中所有摊位均已完成，或清单为空！');
         return;
       }
-      const target = this.resolveQueryToTarget(next.code);
+      const target = next.pos || this.resolveQueryToTarget(next.code);
       if (target) {
         this._switchTab('nav');
         this.el.navEndInput.value = next.code;
@@ -1855,15 +1911,27 @@ class C109App {
       const wasFpv = this.fpvState.active;
       const wasPdrDriven = this.fpvState.pdrDriven;
       this.navigateToTarget(this.activeTarget, !wasFpv);
-      if (wasFpv) {
-        this.startFPVGuidance();
-        if (wasPdrDriven) {
-          this.fpvState.pdrDriven = true;
-          this.fpvState.playing = false;
-          this.el.btnFpvPlay.textContent = '▶ 继续';
-          this.el.btnFpvPdrMode.classList.add('active-pdr');
-        }
+      if (wasFpv && this.activeRoute) {
+        this.startFPVGuidance(wasPdrDriven);
+        this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
       }
+    } else if (this.fpvState.active) {
+      const pitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
+      this.scene3d.updateFPVPose({
+        x,
+        z,
+        floor,
+        heading: this.pdr.getSceneHeadingRad(),
+        pitch,
+        instant: true,
+      });
+      this._syncFPVFloorPills(floor);
+      this._refreshLiveFPVBanner();
+      this._drawFPVMiniMap({ x, z, floor });
+      if (!this.el.fpvNearbySheet.classList.contains('hidden')) {
+        this._renderFPVNearbySheet();
+      }
+      this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
     } else {
       this._ensureFloorVisible(floor);
       this.scene3d.focusPoint(x, z, floor, 68);
@@ -2028,24 +2096,28 @@ class C109App {
       visible: !this.fpvState.active,
     });
 
-    if (this.fpvState.active && (this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
+    if (this.fpvState.active && (this.fpvState.freeRoam || this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
+      const pitch = this.fpvState.sensorPitchEnabled && ev.hasPitchSensor ? ev.pitchRad : -0.06;
       this.scene3d.updateFPVPose({
         x: this.userPos.x,
         z: this.userPos.z,
         floor: this.userPos.floor,
         heading: ev.sceneHeadingRad,
-        pitch: -0.06,
+        pitch,
       });
+      if (this.fpvState.freeRoam) {
+        this._refreshLiveFPVBanner();
+      }
     }
   }
 
   _handlePDRStep(ev) {
-    let nx = this.userPos.x + ev.dx;
-    let nz = this.userPos.z + ev.dz;
+    let nx = Math.max(-205, Math.min(720, this.userPos.x + ev.dx));
+    let nz = Math.max(-420, Math.min(330, this.userPos.z + ev.dz));
     let nFloor = this.userPos.floor;
 
     let routeProj = null;
-    if (this.pdr.snapToRoute && this.activeRoute) {
+    if (this.pdr.snapToRoute && this.activeRoute && !this.fpvState.freeRoam) {
       routeProj = this._projectOntoActiveRoute(nx, nz, nFloor);
       if (routeProj && routeProj.distToRoute < 12) {
         nx = nx * 0.55 + routeProj.px * 0.45;
@@ -2057,7 +2129,7 @@ class C109App {
     }
 
     const hall = detectHallAtPosition(nx, nz, nFloor);
-    const label = hall ? `惯性推算 · ${hall.name} (${nFloor})` : `惯性推算位置 (${nFloor})`;
+    const label = hall ? `实时位置 · ${hall.name} (${nFloor})` : `实时位置 (${nFloor})`;
     this.userPos = {
       ...this.userPos,
       x: nx,
@@ -2090,17 +2162,21 @@ class C109App {
       `🧭 室内惯性推算：${ev.stepsSinceCalib} 步 / ${ev.distSinceCalib.toFixed(1)} m · ${hall ? `位于 ${hall.name}` : nFloor} (±${ev.estimatedAccuracy}m)`
     );
 
-    if (this.fpvState.active && (this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
+    if (this.fpvState.active && (this.fpvState.freeRoam || this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
       this.fpvState.playing = false;
       this.el.btnFpvPlay.textContent = '▶ 继续';
+      const pitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
       this.scene3d.updateFPVPose({
         x: nx,
         z: nz,
         floor: nFloor,
         heading: ev.sceneHeadingRad,
-        pitch: -0.06,
+        pitch,
       });
-      if (routeProj) {
+      this._syncFPVFloorPills(nFloor);
+      if (this.fpvState.freeRoam || !this.activeRoute) {
+        this._refreshLiveFPVBanner();
+      } else if (routeProj) {
         this.fpvState.dist = routeProj.routeDist;
         const turn = this._computeTurnBadge(routeProj.segIdx, Math.max(0, routeProj.seg.dist * (1 - routeProj.t)));
         const remDist = Math.max(0, Math.round(this.fpvState.totalDist - routeProj.routeDist));
@@ -2108,13 +2184,18 @@ class C109App {
         this.el.fpvFloorPill.textContent = nFloor;
         this.el.fpvMinimapFloor.textContent = nFloor;
         this.el.fpvSegDist.textContent = turn.distLabel;
-        this.el.fpvRemMeta.textContent = `惯性实走 · 剩余 ${remDist} m`;
+        this.el.fpvRemMeta.textContent = `实景行走 · 剩余 ${remDist} m`;
         this.el.fpvTurnText.textContent = turn.mainText;
         this.el.fpvTurnSub.textContent = `已计 ${ev.stepsSinceCalib} 步 (${ev.distSinceCalib.toFixed(1)}m) · 误差 ±${ev.estimatedAccuracy}m`;
         this.el.fpvScrubber.value = Math.round((routeProj.routeDist / Math.max(1, this.fpvState.totalDist)) * 1000);
         this.el.fpvProgressLbl.textContent = `${Math.round(routeProj.routeDist)} / ${Math.round(this.fpvState.totalDist)} m`;
+      } else {
+        this._refreshLiveFPVBanner();
       }
       this._drawFPVMiniMap({ x: nx, z: nz, floor: nFloor });
+      if (!this.el.fpvNearbySheet.classList.contains('hidden')) {
+        this._renderFPVNearbySheet();
+      }
     }
   }
 
@@ -2133,18 +2214,32 @@ class C109App {
 
   async _toggleFPVPDRMode() {
     if (!this.fpvState.active) return;
+    if (this.fpvState.freeRoam) {
+      // In Free-Roam Live FPV, toggle real hardware sensor listening on/off while keeping manual step controls usable
+      await this._togglePDR();
+      this.fpvState.pdrDriven = true;
+      this.el.btnFpvPdrMode.classList.toggle('active-pdr', this.pdr.active);
+      this._refreshLiveFPVBanner();
+      this._showFPVToast(this.pdr.active ? '🧭 手机传感器实时追踪已开启' : '⏸ 已暂停传感器，可点「👣 +1步」手动漫游');
+      return;
+    }
+
     const next = !this.fpvState.pdrDriven;
     if (next && !this.pdr.active) {
       await this._togglePDR();
     }
     this.fpvState.pdrDriven = next;
     this.el.btnFpvPdrMode.classList.toggle('active-pdr', next);
+    this.el.fpvSensorRow.classList.toggle('hidden', !next);
     if (next) {
       this.fpvState.playing = false;
       this.el.btnFpvPlay.textContent = '▶ 自动播放';
       this._alignPDRHeadingToRoute();
-      this.el.fpvTurnSub.textContent = '🧭 已切换为手机计步+罗盘实走模式（点「📍 校准」可随时看牌清零误差）';
+      this._syncFPVFloorPills(this.userPos.floor);
+      this.el.fpvTurnSub.textContent = '🧭 传感器实走模式：迈步前进 / 转动手机环顾 · 偏航时点「🧭 锁朝向」';
+      this._showFPVToast('🧭 已切至传感器实走模式');
     } else {
+      this._stopLiveFPVAutoWalk();
       this.fpvState.playing = true;
       this.el.btnFpvPlay.textContent = '⏸ 暂停';
     }
@@ -2312,11 +2407,510 @@ class C109App {
     this.el.routeBlockedBox.classList.add('hidden');
   }
 
-  // ==================== FIRST-PERSON (FPV) ROUTE GUIDANCE ====================
+  // ==================== FIRST-PERSON (FPV) LIVE SENSOR EXPLORER & ROUTE GUIDANCE ====================
 
-  startFPVGuidance() {
+  async _requestScreenWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !this.fpvState.wakeLock) {
+        this.fpvState.wakeLock = await navigator.wakeLock.request('screen');
+        this.fpvState.wakeLock.addEventListener('release', () => {
+          this.fpvState.wakeLock = null;
+        });
+      }
+    } catch { /* ignore unsupported or low-battery denial */ }
+  }
+
+  _releaseScreenWakeLock() {
+    if (this.fpvState.wakeLock) {
+      this.fpvState.wakeLock.release().catch(() => {});
+      this.fpvState.wakeLock = null;
+    }
+  }
+
+  _showFPVToast(msg, durationMs = 2600) {
+    if (!this.el.fpvToast) return;
+    this.el.fpvToast.textContent = msg;
+    this.el.fpvToast.classList.remove('hidden');
+    if (this.fpvState.toastTimer) clearTimeout(this.fpvState.toastTimer);
+    this.fpvState.toastTimer = setTimeout(() => {
+      this.el.fpvToast.classList.add('hidden');
+      this.fpvState.toastTimer = null;
+    }, durationMs);
+  }
+
+  _syncFPVFloorPills(floor) {
+    if (!this.el.fpvLiveFloors) return;
+    this.el.fpvLiveFloors.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lfloor === floor);
+    });
+  }
+
+  _relativeDirLabel(targetX, targetZ) {
+    const lookRad = this.scene3d.getFPVLookHeading();
+    const toTarget = Math.atan2(targetZ - this.userPos.z, targetX - this.userPos.x);
+    let diff = toTarget - lookRad;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const deg = (diff * 180) / Math.PI;
+    if (deg >= -22.5 && deg < 22.5) return '⬆️ 正前';
+    if (deg >= 22.5 && deg < 67.5) return '↗️ 右前';
+    if (deg >= 67.5 && deg < 112.5) return '➡️ 右侧';
+    if (deg >= 112.5 && deg < 157.5) return '↘️ 右后';
+    if (deg >= 157.5 || deg < -157.5) return '⬇️ 后方';
+    if (deg >= -157.5 && deg < -112.5) return '↙️ 左后';
+    if (deg >= -112.5 && deg < -67.5) return '⬅️ 左侧';
+    return '↖️ 左前';
+  }
+
+  _findNearestBoothAt(x, z, floor) {
+    let best = null;
+    let bestDist = 36;
+    for (const b of ALL_BOOTHS) {
+      if (b.floor !== floor) continue;
+      if (b.absentDays && b.absentDays.includes(this.currentDay)) continue;
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { booth: b, dist: d };
+      }
+    }
+    return best;
+  }
+
+  _refreshLiveFPVBanner() {
+    if (!this.fpvState.active) return;
+    const { x, z, floor } = this.userPos;
+    const hall = detectHallAtPosition(x, z, floor);
+    const nearestBooth = this._findNearestBoothAt(x, z, floor);
+    const deg = Math.round(
+      (((this.scene3d.getFPVLookHeading() * 180) / Math.PI + 56.5) % 360 + 360) % 360
+    );
+    const cardinal = this._degToCardinal(deg);
+    const sensorTag = this.pdr.hasCompassSensor || this.pdr.hasMotionSensor
+      ? '传感器实时'
+      : this.pdr.active
+        ? '实景漫游(步进/拖屏)'
+        : '手动漫游';
+
+    this.el.fpvTurnIcon.textContent = '🧭';
+    this.el.fpvFloorPill.textContent = floor;
+    this.el.fpvMinimapFloor.textContent = floor;
+    this.el.fpvSegDist.textContent = `${deg}° ${cardinal} · ${sensorTag}`;
+    this.el.fpvRemMeta.textContent = `👣 ${this.pdr.stepsSinceCalib}步 · ${this.pdr.distSinceCalib.toFixed(1)}m · ±${this.pdr.getEstimatedDriftRadius()}m`;
+
+    let mainText = `当前位置：${this.userPos.label}`;
+    if (hall && nearestBooth) {
+      const b = nearestBooth.booth;
+      const bTag = b.boothType === 'corporate' ? `No.${b.code} ${b.name}` : `「${b.code}」区`;
+      mainText = `${hall.name} · 靠近 ${bTag} (${Math.round(nearestBooth.dist)}m)`;
+    } else if (hall) {
+      mainText = `当前位于：${hall.name} (${hall.jpName})`;
+    }
+    this.el.fpvTurnText.textContent = mainText;
+
+    // Context-aware on-site cue: warn about nearby closed/one-way gates first, else nearest landmark/facility!
+    let nearGate = null;
+    let nearGateDist = 55;
+    for (const g of ACCESS_GATES) {
+      const st = this.gateStates[g.id] || 'open';
+      if (st === 'open' || g.floor !== floor) continue;
+      const d = Math.hypot(g.x - x, g.z - z);
+      if (d < nearGateDist) {
+        nearGateDist = d;
+        nearGate = { gate: g, status: st, dist: d };
+      }
+    }
+
+    if (nearGate) {
+      const dir = this._relativeDirLabel(nearGate.gate.x, nearGate.gate.z);
+      this.el.fpvTurnSub.textContent = `🚧 ${dir} ${Math.round(nearGate.dist)}m：${nearGate.gate.name}（${this._formatGateStatusText(nearGate.gate, nearGate.status)}）`;
+    } else {
+      let nearLm = null;
+      let nearLmDist = Infinity;
+      for (const lm of LANDMARKS) {
+        const floorPen = lm.floor === floor ? 0 : 40;
+        const d = Math.hypot(lm.x - x, lm.z - z) + floorPen;
+        if (d < nearLmDist) {
+          nearLmDist = d;
+          nearLm = { lm, dist: Math.hypot(lm.x - x, lm.z - z) };
+        }
+      }
+      if (nearLm) {
+        const dir = this._relativeDirLabel(nearLm.lm.x, nearLm.lm.z);
+        const floorDiff = nearLm.lm.floor !== floor ? ` [${nearLm.lm.floor}]` : '';
+        this.el.fpvTurnSub.textContent = `👀 参照：${dir} ${Math.round(nearLm.dist)}m → ${nearLm.lm.name}${floorDiff} · 点「🔍 周边」查厕所/清单`;
+      } else {
+        this.el.fpvTurnSub.textContent = '📱 迈步自动前进 · 偏航时拖动画面对齐实景后点「🧭 锁朝向」';
+      }
+    }
+  }
+
+  /**
+   * Launch 1-Tap Live Sensor First-Person Explorer from current position (works WITH or WITHOUT a route!)
+   */
+  async startLiveFPV() {
+    // Must request iOS 13+ DeviceMotion / DeviceOrientation permissions inside direct user click gesture!
+    if (!this.pdr.active) {
+      await this._togglePDR();
+    }
+
+    // If user already has an active route, jump straight into Sensor-Driven Route FPV (with glowing AR floor arrows!)
+    if (this.activeRoute && this.activeRoute.segments && this.activeRoute.segments.length > 0) {
+      this.startFPVGuidance(true);
+      this._showFPVToast('🧭 已开启路线实时实景：迈步即前进，转动手机环顾');
+      return;
+    }
+
+    this._stopWalkSimulation();
+    this._stopLiveFPVAutoWalk();
+    if (this.fpvState.rafId) {
+      cancelAnimationFrame(this.fpvState.rafId);
+      this.fpvState.rafId = null;
+    }
+
+    this.fpvState.active = true;
+    this.fpvState.freeRoam = true;
+    this.fpvState.playing = false;
+    this.fpvState.pdrDriven = true;
+    this.fpvState.lastTs = performance.now();
+
+    document.body.classList.add('fpv-active');
+    this.el.fpvHud.classList.remove('hidden');
+    this.el.fpvRouteRow.classList.add('hidden');
+    this.el.fpvSensorRow.classList.remove('hidden');
+    this.el.fpvNearbySheet.classList.add('hidden');
+    this.el.btnFpvNearby.classList.remove('active-pdr');
+    this.el.btnFpvPdrMode.classList.toggle('active-pdr', this.pdr.active);
+    this.el.btnFpvPitchToggle.classList.toggle('active-pdr', this.fpvState.sensorPitchEnabled);
+    this.el.sidebar.classList.remove('open');
+    this.el.inspector.classList.add('hidden');
+    this._syncFPVFloorPills(this.userPos.floor);
+
+    // Choose a sensible initial facing direction if hardware compass hasn't reported yet (face into Big Sight!)
+    if (!this.pdr.hasCompassSensor) {
+      const lookTargetX = this.userPos.z < -40 ? 0 : this.userPos.x < 100 ? 0 : this.userPos.x + 40;
+      const lookTargetZ = this.userPos.z < -40 ? 10 : this.userPos.z + 25;
+      const initRad = Math.atan2(lookTargetZ - this.userPos.z, lookTargetX - this.userPos.x);
+      const initDeg = (((initRad * 180) / Math.PI + 56.5) % 360 + 360) % 360;
+      this.pdr.setManualHeadingDeg(initDeg);
+    }
+
+    const initHeading = this.pdr.getSceneHeadingRad();
+    const initPitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
+    this.scene3d.enterFPV({
+      x: this.userPos.x,
+      z: this.userPos.z,
+      floor: this.userPos.floor,
+      heading: initHeading,
+      pitch: initPitch,
+    });
+
+    this._refreshLiveFPVBanner();
+    this._drawFPVMiniMap(this.userPos);
+    this._requestScreenWakeLock();
+    this._showFPVToast('👁️ 实景第一人称已开启 · 屏幕常亮已激活');
+
+    let lastBannerUpdate = 0;
+    const loop = (now) => {
+      if (!this.fpvState.active || !this.fpvState.freeRoam) return;
+      this._drawFPVMiniMap(this.userPos);
+      if (now - lastBannerUpdate > 240) {
+        lastBannerUpdate = now;
+        this._refreshLiveFPVBanner();
+      }
+      this.fpvState.rafId = requestAnimationFrame(loop);
+    };
+    this.fpvState.rafId = requestAnimationFrame(loop);
+  }
+
+  _stepInLiveFPV(multiplier = 1) {
+    if (!this.fpvState.active) return;
+    const lookRad = this.scene3d.getFPVLookHeading();
+    // Keep camera heading synced smoothly to look direction without jerking
+    if (!this.pdr.hasCompassSensor) {
+      const deg = (((lookRad * 180) / Math.PI + 56.5) % 360 + 360) % 360;
+      this.pdr.setManualHeadingDeg(deg);
+      this.scene3d.resetFPVLook();
+    }
+    this.pdr.triggerStep(multiplier, lookRad);
+  }
+
+  _toggleLiveFPVAutoWalk() {
+    if (this.fpvState.autoWalkTimer) {
+      this._stopLiveFPVAutoWalk();
+      return;
+    }
+    this.el.btnFpvWalkHold.textContent = '⏹ 停步';
+    this.el.btnFpvWalkHold.classList.add('active-pdr');
+    this._stepInLiveFPV(1.6);
+    this.fpvState.autoWalkTimer = setInterval(() => {
+      if (!this.fpvState.active) {
+        this._stopLiveFPVAutoWalk();
+        return;
+      }
+      this._stepInLiveFPV(1.6);
+    }, 260);
+  }
+
+  _stopLiveFPVAutoWalk() {
+    if (this.fpvState.autoWalkTimer) {
+      clearInterval(this.fpvState.autoWalkTimer);
+      this.fpvState.autoWalkTimer = null;
+    }
+    if (this.el.btnFpvWalkHold) {
+      this.el.btnFpvWalkHold.textContent = '▶ 行走';
+      this.el.btnFpvWalkHold.classList.remove('active-pdr');
+    }
+  }
+
+  _switchFloorInLiveFPV(floor) {
+    if (!floor || !FLOOR_Y.hasOwnProperty(floor)) return;
+    const hall = detectHallAtPosition(this.userPos.x, this.userPos.z, floor);
+    const label = hall ? `${hall.name} (${floor})` : `实时位置 (${floor})`;
+    this.userPos = {
+      ...this.userPos,
+      floor,
+      hallId: hall?.id || null,
+      label,
+    };
+    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ufloor === floor);
+    });
+    this.el.navStartInput.value = label;
+    this._syncFPVFloorPills(floor);
+
+    const pitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
+    this.scene3d.updateFPVPose({
+      x: this.userPos.x,
+      z: this.userPos.z,
+      floor,
+      heading: this.scene3d.getFPVLookHeading(),
+      pitch,
+    });
+    this._refreshLiveFPVBanner();
+    this._drawFPVMiniMap(this.userPos);
+    if (!this.el.fpvNearbySheet.classList.contains('hidden')) {
+      this._renderFPVNearbySheet();
+    }
+    this._showFPVToast(`↕️ 已切换至 ${floor}${hall ? ` · ${hall.name}` : ''}`);
+  }
+
+  _calibrateHeadingInLiveFPV() {
+    if (!this.fpvState.active) return;
+    const visualRad = this.scene3d.getFPVLookHeading();
+    const lockedDeg = Math.round(this.pdr.calibrateHeadingToSceneRad(visualRad));
+    this.scene3d.resetFPVLook();
+    const pitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
+    this.scene3d.updateFPVPose({
+      x: this.userPos.x,
+      z: this.userPos.z,
+      floor: this.userPos.floor,
+      heading: visualRad,
+      pitch,
+      instant: true,
+    });
+    this._refreshLiveFPVBanner();
+    this._showFPVToast(`🧭 罗盘已对齐当前画面正前 (${lockedDeg}° ${this._degToCardinal(lockedDeg)})`);
+  }
+
+  _toggleFPVNearbySheet() {
+    if (!this.fpvState.active) return;
+    const willOpen = this.el.fpvNearbySheet.classList.contains('hidden');
+    this.el.fpvNearbySheet.classList.toggle('hidden', !willOpen);
+    this.el.btnFpvNearby.classList.toggle('active-pdr', willOpen);
+    if (willOpen) {
+      this._renderFPVNearbySheet();
+    }
+  }
+
+  _navigateFromLiveFPV(target) {
+    if (!target) return;
+    this.el.fpvNearbySheet.classList.add('hidden');
+    this.el.btnFpvNearby.classList.remove('active-pdr');
+    this.el.navEndInput.value = target.label || '';
+    this.navigateToTarget(target, false);
+    if (this.activeRoute && this.activeRoute.segments?.length > 0) {
+      this.startFPVGuidance(true);
+      this._showFPVToast(`🧭 已规划路线 → ${target.label}（${this.activeRoute.totalDist}m）`);
+    } else {
+      // Blocked under current traffic control: exit FPV so user can see the 1-click unlock box cleanly
+      this.stopFPVGuidance(false);
+      this._switchTab('nav');
+      this.el.sidebar.classList.add('open');
+    }
+  }
+
+  _renderFPVNearbySheet() {
+    const body = this.el.fpvNearbyBody;
+    if (!body) return;
+    const { x, z, floor } = this.userPos;
+
+    // 1. Unvisited Checklist Booths sorted by distance
+    const chkItems = [];
+    for (const item of this.checklist) {
+      if (item.done) continue;
+      const target = item.pos || this.resolveQueryToTarget(item.code);
+      if (!target) continue;
+      const horiz = Math.hypot(target.x - x, target.z - z);
+      const floorPenalty = target.floor === floor ? 0 : 35;
+      chkItems.push({
+        item,
+        target,
+        dist: Math.round(horiz),
+        score: horiz + floorPenalty,
+      });
+    }
+    chkItems.sort((a, b) => a.score - b.score);
+
+    // 2. Practical Facilities & Key Visual Landmarks (Restrooms, Convenience Stores, Big Spheres, Changing Rooms)
+    const facilityPoints = [
+      { id: 'fac_wc_east', name: '🚻 东画廊 1F 洗手间/救护', floor: '1F', x: 332, z: 10, note: '东1–2馆间 1F画廊侧' },
+      { id: 'fac_wc_south', name: '🚻 南展示栋 2F 洗手间', floor: '2F', x: -86, z: 215, note: '南2F 连廊大厅旁' },
+      { id: 'fac_wc_west', name: '🚻 西中庭 1F 洗手间', floor: '1F', x: 26, z: 152, note: '西1–2馆入口中庭侧' },
+      { id: 'fac_711', name: '🏪 7-Eleven / Tully\'s', floor: '2F', x: -34, z: -48, note: '入口广场 2F 西侧补给/饮水' },
+      { id: 'fac_lawson', name: '🏪 LAWSON 便利店', floor: '2F', x: -32, z: 100, note: '西展示栋 2F / 南连廊入口前' },
+      { id: 'fac_info', name: 'ℹ️ 総合案内 / 服务台', floor: '2F', x: 28, z: -22, note: '中央入口大厅 失物/咨询' },
+      ...LANDMARKS.filter((lm) =>
+        ['lm_entrance_hall', 'lm_red_sphere', 'lm_west_atrium', 'lm_changing', 'lm_bigsight_st', 'lm_kokusai'].includes(lm.id)
+      ).map((lm) => ({
+        id: lm.id,
+        name: lm.name,
+        floor: lm.floor,
+        x: lm.x,
+        z: lm.z,
+        nodeId: lm.nodeId,
+        note: lm.jpName,
+      })),
+    ]
+      .map((f) => ({
+        ...f,
+        dist: Math.round(Math.hypot(f.x - x, f.z - z)),
+        score: Math.hypot(f.x - x, f.z - z) + (f.floor === floor ? 0 : 40),
+      }))
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 6);
+
+    // 3. Nearest currently restricted/closed Access Gates
+    const nearGates = ACCESS_GATES
+      .filter((g) => (this.gateStates[g.id] || 'open') !== 'open')
+      .map((g) => ({
+        gate: g,
+        status: this.gateStates[g.id],
+        dist: Math.round(Math.hypot(g.x - x, g.z - z)),
+        score: Math.hypot(g.x - x, g.z - z) + (g.floor === floor ? 0 : 45),
+      }))
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 4);
+
+    body.innerHTML = '';
+
+    const addSection = (title, rows, renderRow) => {
+      const sec = document.createElement('div');
+      sec.className = 'fpv-nb-sec';
+      const head = document.createElement('div');
+      head.className = 'fpv-nb-sec-title';
+      head.textContent = title;
+      sec.appendChild(head);
+      if (rows.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'fpv-nb-empty';
+        empty.textContent = '暂无项目';
+        sec.appendChild(empty);
+      } else {
+        for (const r of rows) sec.appendChild(renderRow(r));
+      }
+      body.appendChild(sec);
+    };
+
+    addSection(`⭐ 最近巡礼清单（未去 ${chkItems.length}）`, chkItems.slice(0, 4), (c) => {
+      const row = document.createElement('div');
+      row.className = 'fpv-nb-item';
+      const dir = this._relativeDirLabel(c.target.x, c.target.z);
+      row.innerHTML = `
+        <div class="fpv-nb-info">
+          <strong>${c.item.code}</strong>
+          <small>${dir} · 约 ${c.dist}m · ${c.target.floor}${c.item.note ? ` · ${c.item.note}` : ''}</small>
+        </div>
+        <button class="fpv-nb-go">🧭 导航</button>
+      `;
+      row.querySelector('.fpv-nb-go').addEventListener('click', () => this._navigateFromLiveFPV(c.target));
+      return row;
+    });
+
+    addSection('🚻 周边设施与现场地标', facilityPoints, (f) => {
+      const row = document.createElement('div');
+      row.className = 'fpv-nb-item';
+      const dir = this._relativeDirLabel(f.x, f.z);
+      row.innerHTML = `
+        <div class="fpv-nb-info">
+          <strong>${f.name}</strong>
+          <small>${dir} · 约 ${f.dist}m · ${f.floor} · ${f.note}</small>
+        </div>
+        <button class="fpv-nb-go">🧭 导航</button>
+      `;
+      row.querySelector('.fpv-nb-go').addEventListener('click', () =>
+        this._navigateFromLiveFPV({
+          x: f.x,
+          z: f.z,
+          floor: f.floor,
+          nodeId: f.nodeId || null,
+          label: f.name,
+        })
+      );
+      return row;
+    });
+
+    addSection('🚧 附近通行管制提醒', nearGates, (g) => {
+      const row = document.createElement('div');
+      row.className = 'fpv-nb-item warn';
+      const dir = this._relativeDirLabel(g.gate.x, g.gate.z);
+      row.innerHTML = `
+        <div class="fpv-nb-info">
+          <strong>${g.gate.name} (${g.gate.floor})</strong>
+          <small>${dir} · 约 ${g.dist}m · ${this._formatGateStatusText(g.gate, g.status)}</small>
+        </div>
+      `;
+      return row;
+    });
+  }
+
+  _bookmarkCurrentSpotInFPV() {
+    const { x, z, floor } = this.userPos;
+    const hall = detectHallAtPosition(x, z, floor);
+    const nearest = this._findNearestBoothAt(x, z, floor);
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    let spotName = hall ? `${hall.name}` : `会场位置 (${floor})`;
+    if (hall && nearest && nearest.dist < 22) {
+      const b = nearest.booth;
+      spotName = b.boothType === 'corporate' ? `${hall.name} No.${b.code}` : `${hall.name} ${b.code}区附近`;
+    }
+
+    const code = `📌 ${spotName} (${hhmm})`;
+    this.checklist.unshift({
+      id: `spot_${Date.now()}`,
+      code,
+      note: `现场标记点 · ${floor}（可随时一键导航回此处）`,
+      done: false,
+      pos: { x, z, floor, hallId: hall?.id || null, label: code },
+    });
+    this._saveChecklist();
+    this._renderChecklist();
+    if (!this.el.fpvNearbySheet.classList.contains('hidden')) {
+      this._renderFPVNearbySheet();
+    }
+    this._showFPVToast(`📌 已标记收藏：${spotName}（可在清单或「🔍 周边」导航返回）`);
+  }
+
+  startFPVGuidance(startInLiveSensor = false) {
     if (!this.activeRoute || !this.activeRoute.segments || this.activeRoute.segments.length === 0) return;
     this._stopWalkSimulation();
+    this._stopLiveFPVAutoWalk();
+    if (this.fpvState.rafId) {
+      cancelAnimationFrame(this.fpvState.rafId);
+      this.fpvState.rafId = null;
+    }
 
     // Precompute cumulative distance table for segments
     const segs = this.activeRoute.segments;
@@ -2328,7 +2922,9 @@ class C109App {
     }
 
     this.fpvState.active = true;
-    this.fpvState.playing = true;
+    this.fpvState.freeRoam = false;
+    this.fpvState.pdrDriven = !!startInLiveSensor;
+    this.fpvState.playing = !startInLiveSensor;
     this.fpvState.dist = 0;
     this.fpvState.totalDist = acc;
     this.fpvState.cumDists = cumDists;
@@ -2336,10 +2932,17 @@ class C109App {
 
     document.body.classList.add('fpv-active');
     this.el.fpvHud.classList.remove('hidden');
+    this.el.fpvRouteRow.classList.remove('hidden');
+    this.el.fpvSensorRow.classList.toggle('hidden', !startInLiveSensor);
+    this.el.fpvNearbySheet.classList.add('hidden');
+    this.el.btnFpvNearby.classList.remove('active-pdr');
+    this.el.btnFpvPdrMode.classList.toggle('active-pdr', !!startInLiveSensor);
+    this.el.btnFpvPitchToggle.classList.toggle('active-pdr', this.fpvState.sensorPitchEnabled);
     this.el.sidebar.classList.remove('open');
-    this.el.btnFpvPlay.textContent = '⏸ 暂停';
+    this.el.btnFpvPlay.textContent = startInLiveSensor ? '▶ 自动播放' : '⏸ 暂停';
 
     const initPose = this._sampleRoutePose(0);
+    this._syncFPVFloorPills(initPose.floor);
     this.scene3d.enterFPV({
       x: initPose.x,
       z: initPose.z,
@@ -2348,10 +2951,14 @@ class C109App {
       pitch: initPose.pitch,
     });
     this._applyFPVAtDistance(0, true);
+    if (startInLiveSensor) {
+      this._alignPDRHeadingToRoute();
+      this._requestScreenWakeLock();
+    }
 
     const speeds = [8, 16, 30];
     const loop = (now) => {
-      if (!this.fpvState.active) return;
+      if (!this.fpvState.active || this.fpvState.freeRoam) return;
       const dt = Math.min(0.1, (now - this.fpvState.lastTs) / 1000);
       this.fpvState.lastTs = now;
 
@@ -2365,8 +2972,10 @@ class C109App {
         }
         this._applyFPVAtDistance(this.fpvState.dist, false);
       } else {
-        // Keep radar mini-map view cone live while user looks around in pause mode!
-        const pose = this._sampleRoutePose(this.fpvState.dist);
+        // Keep radar mini-map view cone live while user looks around or walks via sensor!
+        const pose = this.fpvState.pdrDriven
+          ? { x: this.userPos.x, z: this.userPos.z, floor: this.userPos.floor }
+          : this._sampleRoutePose(this.fpvState.dist);
         this._drawFPVMiniMap(pose);
       }
 
@@ -2377,10 +2986,15 @@ class C109App {
 
   stopFPVGuidance(restoreCamera = true) {
     if (!this.fpvState.active) return;
+    this._stopLiveFPVAutoWalk();
+    this._releaseScreenWakeLock();
     this.fpvState.active = false;
+    this.fpvState.freeRoam = false;
     this.fpvState.playing = false;
     this.fpvState.pdrDriven = false;
     this.el.btnFpvPdrMode?.classList.remove('active-pdr');
+    this.el.fpvNearbySheet?.classList.add('hidden');
+    this.el.btnFpvNearby?.classList.remove('active-pdr');
     if (this.fpvState.rafId) {
       cancelAnimationFrame(this.fpvState.rafId);
       this.fpvState.rafId = null;
@@ -2391,7 +3005,16 @@ class C109App {
   }
 
   _toggleFPVPlay() {
-    if (!this.fpvState.active) return;
+    if (!this.fpvState.active || this.fpvState.freeRoam) return;
+    if (this.fpvState.pdrDriven) {
+      this._stopLiveFPVAutoWalk();
+      this.fpvState.pdrDriven = false;
+      this.el.btnFpvPdrMode.classList.remove('active-pdr');
+      this.el.fpvSensorRow.classList.add('hidden');
+      this.fpvState.playing = true;
+      this.el.btnFpvPlay.textContent = '⏸ 暂停';
+      return;
+    }
     if (this.fpvState.dist >= this.fpvState.totalDist - 0.5) {
       this.fpvState.dist = 0;
       this.fpvState.playing = true;
@@ -2869,15 +3492,20 @@ class C109App {
       });
 
       row.querySelector('.chk-info').addEventListener('click', () => {
-        const t = this.resolveQueryToTarget(item.code);
+        const t = item.pos || this.resolveQueryToTarget(item.code);
         if (t) {
-          this._selectResolvedTarget(t, true);
+          if (item.pos) {
+            this._ensureFloorVisible(t.floor);
+            this.scene3d.focusPoint(t.x, t.z, t.floor, 64);
+          } else {
+            this._selectResolvedTarget(t, true);
+          }
           this.el.sidebar.classList.remove('open');
         }
       });
 
       row.querySelector('.nav-one').addEventListener('click', () => {
-        const t = this.resolveQueryToTarget(item.code);
+        const t = item.pos || this.resolveQueryToTarget(item.code);
         if (t) {
           this._switchTab('nav');
           this.el.navEndInput.value = item.code;
