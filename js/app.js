@@ -22,7 +22,7 @@ import {
 } from './venue-data.js';
 import { findRoute, detectHallAtPosition } from './pathfinder.js';
 import { BigSightScene3D } from './scene3d.js';
-import { IndoorPDREngine } from './pdr.js';
+import { IndoorPDREngine, computeCompassAndPitchFromEvent } from './pdr.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
@@ -1445,6 +1445,11 @@ class C109App {
     if (this.gpsWatchId !== null) {
       navigator.geolocation.clearWatch(this.gpsWatchId);
       this.gpsWatchId = null;
+      if (this._gpsOrientHandler) {
+        window.removeEventListener('deviceorientationabsolute', this._gpsOrientHandler, true);
+        window.removeEventListener('deviceorientation', this._gpsOrientHandler, true);
+        this._gpsOrientHandler = null;
+      }
       this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
       this._flashGpsStatus('idle', '已关闭实时 GPS，仍可使用预设点或点击地图设定起点。');
       return;
@@ -1458,22 +1463,23 @@ class C109App {
     this._flashGpsStatus('sim', '正在获取 GPS 卫星/基站定位...');
     this.el.btnGps.textContent = '⏹ 停止 GPS 定位';
 
-    // Also try to attach DeviceOrientation compass heading
+    // Also attach gimbal-lock-free 3D compass heading for bird's-eye GPS view cone
     if (window.DeviceOrientationEvent) {
-      const onOrient = (e) => {
-        const headingDeg =
-          typeof e.webkitCompassHeading === 'number'
-            ? e.webkitCompassHeading
-            : typeof e.alpha === 'number'
-              ? (360 - e.alpha) % 360
-              : null;
+      let gotAbs = false;
+      this._gpsOrientHandler = (e) => {
+        if (this.pdr.active) return; // PDR engine already drives heading when active
+        if (e.type === 'deviceorientationabsolute' && typeof e.alpha === 'number') gotAbs = true;
+        else if (e.type === 'deviceorientation' && gotAbs && typeof e.webkitCompassHeading !== 'number') return;
+        const { headingDeg } = computeCompassAndPitchFromEvent(e);
         if (headingDeg !== null) {
-          // Convert true-north clockwise heading to scene angle (Scene +X is azimuth 56.5°)
           const rad = ((headingDeg - 56.5) * Math.PI) / 180;
-          this.scene3d.setUserPosition({ ...this.userPos, heading: rad, visible: true });
+          this.scene3d.setUserPosition({ ...this.userPos, heading: rad, visible: !this.fpvState.active });
         }
       };
-      window.addEventListener('deviceorientation', onOrient, true);
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', this._gpsOrientHandler, true);
+      }
+      window.addEventListener('deviceorientation', this._gpsOrientHandler, true);
     }
 
     this.gpsWatchId = navigator.geolocation.watchPosition(

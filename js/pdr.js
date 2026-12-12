@@ -9,6 +9,98 @@
 
 const SCENE_X_AZIMUTH_DEG = 56.5; // Scene +X axis points NE along East Galleria (azimuth 56.5°)
 
+/**
+ * Compute singularity-free True-North compass azimuth (0..360° CW from N) and eye pitch (rad)
+ * directly from the full W3C Z-X'-Y'' 3D rotation matrix R = Rz(alpha) * Rx(beta) * Ry(gamma).
+ *
+ * Why this is essential:
+ *   Naive `360 - e.alpha` suffers severe Euler gimbal lock whenever the phone is held upright
+ *   (beta ≈ 70°–110°): a tiny 5° wrist roll swings `alpha` by 60°+, and tilting across vertical
+ *   (beta = 90°) flips `alpha` by ~180°! Projecting the physical back-camera axis (-Z) into
+ *   Earth ENU space eliminates gimbal lock completely across all handheld angles & screen rotations.
+ */
+export function computeCompassAndPitchFromEvent(e) {
+  const screenAngle =
+    (window.screen?.orientation && typeof window.screen.orientation.angle === 'number')
+      ? window.screen.orientation.angle
+      : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+  const hasAlpha = typeof e.alpha === 'number' && !Number.isNaN(e.alpha);
+  const hasBeta = typeof e.beta === 'number' && !Number.isNaN(e.beta);
+  const hasGamma = typeof e.gamma === 'number' && !Number.isNaN(e.gamma);
+  const rad = Math.PI / 180;
+
+  let headingDeg = null;
+  let pitchRad = null;
+
+  if (hasBeta && hasGamma) {
+    const b = e.beta * rad;
+    const g = e.gamma * rad;
+    const cB = Math.cos(b);
+    const sB = Math.sin(b);
+    const cG = Math.cos(g);
+    const sG = Math.sin(g);
+
+    // Physical back-of-phone (-z) vertical elevation in Earth ENU: smooth across beta=90° & landscape!
+    const frontUp = cB * cG; // Z_z
+    const backUp = -frontUp;
+    const elevRad = Math.asin(Math.max(-1, Math.min(1, backUp)));
+    // +14° comfort offset: holding the phone naturally (~76° portrait) looks straight level ahead
+    pitchRad = Math.max(-0.45, Math.min(0.48, elevRad + 14 * rad));
+
+    if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+      // iOS CoreMotion already applies 3D tilt compensation to webkitCompassHeading
+      headingDeg = ((e.webkitCompassHeading % 360) + 360) % 360;
+    } else if (hasAlpha) {
+      const a = e.alpha * rad;
+      const cA = Math.cos(a);
+      const sA = Math.sin(a);
+
+      // Device -z (back camera / look direction) projected onto Earth horizontal (East, North) plane
+      const backEast = -(cA * sG + sA * sB * cG);
+      const backNorth = -(sA * sG - cA * sB * cG);
+      const backHoriz = Math.hypot(backEast, backNorth);
+
+      // Device screen-top vector projected onto Earth horizontal plane (fallback when flat face-up)
+      const sRad = screenAngle * rad;
+      const sSin = Math.sin(sRad);
+      const sCos = Math.cos(sRad);
+      const xEast = cA * cG - sA * sB * sG;
+      const xNorth = sA * cG + cA * sB * sG;
+      const yEast = -sA * cB;
+      const yNorth = cA * cB;
+      const topEast = xEast * sSin + yEast * sCos;
+      const topNorth = xNorth * sSin + yNorth * sCos;
+      const topHoriz = Math.hypot(topEast, topNorth);
+
+      // Pure back-camera (-z) for all handheld/upright poses (tilt >39° from flat, frontUp <= 0.78);
+      // smooth blend to screen-top only when phone lies nearly flat face-up (frontUp 0.78 -> 0.94).
+      const flatWeight = frontUp > 0.78 ? Math.min(1, (frontUp - 0.78) / 0.16) : 0;
+
+      let dirEast = 0;
+      let dirNorth = 0;
+      if (backHoriz > 1e-4 && flatWeight < 1) {
+        dirEast += (backEast / backHoriz) * (1 - flatWeight);
+        dirNorth += (backNorth / backHoriz) * (1 - flatWeight);
+      }
+      if (topHoriz > 1e-4 && flatWeight > 0) {
+        dirEast += (topEast / topHoriz) * flatWeight;
+        dirNorth += (topNorth / topHoriz) * flatWeight;
+      }
+
+      if (Math.hypot(dirEast, dirNorth) > 1e-4) {
+        headingDeg = ((Math.atan2(dirEast, dirNorth) * 180) / Math.PI + 360) % 360;
+      }
+    }
+  } else if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+    headingDeg = ((e.webkitCompassHeading % 360) + 360) % 360;
+  } else if (hasAlpha) {
+    headingDeg = (((360 - e.alpha + screenAngle) % 360) + 360) % 360;
+  }
+
+  return { headingDeg, pitchRad };
+}
+
 export class IndoorPDREngine {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -17,7 +109,10 @@ export class IndoorPDREngine {
     this.hasMotionSensor = false;
     this.hasCompassSensor = false;
     this.hasPitchSensor = false;
+    this.hasGyroSensor = false;
     this._gotAbsoluteOrient = false;
+    this._lastOmega = 0;
+    this._lastGyroTs = 0;
 
     // Heading in degrees clockwise from True North (0 = N, 90 = E, 180 = S, 270 = W)
     this.rawHeadingDeg = 56.5; // default facing NE along East Galleria
@@ -82,7 +177,10 @@ export class IndoorPDREngine {
     this.hasMotionSensor = false;
     this.hasCompassSensor = false;
     this.hasPitchSensor = false;
+    this.hasGyroSensor = false;
     this._gotAbsoluteOrient = false;
+    this._lastOmega = 0;
+    this._lastGyroTs = 0;
 
     window.addEventListener('devicemotion', this._onMotion, true);
     if ('ondeviceorientationabsolute' in window) {
@@ -219,47 +317,78 @@ export class IndoorPDREngine {
       return;
     }
 
-    const screenAngle =
-      (window.screen?.orientation && typeof window.screen.orientation.angle === 'number')
-        ? window.screen.orientation.angle
-        : (typeof window.orientation === 'number' ? window.orientation : 0);
+    const { headingDeg, pitchRad } = computeCompassAndPitchFromEvent(e);
 
-    let headingDeg = null;
-    // iOS Safari provides direct true/magnetic heading in degrees clockwise from North
-    if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
-      headingDeg = e.webkitCompassHeading;
-    } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
-      // Standard W3C alpha is counter-clockwise from North; compensate screen rotation
-      headingDeg = (360 - e.alpha + screenAngle) % 360;
-    }
-
-    // Read device tilt pitch (portrait handheld ~72° = level eye horizon; tilting phone up looks up!)
-    if (typeof e.beta === 'number' && !Number.isNaN(e.beta)) {
-      let tiltDeg = e.beta - 72;
-      if (screenAngle === 90 && typeof e.gamma === 'number') {
-        tiltDeg = -e.gamma - 72;
-      } else if ((screenAngle === -90 || screenAngle === 270) && typeof e.gamma === 'number') {
-        tiltDeg = e.gamma - 72;
+    if (pitchRad !== null) {
+      if (!this.hasPitchSensor) {
+        this.smoothedPitchRad = pitchRad;
+        this.hasPitchSensor = true;
+      } else if (Math.abs(pitchRad - this.smoothedPitchRad) > 0.008) {
+        this.smoothedPitchRad = this.smoothedPitchRad * 0.84 + pitchRad * 0.16;
       }
-      const clampedRad = Math.max(-0.55, Math.min(0.55, (tiltDeg * Math.PI) / 180));
-      this.smoothedPitchRad = this.smoothedPitchRad * 0.82 + clampedRad * 0.18;
-      this.hasPitchSensor = true;
     }
 
     if (headingDeg === null) return;
-    this.hasCompassSensor = true;
-    this.rawHeadingDeg = ((headingDeg % 360) + 360) % 360;
+    this.rawHeadingDeg = headingDeg;
 
-    // Circular exponential smoothing avoids 359° <-> 0° wraparound glitches
-    const rad = (this.rawHeadingDeg * Math.PI) / 180;
-    const alpha = 0.22;
-    this.smoothedSin = this.smoothedSin * (1 - alpha) + Math.sin(rad) * alpha;
-    this.smoothedCos = this.smoothedCos * (1 - alpha) + Math.cos(rad) * alpha;
+    if (!this.hasCompassSensor) {
+      // Snap cleanly on the very first real compass sample
+      this.hasCompassSensor = true;
+      const rad = (headingDeg * Math.PI) / 180;
+      this.smoothedSin = Math.sin(rad);
+      this.smoothedCos = Math.cos(rad);
+      this._emitHeading();
+      return;
+    }
+
+    // Shortest signed angular delta in [-180°, +180°]
+    const curDeg = ((Math.atan2(this.smoothedSin, this.smoothedCos) * 180) / Math.PI + 360) % 360;
+    const diffDeg = ((headingDeg - curDeg + 540) % 360) - 180;
+
+    // Gyro-gated stationary stabilization: suppresses indoor magnetometer spikes/jitter when phone isn't rotating!
+    const gyroFresh = this.hasGyroSensor && (performance.now() - this._lastGyroTs < 400);
+    const isStill = gyroFresh && this._lastOmega < 4.5;
+
+    let stepDeg = 0;
+    if (isStill) {
+      if (Math.abs(diffDeg) > 35) {
+        // Sudden magnetometer spike while phone is stationary -> ignore wild jump!
+        return;
+      }
+      if (Math.abs(diffDeg) < 2.0) {
+        // Sub-2° magnetic tremor while holding still -> keep camera rock-steady
+        this._emitHeading();
+        return;
+      }
+      stepDeg = diffDeg * 0.035;
+    } else {
+      if (Math.abs(diffDeg) < 0.7) {
+        this._emitHeading();
+        return;
+      }
+      // Clamp single-event magnetic glitches while still supporting smooth, fast human turns
+      const clamped = Math.max(-28, Math.min(28, diffDeg));
+      stepDeg = clamped * 0.2;
+    }
+
+    const nextDeg = (curDeg + stepDeg + 360) % 360;
+    const nextRad = (nextDeg * Math.PI) / 180;
+    this.smoothedSin = Math.sin(nextRad);
+    this.smoothedCos = Math.cos(nextRad);
 
     this._emitHeading();
   }
 
   _handleMotion(e) {
+    // Track gyroscope angular velocity magnitude (deg/s per W3C spec, sign-invariant!) for stillness gating
+    const rr = e.rotationRate;
+    if (rr && (rr.alpha !== null || rr.beta !== null || rr.gamma !== null)) {
+      const omega = Math.hypot(rr.alpha || 0, rr.beta || 0, rr.gamma || 0);
+      this._lastOmega = this._lastOmega * 0.55 + omega * 0.45;
+      this._lastGyroTs = performance.now();
+      this.hasGyroSensor = true;
+    }
+
     const acc = e.accelerationIncludingGravity;
     if (!acc || (acc.x === null && acc.y === null && acc.z === null)) return;
     const ax = acc.x || 0;
