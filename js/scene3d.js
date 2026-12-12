@@ -117,6 +117,10 @@ export class BigSightScene3D {
     this._buildUserMarker();
     this._bindEvents();
 
+    for (const shell of this.roofShells) {
+      shell.renderOrder = 2;
+    }
+
     this.applyDay(1);
     this.resetOverview(false);
     this._animate();
@@ -291,12 +295,17 @@ export class BigSightScene3D {
     ctx.closePath();
   }
 
-  _makeLabelSprite(lines, opts = {}, scaleW = 46, scaleH = 15) {
+  _makeLabelSprite(lines, opts = {}, scaleW = 46, scaleH = 15, alwaysOnTop = false) {
     const tex = this._makeTextTexture(lines, opts);
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: !alwaysOnTop,
+      depthWrite: false,
+    });
     const sp = new THREE.Sprite(mat);
     sp.scale.set(scaleW, scaleH, 1);
-    sp.renderOrder = 20;
+    sp.renderOrder = alwaysOnTop ? 45 : 10;
     return sp;
   }
 
@@ -322,6 +331,7 @@ export class BigSightScene3D {
       metalness: 0.15,
       transparent: true,
       opacity: 0.78,
+      depthWrite: false,
     });
     const baySouth = new THREE.Mesh(new THREE.PlaneGeometry(1800, 620), bayMat);
     baySouth.rotation.x = -Math.PI / 2;
@@ -419,8 +429,6 @@ export class BigSightScene3D {
       color: '#1e3a5f',
       roughness: 0.18,
       metalness: 0.65,
-      transparent: true,
-      opacity: 0.86,
     });
 
     // Base Podium (1F Women's Changing Room / Central Terminal)
@@ -468,7 +476,7 @@ export class BigSightScene3D {
       // Subtle wireframe edge highlight for architectural crispness
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(pyrGeo),
-        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.45 })
+        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.45, depthWrite: false })
       );
       edges.position.copy(pyr.position);
       edges.rotation.copy(pyr.rotation);
@@ -612,8 +620,9 @@ export class BigSightScene3D {
     atrium2FBalcony.position.set(8, -0.5, 108);
     f2.add(atrium2FBalcony);
 
-    const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(56, 26, 74), glassRoofMat);
-    atriumGlass.position.set(8, 13, 152);
+    const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(56, 18.5, 56), glassRoofMat);
+    atriumGlass.position.set(8, 9.25, 168);
+    atriumGlass.renderOrder = 2;
     f1.add(atriumGlass);
     this.roofShells.push(atriumGlass);
 
@@ -721,9 +730,10 @@ export class BigSightScene3D {
       // Colored perimeter frame around hall floor for instant visual wing identification
       const borderEdge = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w + 0.4, 1.4, hall.d + 0.4)),
-        new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.85 : 0.92 })
+        new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.85 : 0.92, depthWrite: false })
       );
       borderEdge.position.y = 0.2;
+      borderEdge.renderOrder = 1;
       hallGroup.add(borderEdge);
 
       // 2. Architectural Translucent Shell / Roof (X-Ray friendly!)
@@ -735,8 +745,6 @@ export class BigSightScene3D {
               map: cautionTex,
               color: '#94a3b8',
               roughness: 0.85,
-              transparent: true,
-              opacity: 0.82,
             })
           : new THREE.MeshPhysicalMaterial({
               color: hall.accent,
@@ -750,6 +758,7 @@ export class BigSightScene3D {
 
         shellMesh = new THREE.Mesh(new THREE.BoxGeometry(hall.w, hall.h, hall.d), shellMat);
         shellMesh.position.y = hall.h / 2;
+        if (!isClosed) shellMesh.renderOrder = 2;
         if (isClosed) {
           shellMesh.userData = { kind: 'hall', hallId: hall.id };
           this.interactableMeshes.push(shellMesh);
@@ -760,17 +769,19 @@ export class BigSightScene3D {
         // Crisp architectural roof truss outline
         wireMesh = new THREE.LineSegments(
           new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w, hall.h, hall.d)),
-          new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.55 : 0.35 })
+          new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.55 : 0.35, depthWrite: false })
         );
         wireMesh.position.y = hall.h / 2;
+        wireMesh.renderOrder = 1;
         hallGroup.add(wireMesh);
       } else {
         // Rooftop low parapet railing
         const rail = new THREE.LineSegments(
           new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w, 2.2, hall.d)),
-          new THREE.LineBasicMaterial({ color: '#ec4899', transparent: true, opacity: 0.8 })
+          new THREE.LineBasicMaterial({ color: '#ec4899', transparent: true, opacity: 0.8, depthWrite: false })
         );
         rail.position.y = 1.1;
+        rail.renderOrder = 1;
         hallGroup.add(rail);
       }
 
@@ -1123,12 +1134,12 @@ export class BigSightScene3D {
       openRing.position.y = 0.5;
       group.add(openRing);
 
-      // 4. Floating clickable pill sprite
-      const pillMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false });
+      // 4. Floating clickable pill sprite (respects true 3D depth occlusion!)
+      const pillMat = new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false });
       const pill = new THREE.Sprite(pillMat);
       pill.position.set(0, 7.6, 0);
       pill.scale.set(17, 4.8, 1);
-      pill.renderOrder = 24;
+      pill.renderOrder = 10;
       group.add(pill);
 
       // 5. Generous invisible hit sphere for easy clicking/tapping on mobile & desktop
@@ -1260,7 +1271,7 @@ export class BigSightScene3D {
     // Pulsing outer ring
     this.userPulse = new THREE.Mesh(
       new THREE.RingGeometry(5.5, 7.5, 32),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide })
     );
     this.userPulse.rotation.x = -Math.PI / 2;
     this.userPulse.position.y = 0.55;
@@ -1269,7 +1280,7 @@ export class BigSightScene3D {
     // Accuracy circle
     this.userAccCircle = new THREE.Mesh(
       new THREE.CircleGeometry(1, 36),
-      new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })
     );
     this.userAccCircle.rotation.x = -Math.PI / 2;
     this.userAccCircle.position.y = 0.45;
@@ -1279,7 +1290,7 @@ export class BigSightScene3D {
     const coneGeo = new THREE.CircleGeometry(16, 20, -Math.PI / 6, Math.PI / 3);
     this.userHeadingCone = new THREE.Mesh(
       coneGeo,
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
     );
     this.userHeadingCone.rotation.x = -Math.PI / 2;
     this.userHeadingCone.position.y = 0.65;
@@ -1453,10 +1464,10 @@ export class BigSightScene3D {
       subtitle ? [title, subtitle] : [title],
       { bg: 'rgba(190, 18, 60, 0.95)', border: '#fda4af', fontSize: 28, subFontSize: 19, width: 420, height: 112 },
       24,
-      6.6
+      6.6,
+      true
     );
     lbl.position.set(0, 16.2, 0);
-    lbl.renderOrder = 45;
     pinMeshGroup.add(lbl);
 
     this.pinGroup.add(pinMeshGroup);
@@ -1539,7 +1550,6 @@ export class BigSightScene3D {
       roughness: 0.25,
     });
     const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-    tubeMesh.renderOrder = 10;
     this.routeGroup.add(tubeMesh);
 
     // Outer translucent glow sleeve
@@ -1550,7 +1560,9 @@ export class BigSightScene3D {
       opacity: isFpv ? 0.34 : 0.28,
       depthWrite: false,
     });
-    this.routeGroup.add(new THREE.Mesh(glowGeo, glowMat));
+    const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+    glowMesh.renderOrder = 4;
+    this.routeGroup.add(glowMesh);
 
     // AR-Style 3D Glowing Floor Chevron Arrows along the route (especially vivid in First-Person mode!)
     if (isFpv) {
@@ -1734,8 +1746,8 @@ export class BigSightScene3D {
       const factor = isFpv ? 0.38 : 1.0;
       entry.pill.scale.set(s.x * factor, s.y * factor, 1);
       entry.pill.position.y = (entry.basePillY ?? 4.7) + (isFpv ? 1.8 : 0);
-      entry.pill.material.depthTest = isFpv;
-      entry.pill.renderOrder = isFpv ? 5 : 20;
+      entry.pill.material.depthTest = true;
+      entry.pill.renderOrder = isFpv ? 6 : 10;
     }
     if (this.activePinGroup) {
       this.activePinGroup.scale.setScalar(isFpv ? 0.55 : 1.0);
@@ -2136,14 +2148,14 @@ export class BigSightScene3D {
     }
 
     const showAllFloors = this.floorFilter === 'ALL';
-    const hallLabelOpacity = this.fpv.active ? 0.0 : camDist < 170 ? Math.max(0.12, (camDist - 95) / 75) : 1.0;
+    const hallLabelOpacity = this.fpv.active ? 0.0 : camDist < 210 ? Math.max(0.0, (camDist - 115) / 95) : 1.0;
     for (const item of this.hallLabels) {
       const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
-      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.14;
+      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12;
       item.sprite.material.opacity = hallLabelOpacity;
     }
 
-    // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills
+    // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills (always depth-tested!)
     for (const entry of this.gateVisuals.values()) {
       if (!entry.group.visible) continue;
       if (this.fpv.active) {
@@ -2157,7 +2169,7 @@ export class BigSightScene3D {
         entry.pill.visible = entry.status !== 'open' ? camDist < 720 : camDist < 360;
         entry.pill.scale.set(17, 4.8, 1);
         entry.pill.position.y = 7.6;
-        entry.pillMat.depthTest = false;
+        entry.pillMat.depthTest = true;
       }
       if (entry.arrowGroup.visible) {
         entry.arrowGroup.position.y = 1.55 + Math.sin(t * 4.2) * 0.25;
