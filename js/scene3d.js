@@ -2759,7 +2759,7 @@ export class BigSightScene3D {
       if (this.fpv.active) {
         entry.group.getWorldPosition(this._tmpGatePos);
         const d = this._tmpGatePos.distanceTo(this.camera.position);
-        entry.pill.visible = d < 110;
+        entry.pill.visible = d > 10 && d < 110;
         entry.pill.scale.set(9.5, 2.7, 1);
         entry.pill.position.y = 5.4;
         entry.pillMat.depthTest = true;
