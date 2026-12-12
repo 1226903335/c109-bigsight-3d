@@ -1988,7 +1988,7 @@ export class BigSightScene3D {
           this.fpv.lastDragX = e.clientX;
           this.fpv.lastDragY = e.clientY;
           this.fpv.lookYawOffset -= dx * 0.0045;
-          this.fpv.lookPitchOffset = Math.max(-0.55, Math.min(0.55, this.fpv.lookPitchOffset - dy * 0.0035));
+          this.fpv.lookPitchOffset = Math.max(-0.55, Math.min(0.55, this.fpv.lookPitchOffset + dy * 0.0035));
         }
         return;
       }
