@@ -140,6 +140,18 @@ export class BigSightScene3D {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
+    this.controls.screenSpacePanning = false; // 水平沿地面平移，符合地图单指拖曳手感
+    this.controls.panSpeed = 1.05;
+    this.controls.rotateSpeed = 0.85;
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.PAN,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
+    this.controls.touches = {
+      ONE: THREE.TOUCH.PAN,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
     this.controls.maxPolarAngle = Math.PI * 0.475;
     this.controls.minDistance = 24;
     this.controls.maxDistance = 1350;
@@ -1629,10 +1641,38 @@ export class BigSightScene3D {
   _bindEvents() {
     const dom = this.renderer.domElement;
 
+    // 2-finger twist rotation state (supplements OrbitControls' TWO: DOLLY_ROTATE
+    // so both two-finger twist spin AND two-finger drag orbit/tilt + pinch zoom work seamlessly)
+    const activeTouches = new Map();
+    const twistAxis = new THREE.Vector3(0, 1, 0);
+    const twistOffset = new THREE.Vector3();
+    let lastTwistAngle = null;
+    let hadMultiTouch = false;
+
+    const getTwoTouchAngle = () => {
+      if (activeTouches.size !== 2) return null;
+      const ids = Array.from(activeTouches.keys()).sort((a, b) => a - b);
+      const p1 = activeTouches.get(ids[0]);
+      const p2 = activeTouches.get(ids[1]);
+      return Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    };
+
     dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.camAnim = null; // user drag overrides camera tween immediately
-      if (this.fpv.active) {
+
+      if (e.pointerType === 'touch') {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size >= 2) {
+          hadMultiTouch = true;
+          lastTwistAngle = getTwoTouchAngle();
+        } else {
+          hadMultiTouch = false;
+          lastTwistAngle = null;
+        }
+      }
+
+      if (this.fpv.active && (e.pointerType !== 'touch' || activeTouches.size === 1)) {
         this.fpv.dragging = true;
         this.fpv.lastDragX = e.clientX;
         this.fpv.lastDragY = e.clientY;
@@ -1641,6 +1681,26 @@ export class BigSightScene3D {
     });
 
     dom.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!this.fpv.active && activeTouches.size === 2) {
+          const angle = getTwoTouchAngle();
+          if (lastTwistAngle !== null && angle !== null) {
+            let dAngle = angle - lastTwistAngle;
+            if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+            else if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+            if (Math.abs(dAngle) < 0.8) {
+              twistOffset.copy(this.camera.position).sub(this.controls.target);
+              twistOffset.applyAxisAngle(twistAxis, dAngle);
+              this.camera.position.copy(this.controls.target).add(twistOffset);
+              this.camera.lookAt(this.controls.target);
+            }
+          }
+          lastTwistAngle = angle;
+          return;
+        }
+      }
+
       if (this.fpv.active) {
         if (this.fpv.dragging) {
           const dx = e.clientX - this.fpv.lastDragX;
@@ -1653,6 +1713,8 @@ export class BigSightScene3D {
         return;
       }
 
+      if (e.pointerType === 'touch') return; // skip desktop hover raycasting while panning on touchscreens
+
       const rect = dom.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1661,21 +1723,37 @@ export class BigSightScene3D {
       this._handleHover(e.clientX, e.clientY);
     });
 
-    window.addEventListener('pointerup', () => {
-      if (this.fpv.dragging) {
+    const cleanupTouch = (e) => {
+      if (e.pointerType === 'touch') {
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) lastTwistAngle = null;
+        if (activeTouches.size === 0) hadMultiTouch = false;
+      }
+      if (this.fpv.dragging && (e.pointerType !== 'touch' || activeTouches.size === 0)) {
         this.fpv.dragging = false;
         dom.style.cursor = 'grab';
       }
-    });
+    };
+
+    window.addEventListener('pointerup', cleanupTouch);
+    window.addEventListener('pointercancel', cleanupTouch);
 
     dom.addEventListener('dblclick', () => {
       if (this.fpv.active) this.resetFPVLook();
     });
 
     dom.addEventListener('pointerup', (e) => {
+      const wasMultiTouch = hadMultiTouch;
+      if (e.pointerType === 'touch') {
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) lastTwistAngle = null;
+        if (activeTouches.size === 0) hadMultiTouch = false;
+      }
       if (this.fpv.active) return;
+      if (wasMultiTouch) return; // ignore finger lift at end of 2-finger pinch/rotate
+      if (e.pointerType === 'mouse' && e.button !== 0) return; // ignore right-click rotate release
       const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-      if (moved > 6) return; // was an orbit drag, not a click!
+      if (moved > 6) return; // was a pan/orbit drag, not a click!
 
       const rect = dom.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
