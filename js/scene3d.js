@@ -1,0 +1,1910 @@
+/**
+ * Three.js 3D Architectural Renderer for Tokyo Big Sight · Comic Market 109
+ * Features:
+ *  - True-to-scale Big Sight landmarks (Conference Tower 4 inverted pyramids, East 1-8 + Galleria, West 1-4 + Atrium + Rooftop, South 1-4, Stations)
+ *  - Interactive 3D circle blocks & corporate booth pavilions with crisp canvas labels
+ *  - Floor isolation (All / 1F / 2F / 4F), X-Ray shells, and smooth animated Exploded Vertical View
+ *  - Multi-floor 3D animated navigation ribbon + streaming chevrons + live GPS/Compass beacon
+ */
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import {
+  FLOOR_Y,
+  FLOOR_EXPLODE_DELTA,
+  HALLS,
+  HALL_BY_ID,
+  CIRCLE_BLOCKS,
+  CORPORATE_BOOTHS,
+  LANDMARKS,
+} from './venue-data.js';
+
+export class BigSightScene3D {
+  constructor(container, callbacks = {}) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    this.currentDay = 1;
+    this.floorFilter = 'ALL'; // 'ALL' | '1F' | '2F' | '4F'
+    this.exploded = false;
+    this.explodeProgress = 0;
+    this.xrayMode = true;
+    this.darkMode = false;
+    this.pickLocationMode = false;
+
+    this.selectedBoothId = null;
+    this.selectedHallId = null;
+    this.hoveredObj = null;
+
+    // Animated camera tween state
+    this.camAnim = null;
+
+    // Route & user state
+    this.activeRoute = null;
+    this.routeBeads = [];
+    this.routeChevrons = [];
+    this.routeCurve = null;
+
+    // First-Person View (FPV) navigation camera state
+    this.fpv = {
+      active: false,
+      pos: new THREE.Vector3(),
+      targetPos: new THREE.Vector3(),
+      heading: 0,
+      targetHeading: 0,
+      pitch: -0.07,
+      targetPitch: -0.07,
+      lookYawOffset: 0,
+      lookPitchOffset: 0,
+      dragging: false,
+      lastDragX: 0,
+      lastDragY: 0,
+      savedCamPos: null,
+      savedTarget: null,
+      savedExploded: false,
+      savedFloorFilter: 'ALL',
+    };
+
+    this.userState = {
+      visible: false,
+      x: 0,
+      z: -72,
+      floor: '2F',
+      accuracy: 8,
+      heading: 0,
+      followCamera: false,
+    };
+
+    // Groups organized by floor so Exploded View & Floor Filtering animate cleanly!
+    this.floorGroups = {
+      '1F': new THREE.Group(),
+      '2F': new THREE.Group(),
+      '4F': new THREE.Group(),
+    };
+    this.staticGroup = new THREE.Group();
+    this.explodeGuideGroup = new THREE.Group();
+    this.routeGroup = new THREE.Group();
+    this.pinGroup = new THREE.Group();
+    this.userGroup = new THREE.Group();
+
+    // Lookup registries for raycasting & state updates
+    this.interactableMeshes = [];
+    this.groundPickPlanes = [];
+    this.hallVisuals = new Map();
+    this.boothVisuals = new Map();
+    this.hallLabels = [];
+    this.landmarkLabels = [];
+    this.roofShells = [];
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.pointerDownPos = { x: 0, y: 0 };
+    this.clock = new THREE.Clock();
+
+    this._initRenderer();
+    this._initLights();
+    this._buildEnvironment();
+    this._buildConferenceTower();
+    this._buildConcoursesAndStations();
+    this._buildHalls();
+    this._buildBooths();
+    this._buildLandmarks();
+    this._buildExplodeGuides();
+    this._buildUserMarker();
+    this._bindEvents();
+
+    this.applyDay(1);
+    this.resetOverview(false);
+    this._animate();
+  }
+
+  _initRenderer() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#dce9f5');
+    this.scene.fog = new THREE.Fog('#dce9f5', 850, 2100);
+
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 1, 3500);
+    this.camera.position.set(160, 410, 520);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.container.appendChild(this.renderer.domElement);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.maxPolarAngle = Math.PI * 0.475;
+    this.controls.minDistance = 24;
+    this.controls.maxDistance = 1350;
+    this.controls.target.set(210, 8, 65);
+
+    this.scene.add(this.staticGroup);
+    this.scene.add(this.floorGroups['1F']);
+    this.scene.add(this.floorGroups['2F']);
+    this.scene.add(this.floorGroups['4F']);
+    this.scene.add(this.explodeGuideGroup);
+    this.scene.add(this.routeGroup);
+    this.scene.add(this.pinGroup);
+    this.scene.add(this.userGroup);
+
+    this.floorGroups['1F'].position.y = FLOOR_Y['1F'];
+    this.floorGroups['2F'].position.y = FLOOR_Y['2F'];
+    this.floorGroups['4F'].position.y = FLOOR_Y['4F'];
+  }
+
+  _initLights() {
+    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#94a3b8', 0.95);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight('#fff8eb', 1.35);
+    this.sunLight.position.set(320, 520, 260);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.left = -450;
+    this.sunLight.shadow.camera.right = 820;
+    this.sunLight.shadow.camera.top = 520;
+    this.sunLight.shadow.camera.bottom = -520;
+    this.sunLight.shadow.camera.near = 60;
+    this.sunLight.shadow.camera.far = 1500;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+
+    this.fillLight = new THREE.DirectionalLight('#bae6fd', 0.45);
+    this.fillLight.position.set(-280, 220, -240);
+    this.scene.add(this.fillLight);
+  }
+
+  /**
+   * Create crisp Hi-DPI CanvasTexture for floating signs and booth tops
+   */
+  _makeTextTexture(lines, opts = {}) {
+    const {
+      bg = 'rgba(15,23,42,0.88)',
+      border = '#38bdf8',
+      color = '#ffffff',
+      subColor = '#cbd5e1',
+      fontSize = 34,
+      subFontSize = 21,
+      width = 512,
+      height = 160,
+      radius = 22,
+      align = 'center',
+    } = opts;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    if (bg !== 'transparent') {
+      ctx.fillStyle = bg;
+      this._roundRect(ctx, 6, 6, width - 12, height - 12, radius);
+      ctx.fill();
+      if (border) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+    }
+
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    const cx = width / 2;
+    const arr = Array.isArray(lines) ? lines : [lines];
+    if (arr.length === 1) {
+      ctx.font = `700 ${fontSize}px "Noto Sans SC", "Hiragino Sans", "Segoe UI", sans-serif`;
+      ctx.fillStyle = color;
+      ctx.fillText(arr[0], cx, height / 2, width - 32);
+    } else {
+      ctx.font = `700 ${fontSize}px "Noto Sans SC", "Hiragino Sans", "Segoe UI", sans-serif`;
+      ctx.fillStyle = color;
+      ctx.fillText(arr[0], cx, height * 0.37, width - 32);
+      ctx.font = `500 ${subFontSize}px "Noto Sans SC", "Hiragino Sans", "Segoe UI", sans-serif`;
+      ctx.fillStyle = subColor;
+      ctx.fillText(arr[1], cx, height * 0.72, width - 32);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _makeCautionTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 22;
+    for (let i = -256; i < 512; i += 56) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 256, 256);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  _makeLabelSprite(lines, opts = {}, scaleW = 46, scaleH = 15) {
+    const tex = this._makeTextTexture(lines, opts);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(scaleW, scaleH, 1);
+    sp.renderOrder = 20;
+    return sp;
+  }
+
+  _buildEnvironment() {
+    // Reclaimed Ariake Land Base
+    const landGeo = new THREE.PlaneGeometry(2400, 2200);
+    this.landMat = new THREE.MeshStandardMaterial({ color: '#e6edf4', roughness: 0.94, metalness: 0.02 });
+    const land = new THREE.Mesh(landGeo, this.landMat);
+    land.rotation.x = -Math.PI / 2;
+    land.position.set(220, -0.6, -20);
+    land.receiveShadow = true;
+    this.staticGroup.add(land);
+
+    // Subtle Architectural Grid
+    this.gridHelper = new THREE.GridHelper(1800, 90, '#cbd5e1', '#d8e3ee');
+    this.gridHelper.position.set(220, -0.45, -10);
+    this.staticGroup.add(this.gridHelper);
+
+    // Tokyo Bay Waterfront along the SE / South-East coastline
+    const bayMat = new THREE.MeshStandardMaterial({
+      color: '#60a5fa',
+      roughness: 0.22,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const baySouth = new THREE.Mesh(new THREE.PlaneGeometry(1800, 620), bayMat);
+    baySouth.rotation.x = -Math.PI / 2;
+    baySouth.position.set(260, -0.35, 650);
+    this.staticGroup.add(baySouth);
+
+    const bayEastSide = new THREE.Mesh(new THREE.PlaneGeometry(660, 420), bayMat);
+    bayEastSide.rotation.x = -Math.PI / 2;
+    bayEastSide.position.set(500, -0.35, 360);
+    this.staticGroup.add(bayEastSide);
+
+    // Sea wall promenade edge
+    const seawallMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 });
+    const seawall1 = new THREE.Mesh(new THREE.BoxGeometry(1080, 1.4, 8), seawallMat);
+    seawall1.position.set(220, 0, 342);
+    this.staticGroup.add(seawall1);
+
+    // Roads (Ariake Avenue between East 1-6 and East 7-8, and avenue in front of Conference Tower)
+    const roadMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.9 });
+    const roadEastNew = new THREE.Mesh(new THREE.PlaneGeometry(28, 360), roadMat);
+    roadEastNew.rotation.x = -Math.PI / 2;
+    roadEastNew.position.set(552, -0.3, -20);
+    this.staticGroup.add(roadEastNew);
+
+    const roadFront = new THREE.Mesh(new THREE.PlaneGeometry(920, 26), roadMat);
+    roadFront.rotation.x = -Math.PI / 2;
+    roadFront.position.set(220, -0.3, -160);
+    this.staticGroup.add(roadFront);
+
+    // East Parking / Morning Waiting Area (東駐車場 - C109 East Morning Queue!)
+    const parkMat = new THREE.MeshStandardMaterial({ color: '#d1fae5', roughness: 0.92 });
+    const eastQueue = new THREE.Mesh(new THREE.PlaneGeometry(190, 120), parkMat);
+    eastQueue.rotation.x = -Math.PI / 2;
+    eastQueue.position.set(780, -0.25, -80);
+    this.staticGroup.add(eastQueue);
+    const eastQueueLbl = this._makeLabelSprite(
+      ['东停车场 待機列', '東駐車場 (午前/アーリー待機)'],
+      { bg: 'rgba(15, 118, 110, 0.85)', border: '#5eead4', fontSize: 28, subFontSize: 19 },
+      54,
+      16
+    );
+    eastQueueLbl.position.set(780, 14, -80);
+    this.staticGroup.add(eastQueueLbl);
+
+    // Symbol Promenade Park (西南待机列)
+    const westQueue = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), parkMat);
+    westQueue.rotation.x = -Math.PI / 2;
+    westQueue.position.set(-140, -0.25, -280);
+    this.staticGroup.add(westQueue);
+    const westQueueLbl = this._makeLabelSprite(
+      ['公园西南待機列', 'シンボルプロムナード公園'],
+      { bg: 'rgba(15, 118, 110, 0.85)', border: '#5eead4', fontSize: 28, subFontSize: 19 },
+      54,
+      16
+    );
+    westQueueLbl.position.set(-140, 14, -280);
+    this.staticGroup.add(westQueueLbl);
+
+    // Elevated Yurikamome Monorail Viaduct
+    const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65, metalness: 0.2 });
+    const railTrack = new THREE.Mesh(new THREE.BoxGeometry(880, 2.2, 9), railMat);
+    railTrack.position.set(-110, 11, -182);
+    railTrack.rotation.y = 0.08;
+    railTrack.castShadow = true;
+    this.staticGroup.add(railTrack);
+
+    // Pick planes per floor for click-to-set-position mode
+    for (const fl of ['1F', '2F', '4F']) {
+      const pickPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1400, 1200),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      pickPlane.rotation.x = -Math.PI / 2;
+      pickPlane.position.set(220, 0.1, 40);
+      pickPlane.userData = { isGroundPickPlane: true, floor: fl };
+      this.floorGroups[fl].add(pickPlane);
+      this.groundPickPlanes.push(pickPlane);
+    }
+  }
+
+  /**
+   * Iconic Tokyo Big Sight Conference Tower (4 Inverted Metallic Pyramids!)
+   */
+  _buildConferenceTower() {
+    const towerGroup = new THREE.Group();
+
+    const podiumMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.65, metalness: 0.12 });
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      roughness: 0.3,
+      metalness: 0.62,
+      flatShading: true,
+    });
+    const glassDarkMat = new THREE.MeshStandardMaterial({
+      color: '#1e3a5f',
+      roughness: 0.18,
+      metalness: 0.65,
+      transparent: true,
+      opacity: 0.86,
+    });
+
+    // Base Podium (1F Women's Changing Room / Central Terminal)
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(88, 8, 76), podiumMat);
+    podium.position.set(0, 4, 0);
+    podium.castShadow = true;
+    podium.receiveShadow = true;
+    towerGroup.add(podium);
+
+    // 4 Support Legs soaring from 2F to the inverted pyramids
+    const legGeo = new THREE.BoxGeometry(10, 28, 10);
+    const legOffsets = [
+      [-28, -22], [28, -22], [-28, 22], [28, 22],
+    ];
+    for (const [lx, lz] of legOffsets) {
+      const leg = new THREE.Mesh(legGeo, podiumMat);
+      leg.position.set(lx, 22, lz);
+      leg.castShadow = true;
+      towerGroup.add(leg);
+    }
+
+    // Central core glass shaft (raised above 2F Entrance Hall so First-Person walkthrough has an open concourse!)
+    const core = new THREE.Mesh(new THREE.BoxGeometry(44, 14, 34), glassDarkMat);
+    core.position.set(0, 25, 0);
+    towerGroup.add(core);
+
+    // 4 Iconic Inverted Pyramids (Big Sight signature silhouette!)
+    // ConeGeometry(radius, height, 4) rotated upside down makes a sharp 4-sided inverted pyramid!
+    const pyrGeo = new THREE.ConeGeometry(24, 28, 4);
+    const pyrPositions = [
+      [-17, 45, -17],
+      [17, 45, -17],
+      [-17, 45, 17],
+      [17, 45, 17],
+    ];
+    for (const [px, py, pz] of pyrPositions) {
+      const pyr = new THREE.Mesh(pyrGeo, titaniumMat);
+      pyr.position.set(px, py, pz);
+      pyr.rotation.x = Math.PI; // invert!
+      pyr.rotation.y = Math.PI / 4; // square align!
+      pyr.castShadow = true;
+      pyr.receiveShadow = true;
+      towerGroup.add(pyr);
+
+      // Subtle wireframe edge highlight for architectural crispness
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(pyrGeo),
+        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.45 })
+      );
+      edges.position.copy(pyr.position);
+      edges.rotation.copy(pyr.rotation);
+      towerGroup.add(edges);
+
+      // Glass crown cap
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(31, 2.5, 31), glassDarkMat);
+      cap.position.set(px, py + 14.5, pz);
+      towerGroup.add(cap);
+    }
+
+    // Conference Tower label
+    const confLabel = this._makeLabelSprite(
+      ['会议栋 (倒金字塔)', '1F女子更衣室 · 6F男子更衣室'],
+      { bg: 'rgba(15, 23, 42, 0.86)', border: '#94a3b8', fontSize: 28, subFontSize: 19 },
+      54,
+      16
+    );
+    confLabel.position.set(0, 72, 0);
+    towerGroup.add(confLabel);
+
+    this.staticGroup.add(towerGroup);
+  }
+
+  /**
+   * Build 2F Entrance Plaza, Concourses, East Galleria (with moving walkways),
+   * South 2F Walkway, Link Space, West Atrium, and Train Stations
+   */
+  _buildConcoursesAndStations() {
+    const deckMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.72, metalness: 0.06 });
+    const plazaMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.8 });
+    const glassRoofMat = new THREE.MeshPhysicalMaterial({
+      color: '#bae6fd',
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    });
+    const movingWalkMat = new THREE.MeshStandardMaterial({
+      color: '#0ea5e9',
+      emissive: '#0284c7',
+      emissiveIntensity: 0.25,
+      roughness: 0.4,
+    });
+
+    const f2 = this.floorGroups['2F'];
+    const f1 = this.floorGroups['1F'];
+
+    // 1. Entrance Plaza (2F outdoor)
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(118, 1.4, 78), plazaMat);
+    plaza.position.set(0, -0.7, -76);
+    plaza.receiveShadow = true;
+    f2.add(plaza);
+
+    // Giant Saw Sculpture (Big Sight famous plaza monument!)
+    const sawBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 16, 4.5),
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.8, roughness: 0.2 })
+    );
+    sawBlade.position.set(-28, 7, -86);
+    sawBlade.rotation.z = -0.32;
+    f2.add(sawBlade);
+    const sawHandle = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 5.5, 5.5),
+      new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 })
+    );
+    sawHandle.position.set(-24.8, 15.2, -86);
+    sawHandle.rotation.z = -0.32;
+    f2.add(sawHandle);
+
+    // 2. Entrance Hall floor (2F)
+    const entHall = new THREE.Mesh(new THREE.BoxGeometry(88, 1.2, 74), deckMat);
+    entHall.position.set(0, -0.6, 0);
+    entHall.receiveShadow = true;
+    f2.add(entHall);
+
+    // 3. North Concourse Bridge (2F connecting Entrance Hall -> East Galleria)
+    const northBridge = new THREE.Mesh(new THREE.BoxGeometry(184, 1.2, 22), deckMat);
+    northBridge.position.set(134, -0.6, 0);
+    northBridge.receiveShadow = true;
+    f2.add(northBridge);
+    const northGlass = new THREE.Mesh(new THREE.BoxGeometry(180, 9, 22), glassRoofMat);
+    northGlass.position.set(134, 4.5, 0);
+    f2.add(northGlass);
+    this.roofShells.push(northGlass);
+    // Moving walkway strips
+    const mwNorth = new THREE.Mesh(new THREE.BoxGeometry(156, 0.25, 3.2), movingWalkMat);
+    mwNorth.position.set(134, 0.15, 0);
+    f2.add(mwNorth);
+
+    // 4. East Galleria (2F upper walkway + 1F lower boulevard + arched glass canopy)
+    const galleria2F = new THREE.Mesh(new THREE.BoxGeometry(320, 1.2, 30), deckMat);
+    galleria2F.position.set(385, -0.6, 0);
+    galleria2F.receiveShadow = true;
+    f2.add(galleria2F);
+
+    const galleriaGlass = new THREE.Mesh(new THREE.BoxGeometry(318, 11, 30), glassRoofMat);
+    galleriaGlass.position.set(385, 5.5, 0);
+    f2.add(galleriaGlass);
+    this.roofShells.push(galleriaGlass);
+
+    const mwGalleria = new THREE.Mesh(new THREE.BoxGeometry(280, 0.25, 4), movingWalkMat);
+    mwGalleria.position.set(385, 0.15, 0);
+    f2.add(mwGalleria);
+
+    const galleria1F = new THREE.Mesh(new THREE.BoxGeometry(330, 0.6, 30), deckMat);
+    galleria1F.position.set(390, -0.3, 0);
+    galleria1F.receiveShadow = true;
+    f1.add(galleria1F);
+
+    // Bridge/Passage to East 7-8 + Link Space (1F)
+    const e78Passage = new THREE.Mesh(new THREE.BoxGeometry(62, 0.8, 20), deckMat);
+    e78Passage.position.set(556, 0, 0);
+    f1.add(e78Passage);
+    const linkFloor = new THREE.Mesh(new THREE.BoxGeometry(118, 0.8, 26), deckMat);
+    linkFloor.position.set(634, 0, 0);
+    linkFloor.receiveShadow = true;
+    f1.add(linkFloor);
+    const linkRoof = new THREE.Mesh(new THREE.BoxGeometry(116, 11, 26), glassRoofMat);
+    linkRoof.position.set(634, 5.5, 0);
+    f1.add(linkRoof);
+    this.roofShells.push(linkRoof);
+
+    // 5. South Concourse (2F connecting Entrance Hall -> West Atrium)
+    const southConc = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 72), deckMat);
+    southConc.position.set(8, -0.6, 72);
+    f2.add(southConc);
+    const southConcGlass = new THREE.Mesh(new THREE.BoxGeometry(36, 8, 70), glassRoofMat);
+    southConcGlass.position.set(8, 4, 72);
+    f2.add(southConcGlass);
+    this.roofShells.push(southConcGlass);
+
+    // 6. West Atrium (central open glass hall between West 1 and West 2)
+    const atriumFloor = new THREE.Mesh(new THREE.BoxGeometry(58, 0.7, 116), deckMat);
+    atriumFloor.position.set(8, -0.35, 152);
+    atriumFloor.receiveShadow = true;
+    f1.add(atriumFloor);
+
+    const atrium2FBalcony = new THREE.Mesh(new THREE.BoxGeometry(58, 1.0, 26), deckMat);
+    atrium2FBalcony.position.set(8, -0.5, 108);
+    f2.add(atrium2FBalcony);
+
+    const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(56, 26, 74), glassRoofMat);
+    atriumGlass.position.set(8, 13, 152);
+    f1.add(atriumGlass);
+    this.roofShells.push(atriumGlass);
+
+    // 7. South 2F Concourse Walkway (from Entrance Plaza -> Event Plaza -> South Exhibition Hall)
+    const buildWalkwaySegment = (p1, p2, width, group) => {
+      const dx = p2[0] - p1[0];
+      const dz = p2[1] - p1[1];
+      const len = Math.hypot(dx, dz);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 1.2, len), deckMat);
+      mesh.position.set((p1[0] + p2[0]) / 2, -0.6, (p1[1] + p2[1]) / 2);
+      mesh.rotation.y = Math.atan2(dx, dz);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(width, 6, len), glassRoofMat);
+      canopy.position.set((p1[0] + p2[0]) / 2, 3, (p1[1] + p2[1]) / 2);
+      canopy.rotation.y = Math.atan2(dx, dz);
+      group.add(canopy);
+      this.roofShells.push(canopy);
+    };
+
+    buildWalkwaySegment([-36, -66], [-96, 58], 14, f2);
+    buildWalkwaySegment([-96, 58], [-102, 178], 16, f2);
+    // South 2F foyer strip
+    const southFoyer2F = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 140), deckMat);
+    southFoyer2F.position.set(-100, -0.6, 232);
+    f2.add(southFoyer2F);
+
+    // West <-> South 1F & 4F connector bridges
+    const ws1F = new THREE.Mesh(new THREE.BoxGeometry(22, 0.8, 22), deckMat);
+    ws1F.position.set(-97, 0, 198);
+    f1.add(ws1F);
+    const ws4F = new THREE.Mesh(new THREE.BoxGeometry(22, 1.0, 24), deckMat);
+    ws4F.position.set(-97, -0.5, 185);
+    this.floorGroups['4F'].add(ws4F);
+
+    // 8. Train Station Walkways & Station Buildings (2F)
+    buildWalkwaySegment([-175, -165], [-85, -110], 11, f2);
+    buildWalkwaySegment([-85, -110], [-36, -78], 11, f2);
+    buildWalkwaySegment([49, -410], [24, -225], 14, f2);
+    buildWalkwaySegment([24, -225], [8, -108], 14, f2);
+
+    const stMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.35 });
+    const stAccentMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35 });
+
+    // Tokyo Big Sight Station (Yurikamome)
+    const stYuri = new THREE.Mesh(new THREE.BoxGeometry(58, 11, 22), stMat);
+    stYuri.position.set(-175, 5, -168);
+    stYuri.rotation.y = 0.08;
+    stYuri.castShadow = true;
+    f2.add(stYuri);
+    const stYuriTrim = new THREE.Mesh(new THREE.BoxGeometry(60, 1.4, 23), stAccentMat);
+    stYuriTrim.position.set(-175, 10.6, -168);
+    stYuriTrim.rotation.y = 0.08;
+    f2.add(stYuriTrim);
+
+    // Kokusai-Tenjijo Station (Rinkai Line)
+    const stRinkai = new THREE.Mesh(new THREE.BoxGeometry(72, 13, 28), stMat);
+    stRinkai.position.set(49, 6, -415);
+    stRinkai.castShadow = true;
+    f2.add(stRinkai);
+    const stRinkaiTrim = new THREE.Mesh(new THREE.BoxGeometry(74, 1.6, 29), stAccentMat);
+    stRinkaiTrim.position.set(49, 12.6, -415);
+    f2.add(stRinkaiTrim);
+  }
+
+  /**
+   * Build all 17 Tokyo Big Sight Exhibition Halls & Rooftop with architectural clarity
+   */
+  _buildHalls() {
+    const cautionTex = this._makeCautionTexture();
+
+    for (const hall of HALLS) {
+      const parent = this.floorGroups[hall.floor];
+      const hallGroup = new THREE.Group();
+      hallGroup.position.set(hall.x, 0, hall.z);
+
+      const isClosed = hall.status === 'closed';
+      const isRooftop = hall.id === 'rooftop';
+
+      // 1. Floor Slab (clickable!)
+      const floorColor = isClosed
+        ? '#475569'
+        : isRooftop
+          ? '#fdf2f8'
+          : hall.type === 'corporate'
+            ? '#fffbeb'
+            : hall.type === 'cosplay'
+              ? '#fdf2f8'
+              : '#f8fafc';
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: floorColor,
+        roughness: 0.78,
+        metalness: 0.05,
+        map: isClosed ? cautionTex : null,
+      });
+      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(hall.w, 1.0, hall.d), floorMat);
+      floorSlab.position.y = -0.5;
+      floorSlab.receiveShadow = true;
+      floorSlab.userData = { kind: 'hall', hallId: hall.id };
+      hallGroup.add(floorSlab);
+      this.interactableMeshes.push(floorSlab);
+
+      // Colored perimeter frame around hall floor for instant visual wing identification
+      const borderEdge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w + 0.4, 1.4, hall.d + 0.4)),
+        new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.85 : 0.92 })
+      );
+      borderEdge.position.y = 0.2;
+      hallGroup.add(borderEdge);
+
+      // 2. Architectural Translucent Shell / Roof (X-Ray friendly!)
+      let shellMesh = null;
+      let wireMesh = null;
+      if (!isRooftop) {
+        const shellMat = isClosed
+          ? new THREE.MeshStandardMaterial({
+              map: cautionTex,
+              color: '#94a3b8',
+              roughness: 0.85,
+              transparent: true,
+              opacity: 0.82,
+            })
+          : new THREE.MeshPhysicalMaterial({
+              color: hall.accent,
+              roughness: 0.25,
+              metalness: 0.05,
+              transparent: true,
+              opacity: 0.14,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            });
+
+        shellMesh = new THREE.Mesh(new THREE.BoxGeometry(hall.w, hall.h, hall.d), shellMat);
+        shellMesh.position.y = hall.h / 2;
+        if (isClosed) {
+          shellMesh.userData = { kind: 'hall', hallId: hall.id };
+          this.interactableMeshes.push(shellMesh);
+        }
+        hallGroup.add(shellMesh);
+        if (!isClosed) this.roofShells.push(shellMesh);
+
+        // Crisp architectural roof truss outline
+        wireMesh = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w, hall.h, hall.d)),
+          new THREE.LineBasicMaterial({ color: hall.color, transparent: true, opacity: isClosed ? 0.55 : 0.35 })
+        );
+        wireMesh.position.y = hall.h / 2;
+        hallGroup.add(wireMesh);
+      } else {
+        // Rooftop low parapet railing
+        const rail = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(hall.w, 2.2, hall.d)),
+          new THREE.LineBasicMaterial({ color: '#ec4899', transparent: true, opacity: 0.8 })
+        );
+        rail.position.y = 1.1;
+        hallGroup.add(rail);
+      }
+
+      // 3. Floating Hall Sign Sprite (clean single-line title, offset stacked 1F labels to avoid 4F overlap)
+      const badgeBg = isClosed
+        ? 'rgba(51, 65, 85, 0.92)'
+        : hall.type === 'corporate'
+          ? 'rgba(180, 83, 9, 0.90)'
+          : hall.type === 'cosplay'
+            ? 'rgba(190, 24, 93, 0.90)'
+            : 'rgba(15, 23, 42, 0.88)';
+      const badgeBorder = isClosed ? '#facc15' : hall.accent;
+      const cleanName = hall.name.replace(/\s*\(.*\)/g, '');
+      const cleanJp = hall.jpName.replace(/【.*】|\(.*\)/g, '').trim();
+      const subText = isClosed ? '改修工事 · 闭馆' : `${hall.floor} · ${hall.blockRange}`;
+
+      const labelSprite = this._makeLabelSprite(
+        [`${cleanName} · ${cleanJp}`, subText],
+        { bg: badgeBg, border: badgeBorder, fontSize: 28, subFontSize: 18, width: 520, height: 132 },
+        46,
+        12
+      );
+      const isStacked1F = hall.floor === '1F' && (hall.wing === 'west' || hall.wing === 'south');
+      const lblOffsetX = hall.wing === 'south' && isStacked1F ? -24 : 0;
+      const lblOffsetZ = hall.wing === 'west' && isStacked1F ? -34 : 0;
+      const lblY = isRooftop ? 10 : isStacked1F ? 10 : hall.h + 8.5;
+      labelSprite.position.set(lblOffsetX, lblY, lblOffsetZ);
+      hallGroup.add(labelSprite);
+      this.hallLabels.push({ sprite: labelSprite, hall });
+
+      parent.add(hallGroup);
+      this.hallVisuals.set(hall.id, { group: hallGroup, floorSlab, shellMesh, wireMesh, labelSprite, hall });
+    }
+  }
+
+  /**
+   * Build all C109 3D Circle Blocks (East 1-3, East 7, West 1-2, South 1-2)
+   * and Corporate Booth Pavilions (West 3-4, South 3-4)
+   */
+  _buildBooths() {
+    // --- A. Circle Blocks (1F) ---
+    for (const block of CIRCLE_BLOCKS) {
+      const parent = this.floorGroups[block.floor];
+      const isWall = block.kind === 'wall';
+      const height = isWall ? 2.8 : 2.1;
+
+      const baseColor = isWall ? '#f97316' : HALL_BY_ID[block.hallId].accent;
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.45,
+        metalness: 0.08,
+      });
+
+      // Aspect-proportional top canvas so booth table cells NEVER stretch horizontally or vertically!
+      const pxPerMeter = 8;
+      const cw = Math.max(48, Math.min(512, Math.round(block.w * pxPerMeter)));
+      const ch = Math.max(48, Math.min(512, Math.round(block.d * pxPerMeter)));
+      const topCanvas = document.createElement('canvas');
+      topCanvas.width = cw;
+      topCanvas.height = ch;
+      const ctx = topCanvas.getContext('2d');
+      ctx.fillStyle = isWall ? '#ffedd5' : '#eff6ff';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.strokeStyle = baseColor;
+      ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.14));
+      ctx.strokeRect(2, 2, cw - 4, ch - 4);
+
+      // Draw crisp individual space table segments along the numbering axis
+      const spaceCount = Math.max(8, Math.min(36, Math.round((block.maxSpace - block.minSpace + 1) / 2)));
+      ctx.strokeStyle = isWall ? 'rgba(194, 65, 12, 0.28)' : 'rgba(30, 58, 138, 0.22)';
+      ctx.lineWidth = 2;
+      if (block.spaceAxis === 'z') {
+        const stepY = ch / spaceCount;
+        for (let i = 1; i < spaceCount; i++) {
+          ctx.beginPath(); ctx.moveTo(4, i * stepY); ctx.lineTo(cw - 4, i * stepY); ctx.stroke();
+        }
+        // Center aisle divider line (a-side vs b-side)
+        if (!isWall) {
+          ctx.beginPath(); ctx.moveTo(cw / 2, 4); ctx.lineTo(cw / 2, ch - 4); ctx.stroke();
+        }
+      } else {
+        const stepX = cw / spaceCount;
+        for (let i = 1; i < spaceCount; i++) {
+          ctx.beginPath(); ctx.moveTo(i * stepX, 4); ctx.lineTo(i * stepX, ch - 4); ctx.stroke();
+        }
+        if (!isWall) {
+          ctx.beginPath(); ctx.moveTo(4, ch / 2); ctx.lineTo(cw - 4, ch / 2); ctx.stroke();
+        }
+      }
+
+      const topTex = new THREE.CanvasTexture(topCanvas);
+      topTex.anisotropy = 4;
+      topTex.colorSpace = THREE.SRGBColorSpace;
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.42 });
+
+      const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(block.w, height, block.d), mats);
+      mesh.position.set(block.x, height / 2, block.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { kind: 'booth', boothId: block.id, booth: block };
+      parent.add(mesh);
+      this.interactableMeshes.push(mesh);
+
+      // Crisp unstretched floating block pill visible when zoomed in!
+      const pill = this._makeLabelSprite(
+        block.code,
+        {
+          bg: isWall ? 'rgba(234, 88, 12, 0.94)' : 'rgba(15, 23, 42, 0.88)',
+          border: isWall ? '#fdba74' : '#93c5fd',
+          fontSize: 64,
+          width: 128,
+          height: 128,
+          radius: 28,
+        },
+        isWall ? 6.0 : 4.2,
+        isWall ? 6.0 : 4.2
+      );
+      pill.position.set(block.x, height + 2.6, block.z);
+      parent.add(pill);
+
+      this.boothVisuals.set(block.id, {
+        mesh,
+        pill,
+        basePillScale: { x: isWall ? 6.0 : 4.2, y: isWall ? 6.0 : 4.2 },
+        basePillY: height + 2.6,
+        sideMat,
+        baseColor,
+        booth: block,
+      });
+    }
+
+    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) ---
+    for (const corp of CORPORATE_BOOTHS) {
+      const parent = this.floorGroups[corp.floor];
+      const height = 4.6;
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: corp.color,
+        roughness: 0.35,
+        metalness: 0.15,
+      });
+
+      const topTex = this._makeTextTexture([`No.${corp.code}`, corp.name], {
+        bg: '#0f172a',
+        border: corp.color,
+        color: '#ffffff',
+        subColor: '#fde68a',
+        fontSize: 38,
+        subFontSize: 28,
+        width: 384,
+        height: 192,
+        radius: 16,
+      });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.3 });
+
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(corp.w, height, corp.d),
+        [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+      );
+      mesh.position.set(corp.x, height / 2, corp.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { kind: 'booth', boothId: corp.id, booth: { ...corp, boothType: 'corporate' } };
+      parent.add(mesh);
+      this.interactableMeshes.push(mesh);
+
+      const pill = this._makeLabelSprite(
+        [`${corp.code} ${corp.name}`],
+        {
+          bg: 'rgba(15, 23, 42, 0.90)',
+          border: corp.color,
+          fontSize: 28,
+          width: 380,
+          height: 76,
+          radius: 18,
+        },
+        17,
+        3.6
+      );
+      pill.position.set(corp.x, height + 3.8, corp.z);
+      parent.add(pill);
+
+      this.boothVisuals.set(corp.id, {
+        mesh,
+        pill,
+        basePillScale: { x: 17, y: 3.6 },
+        basePillY: height + 3.8,
+        sideMat,
+        baseColor: corp.color,
+        booth: { ...corp, boothType: 'corporate' },
+      });
+    }
+  }
+
+  /**
+   * Iconic Big Spheres (赤/灰/青 大玉) and Station/Landmark Markers
+   */
+  _buildLandmarks() {
+    const sphereColors = {
+      lm_entrance_hall: '#94a3b8', // 灰大玉
+      lm_red_sphere: '#ef4444',    // 赤大玉
+      lm_blue_sphere: '#3b82f6',   // 青大玉
+    };
+
+    for (const lm of LANDMARKS) {
+      const parent = this.floorGroups[lm.floor];
+
+      if (sphereColors[lm.id]) {
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(4.2, 24, 24),
+          new THREE.MeshStandardMaterial({
+            color: sphereColors[lm.id],
+            roughness: 0.2,
+            metalness: 0.55,
+            emissive: sphereColors[lm.id],
+            emissiveIntensity: 0.18,
+          })
+        );
+        orb.position.set(lm.x, 4.5, lm.z);
+        orb.castShadow = true;
+        orb.userData = { kind: 'landmark', landmark: lm };
+        parent.add(orb);
+        this.interactableMeshes.push(orb);
+      }
+
+      if (lm.category === 'station' || lm.category === 'sphere') {
+        const bg = lm.category === 'station' ? 'rgba(3, 105, 161, 0.92)' : 'rgba(30, 41, 59, 0.88)';
+        const border = lm.category === 'station' ? '#7dd3fc' : sphereColors[lm.id] || '#e2e8f0';
+        const sp = this._makeLabelSprite(
+          [lm.name, lm.jpName],
+          { bg, border, fontSize: 27, subFontSize: 18, width: 480, height: 120 },
+          lm.category === 'station' ? 56 : 36,
+          lm.category === 'station' ? 14 : 9.5
+        );
+        sp.position.set(lm.x, lm.category === 'station' ? 22 : 14, lm.z);
+        parent.add(sp);
+        this.landmarkLabels.push({ sprite: sp, landmark: lm });
+      }
+    }
+  }
+
+  /**
+   * Vertical alignment dashed guide shafts shown during Exploded View
+   * so users immediately grasp West 1-2 <-> West 3-4 and South 1-2 <-> South 3-4 vertical stacking!
+   */
+  _buildExplodeGuides() {
+    const shafts = [
+      { x: 8, z: 145, color: '#14b8a6' },     // West Atrium Escalators
+      { x: 72, z: 175, color: '#f59e0b' },    // West 1 <-> West 3
+      { x: -56, z: 165, color: '#f59e0b' },   // West 2 <-> West 4
+      { x: -102, z: 175, color: '#6366f1' },  // South 2F <-> 1F & 4F Escalators
+      { x: -140, z: 198, color: '#f43f5e' },  // South 1 <-> South 3
+      { x: -140, z: 274, color: '#f43f5e' },  // South 2 <-> South 4
+      { x: 280, z: 12, color: '#3b82f6' },    // Galleria <-> East 1
+      { x: 380, z: 12, color: '#3b82f6' },    // Galleria <-> East 2
+      { x: 480, z: 12, color: '#3b82f6' },    // Galleria <-> East 3
+    ];
+
+    for (const s of shafts) {
+      const pts = [new THREE.Vector3(s.x, 0, s.z), new THREE.Vector3(s.x, 70, s.z)];
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineDashedMaterial({ color: s.color, dashSize: 3, gapSize: 2.5, transparent: true, opacity: 0.7 })
+      );
+      line.computeLineDistances();
+      this.explodeGuideGroup.add(line);
+    }
+    this.explodeGuideGroup.visible = false;
+  }
+
+  /**
+   * Build live user GPS / Simulated Location beacon (pulsing orb + accuracy ring + compass cone)
+   */
+  _buildUserMarker() {
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: '#2563eb',
+      emissive: '#3b82f6',
+      emissiveIntensity: 0.8,
+      roughness: 0.2,
+    });
+    this.userOrb = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 20), coreMat);
+    this.userOrb.position.y = 3.6;
+    this.userGroup.add(this.userOrb);
+
+    // White halo ring
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(3.5, 5.2, 32),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })
+    );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.6;
+    this.userGroup.add(halo);
+
+    // Pulsing outer ring
+    this.userPulse = new THREE.Mesh(
+      new THREE.RingGeometry(5.5, 7.5, 32),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+    );
+    this.userPulse.rotation.x = -Math.PI / 2;
+    this.userPulse.position.y = 0.55;
+    this.userGroup.add(this.userPulse);
+
+    // Accuracy circle
+    this.userAccCircle = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 36),
+      new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+    );
+    this.userAccCircle.rotation.x = -Math.PI / 2;
+    this.userAccCircle.position.y = 0.45;
+    this.userGroup.add(this.userAccCircle);
+
+    // Compass heading view-cone
+    const coneGeo = new THREE.CircleGeometry(16, 20, -Math.PI / 6, Math.PI / 3);
+    this.userHeadingCone = new THREE.Mesh(
+      coneGeo,
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    this.userHeadingCone.rotation.x = -Math.PI / 2;
+    this.userHeadingCone.position.y = 0.65;
+    this.userGroup.add(this.userHeadingCone);
+
+    this.userLabel = this._makeLabelSprite(
+      ['我的位置', '2F'],
+      { bg: 'rgba(37, 99, 235, 0.94)', border: '#bfdbfe', fontSize: 30, subFontSize: 20, width: 280, height: 110 },
+      24,
+      9.5
+    );
+    this.userLabel.position.set(0, 14, 0);
+    this.userGroup.add(this.userLabel);
+
+    this.userGroup.visible = false;
+  }
+
+  _getCurrentFloorY(floor) {
+    const base = FLOOR_Y[floor] ?? 0;
+    const extra = (FLOOR_EXPLODE_DELTA[floor] ?? 0) * this.explodeProgress;
+    return base + extra;
+  }
+
+  // ==================== PUBLIC CONTROLS API ====================
+
+  applyDay(day) {
+    this.currentDay = day;
+    for (const entry of this.boothVisuals.values()) {
+      const absent = entry.booth.absentDays && entry.booth.absentDays.includes(day);
+      entry.mesh.visible = !absent;
+      entry.pill.visible = !absent;
+    }
+  }
+
+  setFloorFilter(floor) {
+    this.floorFilter = floor;
+    const showAll = floor === 'ALL';
+    this.floorGroups['1F'].visible = showAll || floor === '1F';
+    this.floorGroups['2F'].visible = showAll || floor === '2F' || floor === '1F';
+    this.floorGroups['4F'].visible = showAll || floor === '4F';
+
+    // When inspecting 1F specifically, make 2F subtle so 1F halls stand out crisply
+    for (const shell of this.roofShells) {
+      if (!shell.material) continue;
+      if (floor === '1F') {
+        shell.visible = false;
+      } else {
+        shell.visible = true;
+        shell.material.opacity = this.xrayMode ? 0.14 : 0.45;
+      }
+    }
+
+    // Highlight labels belonging to active floor
+    for (const item of this.hallLabels) {
+      item.sprite.visible = showAll || item.hall.floor === floor;
+    }
+  }
+
+  setExploded(enabled) {
+    this.exploded = !!enabled;
+    this.explodeGuideGroup.visible = this.exploded;
+  }
+
+  setXRay(enabled) {
+    this.xrayMode = !!enabled;
+    for (const shell of this.roofShells) {
+      if (!shell.material) continue;
+      shell.material.opacity = this.xrayMode ? 0.14 : 0.45;
+    }
+  }
+
+  setDarkMode(dark) {
+    this.darkMode = !!dark;
+    const bg = dark ? '#0b1220' : '#dce9f5';
+    this.scene.background = new THREE.Color(bg);
+    this.scene.fog = new THREE.Fog(bg, 850, 2200);
+    this.landMat.color.set(dark ? '#172033' : '#e6edf4');
+    this.hemiLight.intensity = dark ? 0.65 : 0.95;
+    this.sunLight.intensity = dark ? 1.1 : 1.35;
+  }
+
+  setPickLocationMode(active) {
+    this.pickLocationMode = !!active;
+    this.renderer.domElement.style.cursor = active ? 'crosshair' : 'grab';
+  }
+
+  /**
+   * Update live user marker position & exact location badge
+   */
+  setUserPosition({ x, z, floor = '2F', label = '我的位置', accuracy = 8, heading = null, visible = true }) {
+    this.userState.x = x;
+    this.userState.z = z;
+    this.userState.floor = floor;
+    this.userState.label = label || '我的位置';
+    this.userState.accuracy = Math.max(4, Math.min(accuracy || 8, 55));
+    if (heading !== null && Number.isFinite(heading)) {
+      this.userState.heading = heading;
+    }
+    this.userState.visible = visible;
+    this.userGroup.visible = visible;
+
+    const y = this._getCurrentFloorY(floor);
+    this.userGroup.position.set(x, y, z);
+    this.userAccCircle.scale.set(this.userState.accuracy, this.userState.accuracy, 1);
+    this.userHeadingCone.rotation.z = -this.userState.heading;
+
+    // Refresh exact start location & floor tag on badge
+    const shortLabel = this.userState.label.length > 16
+      ? `${this.userState.label.slice(0, 15)}…`
+      : this.userState.label;
+    const tex = this._makeTextTexture([`起点 · ${shortLabel}`, floor], {
+      bg: 'rgba(37, 99, 235, 0.95)',
+      border: '#bfdbfe',
+      fontSize: 26,
+      subFontSize: 19,
+      width: 400,
+      height: 112,
+    });
+    if (this.userLabel.material.map) this.userLabel.material.map.dispose();
+    this.userLabel.material.map = tex;
+    this.userLabel.material.needsUpdate = true;
+    this.userLabel.scale.set(28, 7.8, 1);
+
+    if (this.userState.followCamera && visible) {
+      this.controls.target.lerp(new THREE.Vector3(x, y + 3, z), 0.16);
+    }
+  }
+
+  setFollowCamera(enabled) {
+    this.userState.followCamera = !!enabled;
+  }
+
+  /**
+   * Drop an animated glowing target pin on an exact booth/space coordinate!
+   */
+  showTargetPin({ x, z, floor = '1F', title = '目标摊位', subtitle = '' }) {
+    this.clearTargetPin();
+    this.targetPinData = { x, z, floor };
+
+    const y = this._getCurrentFloorY(floor);
+    const pinMeshGroup = new THREE.Group();
+    pinMeshGroup.position.set(x, y, z);
+
+    // Compact glowing vertical beam (never clips behind header when zoomed in!)
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 1.0, 9.5, 16),
+      new THREE.MeshBasicMaterial({ color: '#f43f5e', transparent: true, opacity: 0.72 })
+    );
+    beam.position.y = 4.75;
+    pinMeshGroup.add(beam);
+
+    // Floating diamond marker
+    const diamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(2.2, 0),
+      new THREE.MeshStandardMaterial({ color: '#f43f5e', emissive: '#e11d48', emissiveIntensity: 0.75, roughness: 0.2 })
+    );
+    diamond.position.y = 10.8;
+    diamond.name = 'pinDiamond';
+    pinMeshGroup.add(diamond);
+
+    // Ground target ring
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.4, 3.8, 32),
+      new THREE.MeshBasicMaterial({ color: '#f43f5e', side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 2.6;
+    pinMeshGroup.add(ring);
+
+    const lbl = this._makeLabelSprite(
+      subtitle ? [title, subtitle] : [title],
+      { bg: 'rgba(190, 18, 60, 0.95)', border: '#fda4af', fontSize: 28, subFontSize: 19, width: 420, height: 112 },
+      24,
+      6.6
+    );
+    lbl.position.set(0, 16.2, 0);
+    lbl.renderOrder = 45;
+    pinMeshGroup.add(lbl);
+
+    this.pinGroup.add(pinMeshGroup);
+    this.activePinGroup = pinMeshGroup;
+  }
+
+  clearTargetPin() {
+    while (this.pinGroup.children.length > 0) {
+      this.pinGroup.remove(this.pinGroup.children[0]);
+    }
+    this.activePinGroup = null;
+    this.targetPinData = null;
+  }
+
+  /**
+   * Highlight a selected booth block in 3D
+   */
+  highlightBooth(boothId) {
+    // Restore previous
+    if (this.selectedBoothId && this.boothVisuals.has(this.selectedBoothId)) {
+      const prev = this.boothVisuals.get(this.selectedBoothId);
+      prev.sideMat.color.set(prev.baseColor);
+      prev.sideMat.emissive.set('#000000');
+      prev.sideMat.emissiveIntensity = 0;
+    }
+    this.selectedBoothId = boothId;
+    if (boothId && this.boothVisuals.has(boothId)) {
+      const cur = this.boothVisuals.get(boothId);
+      cur.sideMat.color.set('#f43f5e');
+      cur.sideMat.emissive.set('#e11d48');
+      cur.sideMat.emissiveIntensity = 0.55;
+    }
+  }
+
+  /**
+   * Render a 3D multi-floor navigation path with glowing tube & streaming direction beads!
+   */
+  renderRoute(route) {
+    this.clearRoute();
+    this.activeRoute = route;
+    if (!route || !route.points || route.points.length < 2) return;
+    this._rebuildRouteMeshes();
+  }
+
+  _rebuildRouteMeshes() {
+    while (this.routeGroup.children.length > 0) {
+      const c = this.routeGroup.children[0];
+      if (c.geometry) c.geometry.dispose();
+      this.routeGroup.remove(c);
+    }
+    this.routeBeads = [];
+    this.routeChevrons = [];
+    if (!this.activeRoute) return;
+
+    const isFpv = this.fpv.active;
+    const pathLift = isFpv ? 0.45 : 2.2;
+    const vecs = this.activeRoute.points.map((p) => {
+      const y = this._getCurrentFloorY(p.floor) + pathLift;
+      return new THREE.Vector3(p.x, y, p.z);
+    });
+
+    // Build smooth polyline curve
+    const curvePath = new THREE.CurvePath();
+    for (let i = 0; i < vecs.length - 1; i++) {
+      if (vecs[i].distanceTo(vecs[i + 1]) > 0.1) {
+        curvePath.add(new THREE.LineCurve3(vecs[i], vecs[i + 1]));
+      }
+    }
+    if (curvePath.curves.length === 0) return;
+    this.routeCurve = curvePath;
+
+    const totalLen = curvePath.getLength();
+    const tubeSegments = Math.max(40, Math.min(400, Math.round(totalLen * 0.7)));
+    const tubeRadius = isFpv ? 0.36 : 1.35;
+    const tubeGeo = new THREE.TubeGeometry(curvePath, tubeSegments, tubeRadius, 10, false);
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: '#10b981',
+      emissive: '#059669',
+      emissiveIntensity: isFpv ? 0.95 : 0.7,
+      roughness: 0.25,
+    });
+    const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+    tubeMesh.renderOrder = 10;
+    this.routeGroup.add(tubeMesh);
+
+    // Outer translucent glow sleeve
+    const glowGeo = new THREE.TubeGeometry(curvePath, tubeSegments, isFpv ? 0.85 : 2.35, 8, false);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: '#34d399',
+      transparent: true,
+      opacity: isFpv ? 0.34 : 0.28,
+      depthWrite: false,
+    });
+    this.routeGroup.add(new THREE.Mesh(glowGeo, glowMat));
+
+    // AR-Style 3D Glowing Floor Chevron Arrows along the route (especially vivid in First-Person mode!)
+    if (isFpv) {
+      const chevShape = new THREE.Shape();
+      chevShape.moveTo(0, 1.45);
+      chevShape.lineTo(1.35, -0.35);
+      chevShape.lineTo(0.75, -0.85);
+      chevShape.lineTo(0, 0.25);
+      chevShape.lineTo(-0.75, -0.85);
+      chevShape.lineTo(-1.35, -0.35);
+      chevShape.closePath();
+      const chevGeo = new THREE.ShapeGeometry(chevShape);
+      chevGeo.rotateX(-Math.PI / 2); // lie flat on floor, tip pointing -Z (we orient with lookAt)
+      chevGeo.rotateY(Math.PI);      // tip pointing +Z so Object3D.lookAt aligns tip forward!
+
+      const spacing = 7.5;
+      const count = Math.max(4, Math.min(140, Math.floor(totalLen / spacing)));
+      for (let i = 1; i <= count; i++) {
+        const u = Math.min(0.992, (i * spacing) / totalLen);
+        const uAhead = Math.min(0.999, u + 0.004);
+        const pt = curvePath.getPointAt(u);
+        const ahead = curvePath.getPointAt(uAhead);
+        const mat = new THREE.MeshBasicMaterial({
+          color: '#38bdf8',
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(chevGeo, mat);
+        mesh.position.set(pt.x, pt.y + 0.18, pt.z);
+        mesh.lookAt(ahead.x, ahead.y + 0.18, ahead.z);
+        mesh.renderOrder = 12;
+        this.routeGroup.add(mesh);
+        this.routeChevrons.push({ mesh, mat, phase: i * 0.45 });
+      }
+    }
+
+    // Floor transition vertical beacons on escalator points
+    for (let i = 1; i < this.activeRoute.points.length; i++) {
+      const a = this.activeRoute.points[i - 1];
+      const b = this.activeRoute.points[i];
+      if (a.floor !== b.floor) {
+        const mid = vecs[i - 1].clone().lerp(vecs[i], 0.5);
+        const tag = this._makeLabelSprite(
+          [`${a.floor} → ${b.floor}`],
+          { bg: 'rgba(5, 150, 105, 0.95)', border: '#6ee7b7', fontSize: 34, width: 220, height: 80, radius: 18 },
+          isFpv ? 7.5 : 18,
+          isFpv ? 2.7 : 6.5
+        );
+        tag.position.set(mid.x, mid.y + (isFpv ? 4.2 : 7), mid.z);
+        this.routeGroup.add(tag);
+      }
+    }
+
+    // Animated streaming directional beads
+    const beadCount = Math.max(6, Math.min(36, Math.floor(totalLen / 26)));
+    const beadGeo = new THREE.SphereGeometry(isFpv ? 0.55 : 1.85, 12, 12);
+    const beadMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    for (let i = 0; i < beadCount; i++) {
+      const bead = new THREE.Mesh(beadGeo, beadMat);
+      this.routeGroup.add(bead);
+      this.routeBeads.push({ mesh: bead, offset: i / beadCount });
+    }
+  }
+
+  clearRoute() {
+    if (this.fpv.active) this.exitFPV(false);
+    this.activeRoute = null;
+    this.routeCurve = null;
+    this.routeBeads = [];
+    this.routeChevrons = [];
+    while (this.routeGroup.children.length > 0) {
+      this.routeGroup.remove(this.routeGroup.children[0]);
+    }
+  }
+
+  // ==================== FIRST-PERSON VIEW (FPV) GUIDANCE ====================
+
+  enterFPV(initialPose) {
+    if (!this.fpv.active) {
+      this.fpv.savedCamPos = this.camera.position.clone();
+      this.fpv.savedTarget = this.controls.target.clone();
+      this.fpv.savedExploded = this.exploded;
+      this.fpv.savedFloorFilter = this.floorFilter;
+    }
+
+    this.fpv.active = true;
+    this.camAnim = null;
+    this.controls.enabled = false;
+
+    // Collapse exploded view & show all floors cleanly so corridors/escalators connect naturally
+    if (this.exploded) {
+      this.exploded = false;
+      this.explodeProgress = 0;
+      this.explodeGuideGroup.visible = false;
+      this.floorGroups['1F'].position.y = FLOOR_Y['1F'];
+      this.floorGroups['2F'].position.y = FLOOR_Y['2F'];
+      this.floorGroups['4F'].position.y = FLOOR_Y['4F'];
+    }
+    this.setFloorFilter('ALL');
+    this.camera.near = 0.5;
+    this.camera.updateProjectionMatrix();
+
+    // Hide user marker right beneath camera lens & shrink booth pills into sleek overhead hanging signs!
+    this.userGroup.visible = false;
+    this._updateBoothPillsForMode(true);
+
+    // Rebuild route at floor-level with AR floor chevrons!
+    if (this.activeRoute) this._rebuildRouteMeshes();
+
+    // Snap initial FPV camera pose immediately
+    this.fpv.lookYawOffset = 0;
+    this.fpv.lookPitchOffset = 0;
+    if (initialPose) {
+      const eyeY = (FLOOR_Y[initialPose.floor] ?? 0) + (initialPose.yOffset ?? 3.4);
+      this.fpv.pos.set(initialPose.x, eyeY, initialPose.z);
+      this.fpv.targetPos.copy(this.fpv.pos);
+      this.fpv.heading = initialPose.heading ?? 0;
+      this.fpv.targetHeading = this.fpv.heading;
+      this.fpv.pitch = initialPose.pitch ?? -0.07;
+      this.fpv.targetPitch = this.fpv.pitch;
+      this._applyFPVCameraImmediate();
+    }
+  }
+
+  updateFPVPose({ x, y = null, z, floor = '1F', heading = 0, pitch = -0.07, instant = false }) {
+    if (!this.fpv.active) return;
+    const eyeY = y !== null ? y + 3.4 : (FLOOR_Y[floor] ?? 0) + 3.4;
+    this.fpv.targetPos.set(x, eyeY, z);
+    this.fpv.targetHeading = heading;
+    this.fpv.targetPitch = pitch;
+
+    if (instant) {
+      this.fpv.pos.copy(this.fpv.targetPos);
+      this.fpv.heading = heading;
+      this.fpv.pitch = pitch;
+      this._applyFPVCameraImmediate();
+    }
+  }
+
+  resetFPVLook() {
+    this.fpv.lookYawOffset = 0;
+    this.fpv.lookPitchOffset = 0;
+  }
+
+  getFPVLookHeading() {
+    return this.fpv.heading + this.fpv.lookYawOffset;
+  }
+
+  exitFPV(restoreCamera = true) {
+    if (!this.fpv.active) return;
+    this.fpv.active = false;
+    this.fpv.dragging = false;
+    this.controls.enabled = true;
+    this.camera.near = 1;
+    this.camera.fov = 42;
+    this.camera.updateProjectionMatrix();
+
+    // Restore user marker, booth pill scales & bird's-eye route ribbon
+    this.userGroup.visible = this.userState.visible;
+    this._updateBoothPillsForMode(false);
+    if (this.activeRoute) this._rebuildRouteMeshes();
+
+    if (restoreCamera && this.fpv.savedCamPos && this.fpv.savedTarget) {
+      this.flyTo(
+        { x: this.fpv.savedTarget.x, y: this.fpv.savedTarget.y, z: this.fpv.savedTarget.z },
+        {
+          x: this.fpv.savedCamPos.x - this.fpv.savedTarget.x,
+          y: this.fpv.savedCamPos.y - this.fpv.savedTarget.y,
+          z: this.fpv.savedCamPos.z - this.fpv.savedTarget.z,
+        },
+        700
+      );
+    }
+  }
+
+  _updateBoothPillsForMode(isFpv) {
+    for (const entry of this.boothVisuals.values()) {
+      const s = entry.basePillScale || { x: 4.2, y: 4.2 };
+      const factor = isFpv ? 0.38 : 1.0;
+      entry.pill.scale.set(s.x * factor, s.y * factor, 1);
+      entry.pill.position.y = (entry.basePillY ?? 4.7) + (isFpv ? 1.8 : 0);
+      entry.pill.material.depthTest = isFpv;
+      entry.pill.renderOrder = isFpv ? 5 : 20;
+    }
+    if (this.activePinGroup) {
+      this.activePinGroup.scale.setScalar(isFpv ? 0.55 : 1.0);
+    }
+  }
+
+  _applyFPVCameraImmediate() {
+    const yaw = this.fpv.heading + this.fpv.lookYawOffset;
+    const pitch = Math.max(-0.72, Math.min(0.62, this.fpv.pitch + this.fpv.lookPitchOffset));
+    const cosP = Math.cos(pitch);
+    const lookX = this.fpv.pos.x + Math.cos(yaw) * cosP * 20;
+    const lookY = this.fpv.pos.y + Math.sin(pitch) * 20;
+    const lookZ = this.fpv.pos.z + Math.sin(yaw) * cosP * 20;
+    this.camera.position.copy(this.fpv.pos);
+    this.camera.lookAt(lookX, lookY, lookZ);
+  }
+
+  // ==================== CAMERA PRESETS & FLY-TO ====================
+
+  flyTo(targetPos, camOffset, duration = 750) {
+    const startTarget = this.controls.target.clone();
+    const startCam = this.camera.position.clone();
+    const endTarget = new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z);
+    const endCam = endTarget.clone().add(new THREE.Vector3(camOffset.x, camOffset.y, camOffset.z));
+
+    this.camAnim = {
+      startTime: performance.now(),
+      duration,
+      startTarget,
+      endTarget,
+      startCam,
+      endCam,
+    };
+  }
+
+  _getSidebarShiftX(dist = 400) {
+    // On desktop viewports (>920px), shift camera target slightly left so the 3D scene centers cleanly in the right ~70% beside the sidebar!
+    return window.innerWidth > 920 ? -Math.min(130, dist * 0.22) : 0;
+  }
+
+  resetOverview(animate = true) {
+    const sx = this._getSidebarShiftX(780);
+    const t = { x: 185 + sx, y: 12, z: 105 };
+    const off = { x: -20, y: 660, z: 780 };
+    if (animate) {
+      this.flyTo(t, off, 850);
+    } else {
+      this.controls.target.set(t.x, t.y, t.z);
+      this.camera.position.set(t.x + off.x, t.y + off.y, t.z + off.z);
+      this.controls.update();
+    }
+  }
+
+  focusWing(wing) {
+    const sx = this._getSidebarShiftX(240);
+    if (wing === 'east') {
+      this.flyTo({ x: 380 + sx, y: 8, z: 35 }, { x: 0, y: 215, z: 220 });
+    } else if (wing === 'east_new') {
+      this.flyTo({ x: 632 + sx * 0.7, y: 4, z: -25 }, { x: 35, y: 155, z: 165 });
+    } else if (wing === 'west') {
+      this.flyTo({ x: 8 + sx * 0.7, y: 15, z: 155 }, { x: 0, y: 195, z: 205 });
+    } else if (wing === 'south') {
+      this.flyTo({ x: -140 + sx * 0.7, y: 14, z: 236 }, { x: -25, y: 190, z: 190 });
+    } else if (wing === 'conference') {
+      this.flyTo({ x: 0 + sx * 0.5, y: 18, z: -20 }, { x: -55, y: 135, z: -155 });
+    } else {
+      this.resetOverview(true);
+    }
+  }
+
+  focusHall(hallId) {
+    const hall = HALL_BY_ID[hallId];
+    if (!hall) return;
+    const y = this._getCurrentFloorY(hall.floor);
+    const sx = this._getSidebarShiftX(120);
+    this.flyTo({ x: hall.x + sx * 0.45, y: y + 4, z: hall.z }, { x: 0, y: 112, z: 96 });
+  }
+
+  focusPoint(x, z, floor = '1F', dist = 62) {
+    const y = this._getCurrentFloorY(floor);
+    const sx = this._getSidebarShiftX(dist);
+    this.flyTo({ x: x + sx * 0.35, y: y + 2, z }, { x: 0, y: dist * 1.15, z: dist * 0.95 });
+  }
+
+  /**
+   * Return current camera azimuth in radians (for HUD Compass rotation)
+   */
+  getCameraAzimuth() {
+    if (this.fpv.active) {
+      const yaw = this.fpv.heading + this.fpv.lookYawOffset;
+      return Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+    }
+    const dx = this.camera.position.x - this.controls.target.x;
+    const dz = this.camera.position.z - this.controls.target.z;
+    return Math.atan2(dx, dz);
+  }
+
+  // ==================== POINTER EVENTS & RAYCASTING ====================
+
+  _bindEvents() {
+    const dom = this.renderer.domElement;
+
+    dom.addEventListener('pointerdown', (e) => {
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.camAnim = null; // user drag overrides camera tween immediately
+      if (this.fpv.active) {
+        this.fpv.dragging = true;
+        this.fpv.lastDragX = e.clientX;
+        this.fpv.lastDragY = e.clientY;
+        dom.style.cursor = 'grabbing';
+      }
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+      if (this.fpv.active) {
+        if (this.fpv.dragging) {
+          const dx = e.clientX - this.fpv.lastDragX;
+          const dy = e.clientY - this.fpv.lastDragY;
+          this.fpv.lastDragX = e.clientX;
+          this.fpv.lastDragY = e.clientY;
+          this.fpv.lookYawOffset -= dx * 0.0045;
+          this.fpv.lookPitchOffset = Math.max(-0.55, Math.min(0.55, this.fpv.lookPitchOffset - dy * 0.0035));
+        }
+        return;
+      }
+
+      const rect = dom.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      if (this.pickLocationMode) return;
+      this._handleHover(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (this.fpv.dragging) {
+        this.fpv.dragging = false;
+        dom.style.cursor = 'grab';
+      }
+    });
+
+    dom.addEventListener('dblclick', () => {
+      if (this.fpv.active) this.resetFPVLook();
+    });
+
+    dom.addEventListener('pointerup', (e) => {
+      if (this.fpv.active) return;
+      const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+      if (moved > 6) return; // was an orbit drag, not a click!
+
+      const rect = dom.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+
+      if (this.pickLocationMode) {
+        // First check if user clicked directly on a visible 3D booth, landmark, or hall floor!
+        const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
+        const objHits = this.raycaster.intersectObjects(visibleMeshes, false);
+        const boothHit = objHits.find((h) => h.object.userData.kind === 'booth');
+        const lmHit = objHits.find((h) => h.object.userData.kind === 'landmark');
+        const hallHit = objHits.find((h) => h.object.userData.kind === 'hall' && HALL_BY_ID[h.object.userData.hallId]?.status === 'active');
+
+        if (boothHit && this.callbacks.onPickLocation) {
+          const b = boothHit.object.userData.booth;
+          this.callbacks.onPickLocation({
+            x: boothHit.point.x,
+            z: boothHit.point.z,
+            floor: b.floor,
+            booth: b,
+            hallId: b.hallId,
+          });
+          return;
+        }
+        if (lmHit && this.callbacks.onPickLocation) {
+          const lm = lmHit.object.userData.landmark;
+          this.callbacks.onPickLocation({
+            x: lm.x,
+            z: lm.z,
+            floor: lm.floor,
+            landmark: lm,
+          });
+          return;
+        }
+        if (hallHit && this.callbacks.onPickLocation) {
+          const h = HALL_BY_ID[hallHit.object.userData.hallId];
+          this.callbacks.onPickLocation({
+            x: hallHit.point.x,
+            z: hallHit.point.z,
+            floor: h.floor,
+            hallId: h.id,
+          });
+          return;
+        }
+
+        // Fallback: intersect current floor's ground plane (for concourses, walkways, plazas)
+        const floor = this.floorFilter === 'ALL' ? this.userState.floor : this.floorFilter;
+        const targetPlane = this.groundPickPlanes.find((p) => p.userData.floor === floor) || this.groundPickPlanes[0];
+        const hits = this.raycaster.intersectObject(targetPlane);
+        if (hits.length > 0 && this.callbacks.onPickLocation) {
+          const pt = hits[0].point;
+          this.callbacks.onPickLocation({ x: pt.x, z: pt.z, floor });
+        }
+        return;
+      }
+
+      const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
+      const hits = this.raycaster.intersectObjects(visibleMeshes, false);
+      if (hits.length > 0) {
+        // Prioritize booths & landmarks over hall floor slabs!
+        const boothHit = hits.find((h) => h.object.userData.kind === 'booth');
+        const lmHit = hits.find((h) => h.object.userData.kind === 'landmark');
+        const chosen = boothHit || lmHit || hits[0];
+        const ud = chosen.object.userData;
+        if (ud.kind === 'booth' && this.callbacks.onSelectBooth) {
+          this.callbacks.onSelectBooth(ud.booth);
+        } else if (ud.kind === 'landmark' && this.callbacks.onSelectLandmark) {
+          this.callbacks.onSelectLandmark(ud.landmark);
+        } else if (ud.kind === 'hall' && this.callbacks.onSelectHall) {
+          this.callbacks.onSelectHall(HALL_BY_ID[ud.hallId]);
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  _isObjectVisibleInTree(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  _handleHover(clientX, clientY) {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
+    const hits = this.raycaster.intersectObjects(visibleMeshes, false);
+
+    if (hits.length > 0) {
+      const chosen = hits.find((h) => h.object.userData.kind === 'booth')
+        || hits.find((h) => h.object.userData.kind === 'landmark')
+        || hits[0];
+      const ud = chosen.object.userData;
+      this.renderer.domElement.style.cursor = 'pointer';
+      if (this.callbacks.onHover) {
+        this.callbacks.onHover({ ...ud, clientX, clientY });
+      }
+    } else {
+      this.renderer.domElement.style.cursor = 'grab';
+      if (this.callbacks.onHover) this.callbacks.onHover(null);
+    }
+  }
+
+  resize() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  // ==================== ANIMATION LOOP ====================
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+    const t = this.clock.getElapsedTime();
+
+    // 1. Smoothly animate Exploded Vertical View
+    const targetExplode = this.exploded ? 1 : 0;
+    if (Math.abs(this.explodeProgress - targetExplode) > 0.002) {
+      this.explodeProgress += (targetExplode - this.explodeProgress) * 0.12;
+      this.floorGroups['1F'].position.y = this._getCurrentFloorY('1F');
+      this.floorGroups['2F'].position.y = this._getCurrentFloorY('2F');
+      this.floorGroups['4F'].position.y = this._getCurrentFloorY('4F');
+
+      if (this.userState.visible) {
+        this.userGroup.position.y = this._getCurrentFloorY(this.userState.floor);
+      }
+      if (this.activePinGroup && this.targetPinData) {
+        this.activePinGroup.position.y = this._getCurrentFloorY(this.targetPinData.floor);
+      }
+      if (this.activeRoute) {
+        this._rebuildRouteMeshes();
+      }
+    }
+
+    // 2. Camera update: First-Person Mode vs OrbitControls Fly-To
+    if (this.fpv.active) {
+      // Smooth wide-angle FPV FOV (64°)
+      if (Math.abs(this.camera.fov - 64) > 0.1) {
+        this.camera.fov += (64 - this.camera.fov) * 0.14;
+        this.camera.updateProjectionMatrix();
+      }
+      // Smoothly interpolate FPV eye position, heading (shortest angle), and pitch!
+      this.fpv.pos.lerp(this.fpv.targetPos, 0.22);
+      let dYaw = this.fpv.targetHeading - this.fpv.heading;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      this.fpv.heading += dYaw * 0.14;
+      this.fpv.pitch += (this.fpv.targetPitch - this.fpv.pitch) * 0.14;
+      this._applyFPVCameraImmediate();
+    } else if (this.camAnim) {
+      const p = Math.min(1, (performance.now() - this.camAnim.startTime) / this.camAnim.duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      this.controls.target.lerpVectors(this.camAnim.startTarget, this.camAnim.endTarget, ease);
+      this.camera.position.lerpVectors(this.camAnim.startCam, this.camAnim.endCam, ease);
+      if (p >= 1) this.camAnim = null;
+    }
+
+    // 3. Distance-adaptive visibility for Booth Pills & Macro Hall Signs
+    const camDist = this.fpv.active ? 75 : this.camera.position.distanceTo(this.controls.target);
+    const showBlockPills = this.fpv.active || camDist < 310;
+    const showCorpPills = this.fpv.active || camDist < 420;
+    for (const entry of this.boothVisuals.values()) {
+      const absent = entry.booth.absentDays && entry.booth.absentDays.includes(this.currentDay);
+      if (absent) {
+        entry.pill.visible = false;
+      } else if (this.fpv.active) {
+        // Only show nearby booth hanging signs in FPV so distant rooms don't clutter the skyline
+        const dToCam = entry.mesh.position.distanceTo(this.camera.position);
+        entry.pill.visible = dToCam < 115;
+      } else {
+        entry.pill.visible = entry.booth.boothType === 'corporate' ? showCorpPills : showBlockPills;
+      }
+    }
+
+    const showAllFloors = this.floorFilter === 'ALL';
+    const hallLabelOpacity = this.fpv.active ? 0.0 : camDist < 170 ? Math.max(0.12, (camDist - 95) / 75) : 1.0;
+    for (const item of this.hallLabels) {
+      const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
+      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.14;
+      item.sprite.material.opacity = hallLabelOpacity;
+    }
+
+    // 4. Animate Target Pin
+    if (this.activePinGroup) {
+      const d = this.activePinGroup.getObjectByName('pinDiamond');
+      if (d) {
+        d.rotation.y = t * 2.2;
+        d.position.y = 10.8 + Math.sin(t * 3.5) * 1.1;
+      }
+    }
+
+    // 5. Animate User GPS Pulse Ring
+    if (this.userState.visible && !this.fpv.active) {
+      const pulse = 1 + ((t * 0.9) % 1) * 1.4;
+      this.userPulse.scale.set(pulse, pulse, 1);
+      this.userPulse.material.opacity = Math.max(0, 0.72 * (1 - ((t * 0.9) % 1)));
+    }
+
+    // 6. Animate Navigation Route Streaming Beads & FPV AR Floor Chevrons
+    if (this.routeCurve && this.routeBeads.length > 0) {
+      const speed = 0.085;
+      for (const b of this.routeBeads) {
+        const u = (b.offset + t * speed) % 1;
+        const pos = this.routeCurve.getPointAt(u);
+        b.mesh.position.copy(pos);
+      }
+    }
+    if (this.fpv.active && this.routeChevrons.length > 0) {
+      for (const ch of this.routeChevrons) {
+        const wave = 0.4 + 0.6 * Math.max(0, Math.sin(t * 5.2 - ch.phase));
+        ch.mat.opacity = 0.35 + wave * 0.65;
+        ch.mesh.scale.setScalar(0.9 + wave * 0.25);
+      }
+    }
+
+    // 7. Notify compass HUD
+    if (this.callbacks.onCameraUpdate) {
+      this.callbacks.onCameraUpdate(this.getCameraAzimuth(), camDist);
+    }
+
+    if (!this.fpv.active) {
+      this.controls.update();
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}

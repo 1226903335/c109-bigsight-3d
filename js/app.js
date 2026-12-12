@@ -1,0 +1,2506 @@
+/**
+ * Comic Market 109 · Tokyo Big Sight 3D Venue & Navigation App Controller
+ */
+import {
+  GEO_ORIGIN,
+  FLOOR_Y,
+  C109_DAYS,
+  HALLS,
+  HALL_BY_ID,
+  LANDMARKS,
+  ALL_BOOTHS,
+  CIRCLE_BLOCKS,
+  CORPORATE_BOOTHS,
+  latLonToScene,
+  sceneToLatLon,
+  getSpacePositionInBlock,
+  inferSpaceAtPointInBlock,
+} from './venue-data.js';
+import { findRoute, detectHallAtPosition } from './pathfinder.js';
+import { BigSightScene3D } from './scene3d.js';
+import { IndoorPDREngine } from './pdr.js';
+
+const STORAGE_KEY = 'c109_bigsight_checklist_v1';
+
+class C109App {
+  constructor() {
+    this.currentDay = 1;
+    this.userPos = {
+      x: 0,
+      z: -72,
+      floor: '2F',
+      label: '入口广场 (2F室外)',
+      nodeId: 'entrance_plaza',
+      source: 'preset', // 'gps' | 'preset' | 'manual'
+      accuracy: 8,
+    };
+    this.activeTarget = null;
+    this.activeRoute = null;
+    this.gpsWatchId = null;
+    this.simTimer = null;
+    this.fpvState = {
+      active: false,
+      playing: false,
+      pdrDriven: false,
+      dist: 0,
+      totalDist: 0,
+      cumDists: [],
+      speedIdx: 1, // 0: 1x (8 m/s), 1: 2x (16 m/s), 2: 4x (30 m/s)
+      rafId: null,
+      lastTs: 0,
+    };
+    this.pdrAutoStepTimer = null;
+    this.locatorState = {
+      cat: 'kana_katakana',
+      picked: null,
+      spaceNum: 1,
+      ab: 'a',
+    };
+    this.pdr = new IndoorPDREngine({
+      onStep: (ev) => this._handlePDRStep(ev),
+      onHeading: (ev) => this._handlePDRHeading(ev),
+    });
+    this.checklist = this._loadChecklist();
+
+    this._cacheDom();
+    this._initScene();
+    this._populateStartPresets();
+    this._bindUI();
+    this._applyDayUI(1);
+    this._renderChecklist();
+
+    // Initialize user marker at Entrance Plaza 2F so user immediately sees where they enter Big Sight
+    this.scene3d.setUserPosition({
+      x: this.userPos.x,
+      z: this.userPos.z,
+      floor: this.userPos.floor,
+      label: this.userPos.label,
+      accuracy: 8,
+      visible: true,
+    });
+  }
+
+  _cacheDom() {
+    this.el = {
+      canvas: document.getElementById('canvas-container'),
+      tooltip: document.getElementById('hover-tooltip'),
+      pickBanner: document.getElementById('pick-banner'),
+      pickFloorLbl: document.getElementById('pick-floor-label'),
+      sidebar: document.getElementById('sidebar'),
+      dayMetaLine: document.getElementById('day-meta-line'),
+      hallListDayTag: document.getElementById('hall-list-day-tag'),
+      hallCards: document.getElementById('hall-cards'),
+      searchInput: document.getElementById('search-input'),
+      btnClearSearch: document.getElementById('btn-clear-search'),
+      searchResults: document.getElementById('search-results'),
+      compassDial: document.getElementById('compass-dial'),
+      gpsBadge: document.getElementById('gps-badge'),
+      gpsStatusText: document.getElementById('gps-status-text'),
+      btnGps: document.getElementById('btn-gps'),
+      btnPickMap: document.getElementById('btn-pick-map'),
+      userFloorPills: document.getElementById('user-floor-pills'),
+      navStartInput: document.getElementById('nav-start-input'),
+      startSuggest: document.getElementById('start-suggest'),
+      navStartSelect: document.getElementById('nav-start-select'),
+      navEndInput: document.getElementById('nav-end-input'),
+      endSuggest: document.getElementById('end-suggest'),
+      routePanel: document.getElementById('route-panel'),
+      rtDist: document.getElementById('rt-dist'),
+      rtNormal: document.getElementById('rt-normal'),
+      rtCrowd: document.getElementById('rt-crowd'),
+      rtWarning: document.getElementById('rt-warning'),
+      rtSteps: document.getElementById('route-steps'),
+      btnSimWalk: document.getElementById('btn-sim-walk'),
+      btnFollowCam: document.getElementById('btn-follow-cam'),
+      inspector: document.getElementById('inspector'),
+      inspBadge: document.getElementById('insp-badge'),
+      inspTitle: document.getElementById('insp-title'),
+      inspSub: document.getElementById('insp-sub'),
+      inspBody: document.getElementById('insp-body'),
+      inspSpacePicker: document.getElementById('insp-space-picker'),
+      inspSpaceNum: document.getElementById('insp-space-num'),
+      inspSpaceAb: document.getElementById('insp-space-ab'),
+      checklistCount: document.getElementById('checklist-count'),
+      checklistItems: document.getElementById('checklist-items'),
+      chkCode: document.getElementById('chk-code'),
+      chkNote: document.getElementById('chk-note'),
+      fpvHud: document.getElementById('fpv-hud'),
+      fpvTurnIcon: document.getElementById('fpv-turn-icon'),
+      fpvFloorPill: document.getElementById('fpv-floor-pill'),
+      fpvSegDist: document.getElementById('fpv-seg-dist'),
+      fpvRemMeta: document.getElementById('fpv-rem-meta'),
+      fpvTurnText: document.getElementById('fpv-turn-text'),
+      fpvTurnSub: document.getElementById('fpv-turn-sub'),
+      fpvMinimap: document.getElementById('fpv-minimap'),
+      fpvMinimapFloor: document.getElementById('fpv-minimap-floor'),
+      fpvScrubber: document.getElementById('fpv-scrubber'),
+      fpvProgressLbl: document.getElementById('fpv-progress-label'),
+      btnFpvPlay: document.getElementById('btn-fpv-play'),
+      btnFpvSpeed: document.getElementById('btn-fpv-speed'),
+      btnFpvPdrMode: document.getElementById('btn-fpv-pdr-mode'),
+      // Indoor PDR DOM
+      pdrBadge: document.getElementById('pdr-badge'),
+      pdrDesc: document.getElementById('pdr-desc'),
+      btnPdrToggle: document.getElementById('btn-pdr-toggle'),
+      pdrTelemetry: document.getElementById('pdr-telemetry'),
+      pdrSteps: document.getElementById('pdr-steps'),
+      pdrDist: document.getElementById('pdr-dist'),
+      pdrHeading: document.getElementById('pdr-heading'),
+      pdrErr: document.getElementById('pdr-err'),
+      pdrDriftWarn: document.getElementById('pdr-drift-warn'),
+      pdrSnapRoute: document.getElementById('pdr-snap-route'),
+      pdrLinkFpv: document.getElementById('pdr-link-fpv'),
+      pdrHeadingSlider: document.getElementById('pdr-heading-slider'),
+      pdrHeadingDegVal: document.getElementById('pdr-heading-deg-val'),
+      btnPdrStepAuto: document.getElementById('btn-pdr-step-auto'),
+      // Quick Locator Modal DOM
+      locatorModal: document.getElementById('locator-modal'),
+      locTabs: document.getElementById('loc-tabs'),
+      locGrid: document.getElementById('loc-grid'),
+      locConfirmBar: document.getElementById('loc-confirm-bar'),
+      locPickedBadge: document.getElementById('loc-picked-badge'),
+      locPickedTitle: document.getElementById('loc-picked-title'),
+      locPickedSub: document.getElementById('loc-picked-sub'),
+      locSpaceControls: document.getElementById('loc-space-controls'),
+      locNumDisplay: document.getElementById('loc-num-display'),
+      locSpaceSlider: document.getElementById('loc-space-slider'),
+      locAbPills: document.getElementById('loc-ab-pills'),
+    };
+  }
+
+  _initScene() {
+    this.scene3d = new BigSightScene3D(this.el.canvas, {
+      onHover: (info) => this._handleHover(info),
+      onSelectHall: (hall) => this.inspectHall(hall),
+      onSelectBooth: (booth) => this.inspectBooth(booth),
+      onSelectLandmark: (lm) => this.inspectLandmark(lm),
+      onPickLocation: (pt) => this._handleManualMapPick(pt),
+      onCameraUpdate: (azimuth) => {
+        // Compute screen rotation of True North vector (northX, northZ) relative to camera azimuth
+        const northAngle = Math.atan2(GEO_ORIGIN.northX, -GEO_ORIGIN.northZ);
+        const deg = ((azimuth - northAngle) * 180) / Math.PI;
+        this.el.compassDial.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      },
+    });
+  }
+
+  _populateStartPresets() {
+    const sel = this.el.navStartSelect;
+    sel.innerHTML = '';
+    const optCurrent = document.createElement('option');
+    optCurrent.value = '__CURRENT__';
+    optCurrent.textContent = '—— 或从快捷地标/展馆入口选择 ——';
+    sel.appendChild(optCurrent);
+
+    const groupLm = document.createElement('optgroup');
+    groupLm.label = '车站与主要汇合地标';
+    for (const lm of LANDMARKS) {
+      const o = document.createElement('option');
+      o.value = `lm:${lm.id}`;
+      o.textContent = `${lm.name} (${lm.floor})`;
+      if (lm.id === 'lm_plaza') o.selected = true;
+      groupLm.appendChild(o);
+    }
+    sel.appendChild(groupLm);
+
+    const groupHalls = document.createElement('optgroup');
+    groupHalls.label = '各展馆入口';
+    for (const h of HALLS.filter((x) => x.status === 'active')) {
+      const o = document.createElement('option');
+      o.value = `hall:${h.id}`;
+      o.textContent = `${h.name} · ${h.floor}`;
+      groupHalls.appendChild(o);
+    }
+    sel.appendChild(groupHalls);
+  }
+
+  _bindUI() {
+    // Mobile sidebar toggle
+    document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+      this.el.sidebar.classList.toggle('open');
+    });
+
+    // Day Switcher
+    document.querySelectorAll('.day-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const day = Number(btn.dataset.day);
+        this._applyDayUI(day);
+      });
+    });
+
+    // Top View Controls
+    document.getElementById('btn-overview').addEventListener('click', () => this.scene3d.resetOverview(true));
+
+    const btnExplode = document.getElementById('btn-explode');
+    btnExplode.addEventListener('click', () => {
+      const next = !this.scene3d.exploded;
+      this.scene3d.setExploded(next);
+      btnExplode.classList.toggle('active', next);
+    });
+
+    const btnXray = document.getElementById('btn-xray');
+    btnXray.addEventListener('click', () => {
+      const next = !this.scene3d.xrayMode;
+      this.scene3d.setXRay(next);
+      btnXray.classList.toggle('active', next);
+    });
+
+    const btnTheme = document.getElementById('btn-theme');
+    btnTheme.addEventListener('click', () => {
+      const dark = !document.body.classList.contains('dark');
+      document.body.classList.toggle('dark', dark);
+      this.scene3d.setDarkMode(dark);
+      btnTheme.textContent = dark ? '☀️' : '🌙';
+    });
+
+    // Compass reset click
+    document.querySelector('.compass-widget').addEventListener('click', () => this.scene3d.resetOverview(true));
+
+    // Floor Filter Stack (Right HUD)
+    document.querySelectorAll('.fl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.fl-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.scene3d.setFloorFilter(btn.dataset.floor);
+      });
+    });
+
+    // Sidebar Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this._switchTab(btn.dataset.tab));
+    });
+
+    // Wing Quick Jumps
+    document.querySelectorAll('.wing-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.scene3d.focusWing(btn.dataset.wing);
+        this.el.sidebar.classList.remove('open');
+      });
+    });
+
+    // Search Input
+    this.el.searchInput.addEventListener('input', () => this._handleSearchInput());
+    this.el.searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const parsed = this.resolveQueryToTarget(this.el.searchInput.value);
+        if (parsed) {
+          this._selectResolvedTarget(parsed, true);
+          this.el.searchResults.classList.add('hidden');
+        }
+      }
+    });
+    this.el.btnClearSearch.addEventListener('click', () => {
+      this.el.searchInput.value = '';
+      this.el.btnClearSearch.classList.add('hidden');
+      this.el.searchResults.classList.add('hidden');
+    });
+
+    // Positioning Controls
+    this.el.btnGps.addEventListener('click', () => this._toggleGPS());
+    this.el.btnPickMap.addEventListener('click', () => this._startPickLocationMode());
+    document.getElementById('btn-cancel-pick').addEventListener('click', () => this._stopPickLocationMode());
+    document.querySelectorAll('.pick-fl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this._setUserFloor(btn.dataset.pfloor));
+    });
+
+    // Indoor Floor Override for User Position
+    this.el.userFloorPills.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._setUserFloor(btn.dataset.ufloor);
+      });
+    });
+
+    // Precise Start Input + Autocomplete
+    const applyStartInput = () => {
+      const target = this.resolveQueryToTarget(this.el.navStartInput.value);
+      if (target) {
+        this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
+        this.el.startSuggest.classList.add('hidden');
+        this._ensureFloorVisible(target.floor);
+        if (this.activeTarget) {
+          this.navigateToTarget(this.activeTarget);
+        } else {
+          this.scene3d.focusPoint(target.x, target.z, target.floor, 64);
+        }
+      } else {
+        this._flashGpsStatus('warn', '未识别该起点，请输入如「東1 ア-05a」「1111」「红大玉」或经纬度「35.6312,139.7971」');
+      }
+    };
+    document.getElementById('btn-set-start').addEventListener('click', applyStartInput);
+    this.el.navStartInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyStartInput();
+    });
+    this.el.navStartInput.addEventListener('input', () => {
+      this._renderNavSuggestions(this.el.navStartInput.value, this.el.startSuggest, (res) => {
+        this._setUserPoint(res.x, res.z, res.floor, res.label, res.nodeId || null, 'manual', res.hallId || null);
+        this.el.startSuggest.classList.add('hidden');
+        this._ensureFloorVisible(res.floor);
+        if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+        else this.scene3d.focusPoint(res.x, res.z, res.floor, 64);
+      });
+    });
+
+    // Swap Start <-> End
+    document.getElementById('btn-swap-route').addEventListener('click', () => {
+      if (!this.activeTarget) {
+        const endResolved = this.resolveQueryToTarget(this.el.navEndInput.value);
+        if (!endResolved) return;
+        this.activeTarget = endResolved;
+      }
+      const prevStart = { ...this.userPos };
+      const prevEnd = { ...this.activeTarget };
+      this._setUserPoint(prevEnd.x, prevEnd.z, prevEnd.floor, prevEnd.label, prevEnd.nodeId || null, 'manual', prevEnd.hallId || null);
+      this.el.navEndInput.value = prevStart.label;
+      this.navigateToTarget(prevStart);
+    });
+
+    // Start preset quick-select change
+    this.el.navStartSelect.addEventListener('change', () => {
+      const val = this.el.navStartSelect.value;
+      if (val === '__CURRENT__') return;
+      if (val.startsWith('lm:')) {
+        const lm = LANDMARKS.find((x) => x.id === val.slice(3));
+        if (lm) this._setUserPoint(lm.x, lm.z, lm.floor, lm.name, lm.nodeId, 'preset');
+      } else if (val.startsWith('hall:')) {
+        const h = HALL_BY_ID[val.slice(5)];
+        if (h) this._setUserPoint(h.x, h.z, h.floor, `${h.name}入口`, h.entryNode, 'preset', h.id);
+      }
+      if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+    });
+
+    // Destination Navigation Trigger + Autocomplete
+    document.getElementById('btn-go-route').addEventListener('click', () => {
+      const target = this.resolveQueryToTarget(this.el.navEndInput.value);
+      this.el.endSuggest.classList.add('hidden');
+      if (target) {
+        this.navigateToTarget(target);
+      } else {
+        this._flashGpsStatus('warn', '未识别该目标，请输入如「東1 ア-05a」「1111」「Yostar」「南4」等');
+      }
+    });
+    this.el.navEndInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('btn-go-route').click();
+    });
+    this.el.navEndInput.addEventListener('input', () => {
+      this._renderNavSuggestions(this.el.navEndInput.value, this.el.endSuggest, (res) => {
+        this.el.navEndInput.value = res.label;
+        this.el.endSuggest.classList.add('hidden');
+        this.navigateToTarget(res);
+      });
+    });
+    document.querySelectorAll('.chip-dest').forEach((c) => {
+      c.addEventListener('click', () => {
+        this.el.navEndInput.value = c.dataset.dest;
+        const target = this.resolveQueryToTarget(c.dataset.dest);
+        if (target) this.navigateToTarget(target);
+      });
+    });
+
+    // Route Simulation, First-Person AR Guidance & Follow Camera
+    document.getElementById('btn-fpv-start').addEventListener('click', () => this.startFPVGuidance());
+    document.getElementById('btn-fpv-exit-top').addEventListener('click', () => this.stopFPVGuidance());
+    this.el.btnFpvPlay.addEventListener('click', () => this._toggleFPVPlay());
+    document.getElementById('btn-fpv-prev').addEventListener('click', () => this._jumpFPVSegment(-1));
+    document.getElementById('btn-fpv-next').addEventListener('click', () => this._jumpFPVSegment(1));
+    this.el.btnFpvSpeed.addEventListener('click', () => this._cycleFPVSpeed());
+    document.getElementById('btn-fpv-recenter').addEventListener('click', () => this.scene3d.resetFPVLook());
+    document.getElementById('btn-fpv-recalib').addEventListener('click', () => this.openQuickLocator());
+    this.el.btnFpvPdrMode.addEventListener('click', () => this._toggleFPVPDRMode());
+    this.el.fpvScrubber.addEventListener('input', () => {
+      if (!this.fpvState.active) return;
+      this.fpvState.pdrDriven = false;
+      this.el.btnFpvPdrMode.classList.remove('active-pdr');
+      const frac = Number(this.el.fpvScrubber.value) / 1000;
+      this.fpvState.dist = frac * this.fpvState.totalDist;
+      this._applyFPVAtDistance(this.fpvState.dist, true);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!this.el.locatorModal.classList.contains('hidden')) {
+          this.closeQuickLocator();
+        } else if (this.fpvState.active) {
+          this.stopFPVGuidance();
+        }
+      } else if (e.key === ' ' && this.fpvState.active && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        this._toggleFPVPlay();
+      }
+    });
+
+    // Quick Locator Modal ("🎯 我在哪？单手速选定位盘")
+    document.getElementById('btn-where-am-i-top').addEventListener('click', () => this.openQuickLocator());
+    document.getElementById('btn-quick-locate').addEventListener('click', () => this.openQuickLocator());
+    document.getElementById('btn-pdr-calib').addEventListener('click', () => this.openQuickLocator());
+    document.getElementById('btn-close-locator').addEventListener('click', () => this.closeQuickLocator());
+    this.el.locatorModal.addEventListener('click', (e) => {
+      if (e.target === this.el.locatorModal) this.closeQuickLocator();
+    });
+    this.el.locTabs.querySelectorAll('.loc-tab').forEach((btn) => {
+      btn.addEventListener('click', () => this._selectLocatorCategory(btn.dataset.cat));
+    });
+    this.el.locSpaceSlider.addEventListener('input', () => {
+      this._setLocatorSpaceNum(Number(this.el.locSpaceSlider.value));
+    });
+    document.querySelectorAll('.nudge-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._setLocatorSpaceNum(this.locatorState.spaceNum + Number(btn.dataset.nudge));
+      });
+    });
+    this.el.locAbPills.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.locatorState.ab = btn.dataset.ab;
+        this.el.locAbPills.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+        this._refreshLocatorPickedText();
+      });
+    });
+    document.getElementById('btn-loc-confirm').addEventListener('click', () => this._confirmQuickLocator());
+
+    // Indoor PDR (Step Counter + Compass) Controls
+    this.el.btnPdrToggle.addEventListener('click', () => this._togglePDR());
+    document.getElementById('pdr-stride-pills').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('pdr-stride-pills').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+        this.pdr.setStrideLength(Number(btn.dataset.stride));
+      });
+    });
+    this.el.pdrSnapRoute.addEventListener('change', () => {
+      this.pdr.snapToRoute = this.el.pdrSnapRoute.checked;
+    });
+    this.el.pdrHeadingSlider.addEventListener('input', () => {
+      const deg = Number(this.el.pdrHeadingSlider.value);
+      this.pdr.setManualHeadingDeg(deg);
+    });
+    document.getElementById('btn-pdr-align-route').addEventListener('click', () => this._alignPDRHeadingToRoute());
+    document.getElementById('btn-pdr-step1').addEventListener('click', () => this._triggerManualPDRSteps(1));
+    document.getElementById('btn-pdr-step5').addEventListener('click', () => this._triggerManualPDRSteps(5));
+    this.el.btnPdrStepAuto.addEventListener('click', () => this._togglePDRAutoStep());
+
+    this.el.btnSimWalk.addEventListener('click', () => this._toggleWalkSimulation());
+    this.el.btnFollowCam.addEventListener('click', () => {
+      const next = !this.scene3d.userState.followCamera;
+      this.scene3d.setFollowCamera(next);
+      this.el.btnFollowCam.classList.toggle('active', next);
+    });
+    document.getElementById('btn-clear-route').addEventListener('click', () => this._clearRoute());
+
+    // Inspector Actions
+    document.getElementById('btn-close-inspector').addEventListener('click', () => {
+      this.el.inspector.classList.add('hidden');
+      this.scene3d.highlightBooth(null);
+    });
+    document.getElementById('btn-pin-space').addEventListener('click', () => {
+      if (!this.inspectedItem || this.inspectedItem.kind !== 'booth') return;
+      const block = this.inspectedItem.data;
+      const num = parseInt(this.el.inspSpaceNum.value, 10);
+      const ab = this.el.inspSpaceAb.value;
+      const pos = getSpacePositionInBlock(block, num, ab);
+      const hall = HALL_BY_ID[block.hallId];
+      const codeStr = `${hall.name} ${block.code}-${String(num).padStart(2, '0')}${ab}`;
+      this.inspectedItem.exactTarget = {
+        x: pos.x,
+        z: pos.z,
+        floor: block.floor,
+        hallId: block.hallId,
+        label: codeStr,
+      };
+      this.scene3d.showTargetPin({
+        x: pos.x,
+        z: pos.z,
+        floor: block.floor,
+        title: codeStr,
+        subtitle: `${hall.jpName} · 1F 社团桌位`,
+      });
+      this.scene3d.focusPoint(pos.x, pos.z, block.floor, 42);
+    });
+
+    document.getElementById('btn-insp-nav').addEventListener('click', () => {
+      if (!this.inspectedItem) return;
+      const target = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
+      this._switchTab('nav');
+      this.el.navEndInput.value = target.label;
+      this.navigateToTarget(target);
+    });
+
+    document.getElementById('btn-insp-setstart').addEventListener('click', () => {
+      if (!this.inspectedItem) return;
+      const t = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
+      this._setUserPoint(t.x, t.z, t.floor, t.label, t.nodeId, 'manual', t.hallId);
+      this._switchTab('nav');
+      if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+    });
+
+    document.getElementById('btn-insp-save').addEventListener('click', () => {
+      if (!this.inspectedItem) return;
+      const t = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
+      this._addChecklistItem(t.label, this.inspectedItem.saveNote || '');
+      this._switchTab('list');
+    });
+
+    // Checklist Actions
+    document.getElementById('btn-add-chk').addEventListener('click', () => {
+      const code = this.el.chkCode.value.trim();
+      const note = this.el.chkNote.value.trim();
+      if (!code) return;
+      this._addChecklistItem(code, note);
+      this.el.chkCode.value = '';
+      this.el.chkNote.value = '';
+    });
+
+    document.getElementById('btn-nav-next-chk').addEventListener('click', () => {
+      const next = this.checklist.find((item) => !item.done);
+      if (!next) {
+        alert('清单中所有摊位均已完成，或清单为空！');
+        return;
+      }
+      const target = this.resolveQueryToTarget(next.code);
+      if (target) {
+        this._switchTab('nav');
+        this.el.navEndInput.value = next.code;
+        this.navigateToTarget(target);
+      } else {
+        alert(`无法解析摊位「${next.code}」，请检查格式（例如：東1 ア-05a 或 1111）`);
+      }
+    });
+  }
+
+  _switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
+  }
+
+  // ==================== DAY SWITCHING & HALL CARDS ====================
+
+  _applyDayUI(day) {
+    this.currentDay = day;
+    const info = C109_DAYS[day];
+    document.querySelectorAll('.day-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.day) === day));
+    this.el.dayMetaLine.textContent = `2026.${info.date} · ${info.label} · ${info.hours}`;
+    this.el.hallListDayTag.textContent = `${info.label} (${info.date})`;
+    this.scene3d.applyDay(day);
+    this._renderHallCards();
+
+    // Keep open inspector card live-synced with selected day!
+    if (this.inspectedItem && !this.el.inspector.classList.contains('hidden')) {
+      if (this.inspectedItem.kind === 'hall') {
+        this.inspectHall(this.inspectedItem.data);
+      } else if (this.inspectedItem.kind === 'booth') {
+        const num = this.inspectedItem.data.boothType === 'circle' ? parseInt(this.el.inspSpaceNum.value, 10) : null;
+        const ab = this.el.inspSpaceAb.value;
+        this.inspectBooth(this.inspectedItem.data, num, ab);
+      }
+    }
+  }
+
+  _renderHallCards() {
+    const container = this.el.hallCards;
+    container.innerHTML = '';
+
+    // Group active halls first, then renovation-closed summary
+    const activeHalls = HALLS.filter((h) => h.status === 'active');
+    for (const h of activeHalls) {
+      const card = document.createElement('div');
+      card.className = 'hall-card';
+      card.style.borderLeftColor = h.color;
+      const gList = (h.genres[this.currentDay] || []).join(' / ');
+      card.innerHTML = `
+        <div class="hall-card-head">
+          <strong>${h.name} <small style="font-weight:500;color:var(--text-muted)">${h.blockRange}</small></strong>
+          <span>${h.floor}</span>
+        </div>
+        <div class="hall-card-genres">${gList}</div>
+      `;
+      card.addEventListener('click', () => {
+        // Auto-select appropriate floor filter when clicking 4F vs 1F hall
+        this._ensureFloorVisible(h.floor);
+        this.inspectHall(h);
+        this.scene3d.focusHall(h.id);
+        this.el.sidebar.classList.remove('open');
+      });
+      container.appendChild(card);
+    }
+
+    // Closed East 4-6 Notice Card
+    const closedCard = document.createElement('div');
+    closedCard.className = 'hall-card closed';
+    closedCard.innerHTML = `
+      <div class="hall-card-head">
+        <strong>🚧 东4・东5・东6馆【改修工事闭馆】</strong>
+        <span>禁止通行</span>
+      </div>
+      <div class="hall-card-genres">2026年大规模改修工程期间停止使用，东西移动请走东画廊或东1–3侧通道。</div>
+    `;
+    closedCard.addEventListener('click', () => {
+      this.scene3d.focusHall('east5');
+      this.inspectHall(HALL_BY_ID.east5);
+    });
+    container.appendChild(closedCard);
+  }
+
+  _ensureFloorVisible(floor) {
+    if (this.scene3d.floorFilter !== 'ALL' && this.scene3d.floorFilter !== floor) {
+      this._setFloorView('ALL');
+    }
+  }
+
+  _setFloorView(floor) {
+    document.querySelectorAll('.fl-btn').forEach((b) => b.classList.toggle('active', b.dataset.floor === floor));
+    this.scene3d.setFloorFilter(floor);
+  }
+
+  // ==================== SMART C109 BOOTH / CODE PARSER & SEARCH ====================
+
+  /**
+   * Parse arbitrary user queries including Comiket space codes:
+   *  - "東1 ア-05a", "ア45b", "东7 B-12a", "西1 め-22ab", "南2 d-16b", "a-12a"
+   *  - Corporate numbers/names: "1111", "Yostar", "2221", "ANIPLEX", "绝区零", "明日方舟"
+   *  - Halls & Landmarks: "东3", "西4", "屋上", "红大玉", "国际展示场站", "更衣室"
+   */
+  resolveQueryToTarget(raw) {
+    const q = (raw || '').trim();
+    if (!q) return null;
+    const qLower = q.toLowerCase();
+
+    // 0. Exact GPS lat,lon coordinate parser (e.g. "35.6312, 139.7971" or Google Maps "@35.6312,139.7971")
+    const gpsMatch = q.match(/(-?\d{1,2}\.\d{3,})[,\s]+(-?\d{2,3}\.\d{3,})/);
+    if (gpsMatch) {
+      const lat = parseFloat(gpsMatch[1]);
+      const lon = parseFloat(gpsMatch[2]);
+      if (lat > 35.5 && lat < 35.8 && lon > 139.6 && lon < 139.95) {
+        const pt = latLonToScene(lat, lon);
+        const fl = this.userPos?.floor || '2F';
+        const hall = detectHallAtPosition(pt.x, pt.z, fl);
+        return {
+          kind: 'coords',
+          x: pt.x,
+          z: pt.z,
+          floor: fl,
+          hallId: hall?.id || null,
+          label: hall ? `${hall.name} (${lat.toFixed(5)}, ${lon.toFixed(5)})` : `GPS坐标 (${lat.toFixed(5)}, ${lon.toFixed(5)})`,
+          subtitle: `${fl} · 精准经纬度定位`,
+        };
+      }
+    }
+
+    // 1. Exact corporate booth number (e.g., "1111", "2621", "112")
+    const numMatch = q.match(/\b(\d{3,4})\b/);
+    if (numMatch) {
+      const corp = CORPORATE_BOOTHS.find((c) => c.code === numMatch[1]);
+      if (corp) {
+        const hall = HALL_BY_ID[corp.hallId];
+        return {
+          kind: 'booth',
+          booth: { ...corp, boothType: 'corporate' },
+          x: corp.x,
+          z: corp.z,
+          floor: corp.floor,
+          hallId: corp.hallId,
+          label: `${hall.name} No.${corp.code} ${corp.name}`,
+          subtitle: corp.ip,
+        };
+      }
+    }
+
+    // 2. Comiket Circle Space Code parser (e.g. "東1 ア-05a", "ア45b", "西1 め-22ab", "南2 d-16b", "東7 B12a")
+    // Normalize full-width alphanumerics & hyphens
+    const norm = q
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[ー－—―‐]/g, '-');
+
+    const spaceRegex = /(?:(?:東|东|西|南)\s*[1-8]?(?:ホール|馆|館|地区)?\s*)?([ア-ユあ-めA-Za-z])\s*-?\s*(\d{1,2})\s*(ab|a|b)?/u;
+    const sm = norm.match(spaceRegex);
+    if (sm) {
+      const blockChar = sm[1];
+      const spaceNum = parseInt(sm[2], 10);
+      const ab = (sm[3] || '').toLowerCase();
+
+      // Find matching circle block(s)
+      const candidates = CIRCLE_BLOCKS.filter((b) => b.code === blockChar);
+      let chosen = null;
+      if (candidates.length === 1) {
+        chosen = candidates[0];
+      } else if (candidates.length > 1) {
+        // Wall blocks split across halls (e.g. ア01-39 in east1, 40-56 in east2, 57-95 in east3; a01-32 in south2, a33-54 in south1!)
+        chosen = candidates.find((b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace) || candidates[0];
+      }
+      if (chosen) {
+        const hall = HALL_BY_ID[chosen.hallId];
+        const pos = getSpacePositionInBlock(chosen, spaceNum, ab);
+        const codeLabel = `${hall.name} ${chosen.code}-${String(spaceNum).padStart(2, '0')}${ab}`;
+        return {
+          kind: 'space',
+          booth: chosen,
+          spaceNum,
+          ab,
+          x: pos.x,
+          z: pos.z,
+          floor: chosen.floor,
+          hallId: chosen.hallId,
+          label: codeLabel,
+          subtitle: `${hall.jpName} · ${chosen.kind === 'wall' ? '壁摊位' : '岛摊位'} (${chosen.minSpace}–${chosen.maxSpace})`,
+        };
+      }
+    }
+
+    // 3. Single block letter match with optional hall prefix (e.g. "東7 B", "西1 め", "南2 d")
+    const blockOnly = norm.match(/^(?:(?:東|东|西|南)\s*[1-8]?\s*)?([ア-ユあ-めA-Wa-t])$/u);
+    if (blockOnly) {
+      const chosen = CIRCLE_BLOCKS.find((b) => b.code === blockOnly[1]);
+      if (chosen) {
+        const hall = HALL_BY_ID[chosen.hallId];
+        return {
+          kind: 'booth',
+          booth: chosen,
+          x: chosen.x,
+          z: chosen.z,
+          floor: chosen.floor,
+          hallId: chosen.hallId,
+          label: `${hall.name} ${chosen.code}区`,
+          subtitle: `${hall.jpName} · 编号 ${chosen.minSpace}–${chosen.maxSpace}`,
+        };
+      }
+    }
+
+    // 4. Corporate name / IP substring search
+    const corpHit = CORPORATE_BOOTHS.find(
+      (c) => c.name.toLowerCase().includes(qLower) || c.ip.toLowerCase().includes(qLower)
+    );
+    if (corpHit) {
+      const hall = HALL_BY_ID[corpHit.hallId];
+      return {
+        kind: 'booth',
+        booth: { ...corpHit, boothType: 'corporate' },
+        x: corpHit.x,
+        z: corpHit.z,
+        floor: corpHit.floor,
+        hallId: corpHit.hallId,
+        label: `${hall.name} No.${corpHit.code} ${corpHit.name}`,
+        subtitle: corpHit.ip,
+      };
+    }
+
+    // 5. Landmark match
+    const lmHit = LANDMARKS.find(
+      (l) => l.name.toLowerCase().includes(qLower) || l.jpName.toLowerCase().includes(qLower) || l.desc.toLowerCase().includes(qLower)
+    );
+    if (lmHit) {
+      return {
+        kind: 'landmark',
+        landmark: lmHit,
+        x: lmHit.x,
+        z: lmHit.z,
+        floor: lmHit.floor,
+        nodeId: lmHit.nodeId,
+        label: lmHit.name,
+        subtitle: lmHit.jpName,
+      };
+    }
+
+    // 6. Hall name or genre match (current day preferred)
+    const hallHit = HALLS.find(
+      (h) =>
+        h.name.toLowerCase().includes(qLower) ||
+        h.jpName.toLowerCase().includes(qLower) ||
+        (h.genres[this.currentDay] || []).some((g) => g.toLowerCase().includes(qLower))
+    );
+    if (hallHit) {
+      return {
+        kind: 'hall',
+        hall: hallHit,
+        x: hallHit.x,
+        z: hallHit.z,
+        floor: hallHit.floor,
+        hallId: hallHit.id,
+        nodeId: hallHit.entryNode,
+        label: hallHit.name,
+        subtitle: `${hallHit.floor} · ${hallHit.blockRange}`,
+      };
+    }
+
+    return null;
+  }
+
+  _handleSearchInput() {
+    const q = this.el.searchInput.value.trim();
+    this.el.btnClearSearch.classList.toggle('hidden', !q);
+    if (!q) {
+      this.el.searchResults.classList.add('hidden');
+      return;
+    }
+
+    const qLower = q.toLowerCase();
+    const results = [];
+
+    // Check direct space code parse first!
+    const exact = this.resolveQueryToTarget(q);
+    if (exact && exact.kind === 'space') {
+      results.push({
+        title: `🎯 精准定位：${exact.label}`,
+        sub: exact.subtitle,
+        tag: exact.floor,
+        color: '#e11d48',
+        onClick: () => this._selectResolvedTarget(exact, true),
+      });
+    }
+
+    // Corporate matches
+    for (const c of CORPORATE_BOOTHS) {
+      if (
+        c.code.includes(q) ||
+        c.name.toLowerCase().includes(qLower) ||
+        c.ip.toLowerCase().includes(qLower)
+      ) {
+        const h = HALL_BY_ID[c.hallId];
+        results.push({
+          title: `No.${c.code} ${c.name}`,
+          sub: `${h.name} (4F) · ${c.ip}`,
+          tag: '企业',
+          color: '#d97706',
+          onClick: () => {
+            this._ensureFloorVisible('4F');
+            this.inspectBooth({ ...c, boothType: 'corporate' });
+            this.scene3d.focusPoint(c.x, c.z, '4F', 55);
+          },
+        });
+      }
+    }
+
+    // Hall & Day Genre matches
+    for (const h of HALLS) {
+      const dayGenres = (h.genres[this.currentDay] || []).join(' / ');
+      if (
+        h.name.toLowerCase().includes(qLower) ||
+        h.jpName.toLowerCase().includes(qLower) ||
+        dayGenres.toLowerCase().includes(qLower) ||
+        h.blockRange.toLowerCase().includes(qLower)
+      ) {
+        results.push({
+          title: `${h.name} (${h.jpName})`,
+          sub: `${this.currentDay}日目：${dayGenres}`,
+          tag: h.floor,
+          color: h.color,
+          onClick: () => {
+            this._ensureFloorVisible(h.floor);
+            this.inspectHall(h);
+            this.scene3d.focusHall(h.id);
+          },
+        });
+      }
+    }
+
+    // Landmark matches
+    for (const lm of LANDMARKS) {
+      if (
+        lm.name.toLowerCase().includes(qLower) ||
+        lm.jpName.toLowerCase().includes(qLower) ||
+        lm.desc.toLowerCase().includes(qLower)
+      ) {
+        results.push({
+          title: lm.name,
+          sub: lm.jpName,
+          tag: lm.floor,
+          color: '#0284c7',
+          onClick: () => {
+            this.inspectLandmark(lm);
+            this.scene3d.focusPoint(lm.x, lm.z, lm.floor, 75);
+          },
+        });
+      }
+    }
+
+    // Circle block matches
+    for (const b of CIRCLE_BLOCKS) {
+      if (b.code === q || b.label.includes(q)) {
+        const h = HALL_BY_ID[b.hallId];
+        results.push({
+          title: `${h.name} · ${b.code}区 (${b.minSpace}–${b.maxSpace})`,
+          sub: `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}`,
+          tag: '社团',
+          color: h.color,
+          onClick: () => {
+            this._ensureFloorVisible('1F');
+            this.inspectBooth(b);
+            this.scene3d.focusPoint(b.x, b.z, '1F', 52);
+          },
+        });
+      }
+    }
+
+    const box = this.el.searchResults;
+    box.innerHTML = '';
+    if (results.length === 0) {
+      box.innerHTML = `<div class="search-item"><div><strong>未找到匹配结果</strong><small>试试输入：東1 ア-05a、Yostar、2221、绝区零、蔚蓝档案</small></div></div>`;
+    } else {
+      for (const r of results.slice(0, 12)) {
+        const item = document.createElement('div');
+        item.className = 'search-item';
+        item.innerHTML = `
+          <div>
+            <strong>${r.title}</strong>
+            <small>${r.sub}</small>
+          </div>
+          <span class="search-tag" style="background:${r.color}">${r.tag}</span>
+        `;
+        item.addEventListener('click', () => {
+          r.onClick();
+          box.classList.add('hidden');
+          this.el.sidebar.classList.remove('open');
+        });
+        box.appendChild(item);
+      }
+    }
+    box.classList.remove('hidden');
+  }
+
+  _selectResolvedTarget(resolved, dropPin = true) {
+    this._ensureFloorVisible(resolved.floor);
+    if (resolved.kind === 'space') {
+      this.inspectBooth(resolved.booth, resolved.spaceNum, resolved.ab);
+      if (dropPin) {
+        this.scene3d.showTargetPin({
+          x: resolved.x,
+          z: resolved.z,
+          floor: resolved.floor,
+          title: resolved.label,
+          subtitle: resolved.subtitle,
+        });
+      }
+      this.scene3d.focusPoint(resolved.x, resolved.z, resolved.floor, 58);
+    } else if (resolved.kind === 'booth') {
+      this.inspectBooth(resolved.booth);
+      this.scene3d.focusPoint(resolved.x, resolved.z, resolved.floor, 64);
+    } else if (resolved.kind === 'hall') {
+      this.inspectHall(resolved.hall);
+      this.scene3d.focusHall(resolved.hall.id);
+    } else if (resolved.kind === 'landmark') {
+      this.inspectLandmark(resolved.landmark);
+      this.scene3d.focusPoint(resolved.x, resolved.z, resolved.floor, 75);
+    }
+  }
+
+  // ==================== HOVER & INSPECTOR ====================
+
+  _handleHover(info) {
+    if (!info) {
+      this.el.tooltip.classList.add('hidden');
+      return;
+    }
+    let html = '';
+    if (info.kind === 'booth') {
+      const b = info.booth;
+      const h = HALL_BY_ID[b.hallId];
+      if (b.boothType === 'corporate') {
+        html = `<strong>No.${b.code} ${b.name}</strong><br/>${h.name} (4F) · ${b.ip}`;
+      } else {
+        html = `<strong>${h.name} · ${b.code}区</strong> (${b.kind === 'wall' ? '壁摊' : '岛摊'})<br/>桌号：${b.minSpace}–${b.maxSpace} · 点击查看/导航`;
+      }
+    } else if (info.kind === 'hall') {
+      const h = HALL_BY_ID[info.hallId];
+      html = `<strong>${h.name} (${h.jpName})</strong><br/>${h.floor} · ${h.blockRange}`;
+    } else if (info.kind === 'landmark') {
+      html = `<strong>${info.landmark.name}</strong><br/>${info.landmark.jpName}`;
+    }
+    this.el.tooltip.innerHTML = html;
+    this.el.tooltip.style.left = `${Math.min(window.innerWidth - 250, info.clientX + 14)}px`;
+    this.el.tooltip.style.top = `${Math.max(12, info.clientY - 12)}px`;
+    this.el.tooltip.classList.remove('hidden');
+  }
+
+  inspectHall(hall) {
+    this.scene3d.highlightBooth(null);
+    const dayGenres = hall.genres[this.currentDay] || [];
+    this.inspectedItem = {
+      kind: 'hall',
+      data: hall,
+      navTarget: {
+        x: hall.x,
+        z: hall.z,
+        floor: hall.floor,
+        hallId: hall.id,
+        nodeId: hall.entryNode,
+        label: hall.name,
+      },
+      saveNote: dayGenres[0] || hall.blockRange,
+    };
+
+    this.el.inspBadge.textContent = `${hall.floor} · ${hall.wingLabel}`;
+    this.el.inspBadge.style.background = hall.color;
+    this.el.inspTitle.textContent = `${hall.name} (${hall.jpName})`;
+    this.el.inspSub.textContent = `面积约 ${hall.area.toLocaleString()}㎡ · 区段：${hall.blockRange}`;
+    this.el.inspBody.innerHTML = `
+      <div><strong>${this.currentDay}日目 (${C109_DAYS[this.currentDay].date}) 题材：</strong><br/>
+        ${dayGenres.map((g) => `<span class="insp-genre-pill">${g}</span>`).join('')}
+      </div>
+      <div style="color:var(--text-muted)">${hall.notes}</div>
+    `;
+    this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspector.classList.remove('hidden');
+  }
+
+  inspectBooth(booth, presetSpace = null, presetAb = 'a') {
+    const hall = HALL_BY_ID[booth.hallId];
+    this.scene3d.highlightBooth(booth.id);
+
+    const isCorp = booth.boothType === 'corporate';
+    const baseTarget = {
+      x: booth.x,
+      z: booth.z,
+      floor: booth.floor,
+      hallId: booth.hallId,
+      label: isCorp ? `${hall.name} No.${booth.code} ${booth.name}` : `${hall.name} ${booth.code}区`,
+    };
+
+    this.inspectedItem = {
+      kind: 'booth',
+      data: booth,
+      navTarget: baseTarget,
+      saveNote: isCorp ? booth.ip : (hall.genres[this.currentDay] || [])[0] || '',
+    };
+
+    this.el.inspBadge.textContent = isCorp ? `4F 企业摊 · ${hall.name}` : `1F 社团区 · ${hall.name}`;
+    this.el.inspBadge.style.background = isCorp ? '#d97706' : hall.color;
+
+    if (isCorp) {
+      this.el.inspTitle.textContent = `No.${booth.code} · ${booth.name}`;
+      this.el.inspSub.textContent = `${hall.jpName} (4F) · 1–2日目至17:00 / 3日目至16:00`;
+      this.el.inspBody.innerHTML = `
+        <div><strong>出展作品 / 内容：</strong>${booth.ip}</div>
+        <div style="color:var(--text-muted)">提示：企业馆位于 4F，可点击右上角「4F」或顶部「分层展开」查看与1F的上下楼关系。</div>
+      `;
+      this.el.inspSpacePicker.classList.add('hidden');
+      this.scene3d.showTargetPin({
+        x: booth.x,
+        z: booth.z,
+        floor: booth.floor,
+        title: `No.${booth.code} ${booth.name}`,
+        subtitle: `${hall.name} (4F)`,
+      });
+    } else {
+      const absent = booth.absentDays && booth.absentDays.includes(this.currentDay);
+      this.el.inspTitle.textContent = `${hall.name} · 「${booth.code}」区`;
+      this.el.inspSub.textContent = `${hall.jpName} · ${booth.kind === 'wall' ? '壁摊位 (大手区)' : '岛摊位'} · 编号 ${booth.minSpace}–${booth.maxSpace}`;
+      const genres = (hall.genres[this.currentDay] || []).map((g) => `<span class="insp-genre-pill">${g}</span>`).join('');
+      this.el.inspBody.innerHTML = `
+        ${absent ? `<div style="color:#dc2626;font-weight:700">⚠️ 注意：官方配置图显示 ${this.currentDay}日目 不设「${booth.code}」区！</div>` : ''}
+        ${booth.emptySpaces ? `<div style="color:#b45309">空位提示：${booth.emptySpaces}</div>` : ''}
+        <div><strong>${this.currentDay}日目 所属馆题材：</strong><br/>${genres}</div>
+      `;
+      this.el.inspSpacePicker.classList.remove('hidden');
+      this.el.inspSpaceNum.min = booth.minSpace;
+      this.el.inspSpaceNum.max = booth.maxSpace;
+      this.el.inspSpaceNum.value = presetSpace || booth.minSpace;
+      this.el.inspSpaceAb.value = presetAb || 'a';
+
+      if (presetSpace) {
+        const pos = getSpacePositionInBlock(booth, presetSpace, presetAb);
+        this.inspectedItem.exactTarget = {
+          x: pos.x,
+          z: pos.z,
+          floor: booth.floor,
+          hallId: booth.hallId,
+          label: `${hall.name} ${booth.code}-${String(presetSpace).padStart(2, '0')}${presetAb}`,
+        };
+      }
+    }
+
+    this.el.inspector.classList.remove('hidden');
+  }
+
+  inspectLandmark(lm) {
+    this.scene3d.highlightBooth(null);
+    this.inspectedItem = {
+      kind: 'landmark',
+      data: lm,
+      navTarget: {
+        x: lm.x,
+        z: lm.z,
+        floor: lm.floor,
+        nodeId: lm.nodeId,
+        label: lm.name,
+      },
+      saveNote: lm.jpName,
+    };
+    this.el.inspBadge.textContent = `${lm.floor} · 重要地标`;
+    this.el.inspBadge.style.background = '#0284c7';
+    this.el.inspTitle.textContent = lm.name;
+    this.el.inspSub.textContent = lm.jpName;
+    this.el.inspBody.innerHTML = `<p>${lm.desc}</p>`;
+    this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspector.classList.remove('hidden');
+  }
+
+  // ==================== GPS & INDOOR POSITIONING ====================
+
+  _toggleGPS() {
+    if (this.gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(this.gpsWatchId);
+      this.gpsWatchId = null;
+      this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
+      this._flashGpsStatus('idle', '已关闭实时 GPS，仍可使用预设点或点击地图设定起点。');
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      this._flashGpsStatus('warn', '当前浏览器不支持 Geolocation API，请使用「点地图定位」或预设起点。');
+      return;
+    }
+
+    this._flashGpsStatus('sim', '正在获取 GPS 卫星/基站定位...');
+    this.el.btnGps.textContent = '⏹ 停止 GPS 定位';
+
+    // Also try to attach DeviceOrientation compass heading
+    if (window.DeviceOrientationEvent) {
+      const onOrient = (e) => {
+        const headingDeg =
+          typeof e.webkitCompassHeading === 'number'
+            ? e.webkitCompassHeading
+            : typeof e.alpha === 'number'
+              ? (360 - e.alpha) % 360
+              : null;
+        if (headingDeg !== null) {
+          // Convert true-north clockwise heading to scene angle (Scene +X is azimuth 56.5°)
+          const rad = ((headingDeg - 56.5) * Math.PI) / 180;
+          this.scene3d.setUserPosition({ ...this.userPos, heading: rad, visible: true });
+        }
+      };
+      window.addEventListener('deviceorientation', onOrient, true);
+    }
+
+    this.gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        const pt = latLonToScene(latitude, longitude);
+        const distFromVenue = Math.hypot(pt.x - 200, pt.z - 50);
+
+        if (distFromVenue > 1500) {
+          this._flashGpsStatus(
+            'warn',
+            `已获取GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})，当前距离东京Big Sight约 ${(distFromVenue / 1000).toFixed(1)} km。到达会场后将自动实时追踪！现在可先用「点地图定位」或预设点测试导航。`
+          );
+          return;
+        }
+
+        const hall = detectHallAtPosition(pt.x, pt.z, this.userPos.floor);
+        this.userPos = {
+          x: pt.x,
+          z: pt.z,
+          floor: this.userPos.floor,
+          hallId: hall?.id,
+          label: hall ? `GPS · ${hall.name}内` : `GPS实时位置 (${this.userPos.floor})`,
+          source: 'gps',
+          accuracy: accuracy || 10,
+        };
+        this.el.navStartInput.value = this.userPos.label;
+        this.el.navStartSelect.value = '__CURRENT__';
+        this.scene3d.setUserPosition({ ...this.userPos, visible: true });
+        this._flashGpsStatus(
+          'live',
+          `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name}` : '东京Big Sight 会场内'}`
+        );
+        if (this.activeTarget) {
+          this.navigateToTarget(this.activeTarget, false);
+        }
+      },
+      (err) => {
+        this._flashGpsStatus('warn', `GPS 获取失败 (${err.message})。提示：手机端需 HTTPS 或 localhost 访问才能开启 GPS，现在可点击地图或选择预设地标作为起点。`);
+        navigator.geolocation.clearWatch(this.gpsWatchId);
+        this.gpsWatchId = null;
+        this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
+      },
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+    );
+  }
+
+  _flashGpsStatus(kind, msg) {
+    const labels = { idle: '待命', live: 'GPS 实时', sim: '定位中', warn: '模拟模式' };
+    this.el.gpsBadge.className = `status-pill ${kind}`;
+    this.el.gpsBadge.textContent = labels[kind] || '待命';
+    this.el.gpsStatusText.textContent = msg;
+  }
+
+  _renderNavSuggestions(rawQuery, container, onPick) {
+    const q = (rawQuery || '').trim();
+    if (!q) {
+      container.classList.add('hidden');
+      return;
+    }
+    const qLower = q.toLowerCase();
+    const items = [];
+
+    const exact = this.resolveQueryToTarget(q);
+    if (exact && (exact.kind === 'space' || exact.kind === 'coords')) {
+      items.push({
+        title: `🎯 ${exact.label}`,
+        sub: exact.subtitle,
+        tag: exact.floor,
+        color: '#2563eb',
+        resolved: exact,
+      });
+    }
+
+    for (const c of CORPORATE_BOOTHS) {
+      if (c.code.includes(q) || c.name.toLowerCase().includes(qLower) || c.ip.toLowerCase().includes(qLower)) {
+        const h = HALL_BY_ID[c.hallId];
+        items.push({
+          title: `No.${c.code} ${c.name}`,
+          sub: `${h.name} (4F) · ${c.ip}`,
+          tag: '4F',
+          color: '#d97706',
+          resolved: {
+            kind: 'booth',
+            booth: { ...c, boothType: 'corporate' },
+            x: c.x,
+            z: c.z,
+            floor: c.floor,
+            hallId: c.hallId,
+            label: `${h.name} No.${c.code} ${c.name}`,
+            subtitle: c.ip,
+          },
+        });
+      }
+    }
+
+    for (const lm of LANDMARKS) {
+      if (lm.name.toLowerCase().includes(qLower) || lm.jpName.toLowerCase().includes(qLower)) {
+        items.push({
+          title: lm.name,
+          sub: lm.jpName,
+          tag: lm.floor,
+          color: '#0284c7',
+          resolved: { kind: 'landmark', landmark: lm, x: lm.x, z: lm.z, floor: lm.floor, nodeId: lm.nodeId, label: lm.name, subtitle: lm.jpName },
+        });
+      }
+    }
+
+    for (const b of CIRCLE_BLOCKS) {
+      const h = HALL_BY_ID[b.hallId];
+      if (b.code === q || `${h.name}${b.code}`.includes(q) || `${h.jpName}${b.code}`.includes(q)) {
+        items.push({
+          title: `${h.name} · ${b.code}区 (${b.minSpace}–${b.maxSpace})`,
+          sub: `${h.jpName} · 1F ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}`,
+          tag: '1F',
+          color: h.color,
+          resolved: { kind: 'booth', booth: b, x: b.x, z: b.z, floor: b.floor, hallId: b.hallId, label: `${h.name} ${b.code}区`, subtitle: `${h.jpName} · 1F` },
+        });
+      }
+    }
+
+    container.innerHTML = '';
+    if (items.length === 0) {
+      container.classList.add('hidden');
+      return;
+    }
+    for (const it of items.slice(0, 7)) {
+      const row = document.createElement('div');
+      row.className = 'search-item';
+      row.innerHTML = `
+        <div><strong>${it.title}</strong><small>${it.sub}</small></div>
+        <span class="search-tag" style="background:${it.color}">${it.tag}</span>
+      `;
+      row.addEventListener('click', () => onPick(it.resolved));
+      container.appendChild(row);
+    }
+    container.classList.remove('hidden');
+  }
+
+  _startPickLocationMode() {
+    this.scene3d.setPickLocationMode(true);
+    this.el.pickFloorLbl.textContent = this.userPos.floor;
+    document.querySelectorAll('.pick-fl-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pfloor === this.userPos.floor);
+    });
+    this.el.pickBanner.classList.remove('hidden');
+    this.el.sidebar.classList.remove('open');
+  }
+
+  _stopPickLocationMode() {
+    this.scene3d.setPickLocationMode(false);
+    this.el.pickBanner.classList.add('hidden');
+  }
+
+  _handleManualMapPick({ x, z, floor, booth = null, landmark = null, hallId = null }) {
+    this._stopPickLocationMode();
+    let label = '';
+    let resolvedHallId = hallId;
+    let resolvedNodeId = null;
+
+    if (booth) {
+      const h = HALL_BY_ID[booth.hallId];
+      resolvedHallId = booth.hallId;
+      if (booth.boothType === 'corporate') {
+        label = `${h.name} No.${booth.code} ${booth.name}`;
+      } else {
+        const inferred = inferSpaceAtPointInBlock(booth, x, z);
+        if (inferred) {
+          label = `${h.name} ${booth.code}-${String(inferred.spaceNum).padStart(2, '0')}${inferred.ab}`;
+        } else {
+          label = `${h.name} ${booth.code}区`;
+        }
+      }
+    } else if (landmark) {
+      label = landmark.name;
+      resolvedNodeId = landmark.nodeId;
+    } else {
+      const hall = hallId ? HALL_BY_ID[hallId] : detectHallAtPosition(x, z, floor);
+      resolvedHallId = hall?.id || null;
+      const geo = sceneToLatLon(x, z);
+      label = hall
+        ? `${hall.name} 精准选点 (${floor})`
+        : `地图选点 (${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`;
+    }
+
+    this._setUserPoint(x, z, floor, label, resolvedNodeId, 'manual', resolvedHallId);
+    if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+  }
+
+  _setUserFloor(floor) {
+    this.userPos.floor = floor;
+    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ufloor === floor);
+    });
+    document.querySelectorAll('.pick-fl-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pfloor === floor);
+    });
+    this.el.pickFloorLbl.textContent = floor;
+    this.scene3d.setUserPosition({ ...this.userPos, visible: true });
+    if (this.activeTarget) this.navigateToTarget(this.activeTarget, false);
+  }
+
+  _setUserPoint(x, z, floor, label, nodeId = null, source = 'manual', hallId = null) {
+    this._stopWalkSimulation();
+    this.userPos = { x, z, floor, label, nodeId, source, hallId, accuracy: 5 };
+    this.pdr.resetDrift();
+    this._refreshPDRStatsUI();
+    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ufloor === floor);
+    });
+    this.el.navStartInput.value = label;
+    if (source === 'manual') this.el.navStartSelect.value = '__CURRENT__';
+    this.scene3d.setUserPosition({ x, z, floor, label, accuracy: 5, visible: true });
+    const geo = sceneToLatLon(x, z);
+    this._flashGpsStatus(
+      'sim',
+      `起点已精准锁定：${label} (${floor} · ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`
+    );
+  }
+
+  // ==================== ONE-THUMB "WHERE AM I?" QUICK LOCATOR MODAL ====================
+
+  openQuickLocator() {
+    this.el.locatorModal.classList.remove('hidden');
+    this._selectLocatorCategory(this.locatorState.cat || 'kana_katakana');
+  }
+
+  closeQuickLocator() {
+    this.el.locatorModal.classList.add('hidden');
+  }
+
+  _selectLocatorCategory(cat) {
+    this.locatorState.cat = cat;
+    this.locatorState.picked = null;
+    this.el.locConfirmBar.classList.add('hidden');
+    this.el.locTabs.querySelectorAll('.loc-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cat === cat);
+    });
+    this._renderLocatorGrid(cat);
+  }
+
+  _renderLocatorGrid(cat) {
+    const grid = this.el.locGrid;
+    grid.innerHTML = '';
+
+    const appendCircleGroup = (title, hallId) => {
+      const blocks = CIRCLE_BLOCKS.filter((b) => b.hallId === hallId);
+      const sec = document.createElement('div');
+      sec.innerHTML = `<div class="loc-group-title"><span>${title}</span><span>${HALL_BY_ID[hallId].blockRange}</span></div>`;
+      const tiles = document.createElement('div');
+      tiles.className = 'loc-tiles';
+
+      for (const b of blocks) {
+        const absent = b.absentDays && b.absentDays.includes(this.currentDay);
+        const btn = document.createElement('button');
+        btn.className = `loc-tile ${b.kind === 'wall' ? 'wall' : ''} ${absent ? 'absent' : ''}`;
+        btn.innerHTML = b.kind === 'wall'
+          ? `<span>${b.code}</span><small style="font-size:9px;font-weight:700">${b.minSpace}-${b.maxSpace}</small>`
+          : `<span>${b.code}</span>`;
+        btn.title = `${HALL_BY_ID[hallId].name} ${b.code}区 (${b.minSpace}–${b.maxSpace})${absent ? ` · ${this.currentDay}日目无此区` : ''}`;
+        btn.addEventListener('click', () => {
+          grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
+          btn.classList.add('selected');
+          this._pickLocatorItem({ kind: 'circle', block: b });
+        });
+        tiles.appendChild(btn);
+      }
+      sec.appendChild(tiles);
+      grid.appendChild(sec);
+    };
+
+    if (cat === 'kana_katakana') {
+      appendCircleGroup('东1馆 · 1F (片假名 ア01-39 / イ–シ)', 'east1');
+      appendCircleGroup('东2馆 · 1F (片假名 ア40-56 / ス–ハ)', 'east2');
+      appendCircleGroup('东3馆 · 1F (片假名 ア57-95 / ヒ–ユ)', 'east3');
+    } else if (cat === 'alpha_upper') {
+      appendCircleGroup('东7馆 · 1F (大写 A–W)', 'east7');
+    } else if (cat === 'kana_hiragana') {
+      appendCircleGroup('西2馆 · 1F (平假名 あ–ち)', 'west2');
+      appendCircleGroup('西1馆 · 1F (平假名 つ–め)', 'west1');
+    } else if (cat === 'alpha_lower') {
+      appendCircleGroup('南2馆 · 1F (小写 a01-32 / b–j)', 'south2');
+      appendCircleGroup('南1馆 · 1F (小写 a33-54 / k–t)', 'south1');
+    } else if (cat === 'corporate') {
+      for (const hId of ['west3', 'west4', 'south3', 'south4']) {
+        const list = CORPORATE_BOOTHS.filter((c) => c.hallId === hId);
+        const h = HALL_BY_ID[hId];
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="loc-group-title"><span>${h.name} · 4F</span><span>${h.blockRange}</span></div>`;
+        const tiles = document.createElement('div');
+        tiles.className = 'loc-tiles wide';
+        for (const c of list) {
+          const btn = document.createElement('button');
+          btn.className = 'loc-tile wide-card';
+          btn.innerHTML = `<strong>No.${c.code} ${c.name}</strong><small>${c.ip.slice(0, 22)}</small>`;
+          btn.addEventListener('click', () => {
+            grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
+            btn.classList.add('selected');
+            this._pickLocatorItem({ kind: 'corporate', corp: c });
+          });
+          tiles.appendChild(btn);
+        }
+        sec.appendChild(tiles);
+        grid.appendChild(sec);
+      }
+    } else if (cat === 'landmarks') {
+      const iconById = {
+        lm_entrance_hall: '⚪',
+        lm_red_sphere: '🔴',
+        lm_blue_sphere: '🔵',
+        lm_plaza: '🏟️',
+        lm_link_space: '🔗',
+        lm_south_concourse: '🌉',
+        lm_changing_w: '👗',
+        lm_changing_m: '👔',
+        lm_kokusai: '🚃',
+        lm_bigsight_st: '🚝',
+      };
+      const sec = document.createElement('div');
+      sec.innerHTML = `<div class="loc-group-title"><span>标志性大玉 / 公共大厅 / 车站</span><span>一键锁定</span></div>`;
+      const tiles = document.createElement('div');
+      tiles.className = 'loc-tiles wide';
+      for (const lm of LANDMARKS) {
+        const btn = document.createElement('button');
+        btn.className = 'loc-tile wide-card';
+        btn.innerHTML = `<strong>${iconById[lm.id] || '📍'} ${lm.name}</strong><small>${lm.floor} · ${lm.jpName}</small>`;
+        btn.addEventListener('click', () => {
+          grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
+          btn.classList.add('selected');
+          this._pickLocatorItem({ kind: 'landmark', landmark: lm });
+        });
+        tiles.appendChild(btn);
+      }
+      sec.appendChild(tiles);
+      grid.appendChild(sec);
+    }
+  }
+
+  _pickLocatorItem(item) {
+    this.locatorState.picked = item;
+    this.el.locConfirmBar.classList.remove('hidden');
+
+    if (item.kind === 'circle') {
+      const b = item.block;
+      const h = HALL_BY_ID[b.hallId];
+      this.el.locSpaceControls.classList.remove('hidden');
+      this.el.locSpaceSlider.min = b.minSpace;
+      this.el.locSpaceSlider.max = b.maxSpace;
+      const mid = Math.round((b.minSpace + b.maxSpace) / 2);
+      this.locatorState.spaceNum = mid;
+      this.el.locSpaceSlider.value = mid;
+      this.el.locPickedBadge.textContent = `1F · ${h.name}`;
+      this.el.locPickedBadge.style.background = h.color;
+      this._refreshLocatorPickedText();
+    } else if (item.kind === 'corporate') {
+      const c = item.corp;
+      const h = HALL_BY_ID[c.hallId];
+      this.el.locSpaceControls.classList.add('hidden');
+      this.el.locPickedBadge.textContent = `4F · ${h.name}`;
+      this.el.locPickedBadge.style.background = '#d97706';
+      this.el.locPickedTitle.textContent = `No.${c.code} ${c.name}`;
+      this.el.locPickedSub.textContent = c.ip;
+    } else if (item.kind === 'landmark') {
+      const lm = item.landmark;
+      this.el.locSpaceControls.classList.add('hidden');
+      this.el.locPickedBadge.textContent = `${lm.floor} · 地标`;
+      this.el.locPickedBadge.style.background = '#0284c7';
+      this.el.locPickedTitle.textContent = lm.name;
+      this.el.locPickedSub.textContent = lm.jpName;
+    }
+  }
+
+  _setLocatorSpaceNum(val) {
+    const item = this.locatorState.picked;
+    if (!item || item.kind !== 'circle') return;
+    const b = item.block;
+    const clamped = Math.max(b.minSpace, Math.min(b.maxSpace, Math.round(val)));
+    this.locatorState.spaceNum = clamped;
+    this.el.locSpaceSlider.value = clamped;
+    this._refreshLocatorPickedText();
+  }
+
+  _refreshLocatorPickedText() {
+    const item = this.locatorState.picked;
+    if (!item || item.kind !== 'circle') return;
+    const b = item.block;
+    const h = HALL_BY_ID[b.hallId];
+    const numStr = String(this.locatorState.spaceNum).padStart(2, '0');
+    this.el.locNumDisplay.textContent = `${numStr}${this.locatorState.ab}`;
+    this.el.locPickedTitle.textContent = `${h.name} · ${b.code}-${numStr}${this.locatorState.ab}`;
+    this.el.locPickedSub.textContent = `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'} (${b.minSpace}–${b.maxSpace})`;
+  }
+
+  _confirmQuickLocator() {
+    const item = this.locatorState.picked;
+    if (!item) return;
+
+    let x = 0;
+    let z = 0;
+    let floor = '1F';
+    let label = '';
+    let hallId = null;
+    let nodeId = null;
+
+    if (item.kind === 'circle') {
+      const b = item.block;
+      const h = HALL_BY_ID[b.hallId];
+      const pos = getSpacePositionInBlock(b, this.locatorState.spaceNum, this.locatorState.ab);
+      x = pos.x;
+      z = pos.z;
+      floor = b.floor;
+      hallId = b.hallId;
+      label = `${h.name} ${b.code}-${String(this.locatorState.spaceNum).padStart(2, '0')}${this.locatorState.ab}`;
+    } else if (item.kind === 'corporate') {
+      const c = item.corp;
+      const h = HALL_BY_ID[c.hallId];
+      x = c.x;
+      z = c.z;
+      floor = c.floor;
+      hallId = c.hallId;
+      label = `${h.name} No.${c.code} ${c.name}`;
+    } else if (item.kind === 'landmark') {
+      const lm = item.landmark;
+      x = lm.x;
+      z = lm.z;
+      floor = lm.floor;
+      nodeId = lm.nodeId;
+      label = lm.name;
+    }
+
+    this.closeQuickLocator();
+    this._setUserPoint(x, z, floor, label, nodeId, 'manual', hallId);
+
+    if (this.activeTarget) {
+      const wasFpv = this.fpvState.active;
+      const wasPdrDriven = this.fpvState.pdrDriven;
+      this.navigateToTarget(this.activeTarget, !wasFpv);
+      if (wasFpv) {
+        this.startFPVGuidance();
+        if (wasPdrDriven) {
+          this.fpvState.pdrDriven = true;
+          this.fpvState.playing = false;
+          this.el.btnFpvPlay.textContent = '▶ 继续';
+          this.el.btnFpvPdrMode.classList.add('active-pdr');
+        }
+      }
+    } else {
+      this._ensureFloorVisible(floor);
+      this.scene3d.focusPoint(x, z, floor, 68);
+    }
+  }
+
+  // ==================== INDOOR INERTIAL NAVIGATION (PDR: STEP + COMPASS) ====================
+
+  _degToCardinal(deg) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+  }
+
+  async _togglePDR() {
+    if (this.pdr.active) {
+      this._stopPDRAutoStep();
+      this.pdr.stop();
+      this.el.btnPdrToggle.textContent = '🧭 开启计步+罗盘';
+      this.el.btnPdrToggle.classList.remove('running');
+      this.el.pdrBadge.className = 'status-pill idle';
+      this.el.pdrBadge.textContent = '未开启';
+      this.el.pdrDesc.textContent = '无 GPS 的展馆内可用手机加速度计计步 + 电子罗盘实时推算位置，随时看牌校准。';
+      this.el.pdrTelemetry.classList.add('hidden');
+      this.fpvState.pdrDriven = false;
+      this.el.btnFpvPdrMode.classList.remove('active-pdr');
+      return;
+    }
+
+    const res = await this.pdr.start();
+    this.el.btnPdrToggle.textContent = '⏹ 停止惯性推算';
+    this.el.btnPdrToggle.classList.add('running');
+    this.el.pdrTelemetry.classList.remove('hidden');
+
+    if (res.warnings && res.warnings.length > 0) {
+      this.el.pdrBadge.className = 'status-pill warn';
+      this.el.pdrBadge.textContent = '手动推算';
+      this.el.pdrDesc.textContent = `${res.warnings.join('；')}。仍可使用下方罗盘滑块与「+1步 / 自动迈步」体验室内航位推算。`;
+    } else {
+      this.el.pdrBadge.className = 'status-pill live';
+      this.el.pdrBadge.textContent = '惯性运行中';
+      this.el.pdrDesc.textContent = '手机端行走时将自动计步并跟随罗盘推进；电脑端可用下方「对齐路线方向」+「+1步/自动迈步」实测！';
+    }
+
+    if (this.activeRoute) this._alignPDRHeadingToRoute();
+    this._refreshPDRStatsUI();
+  }
+
+  _alignPDRHeadingToRoute() {
+    if (!this.activeRoute || !this.activeRoute.segments || this.activeRoute.segments.length === 0) return;
+    let bestSeg = this.activeRoute.segments[0];
+    let bestD = Infinity;
+    for (const seg of this.activeRoute.segments) {
+      if (seg.from.floor !== this.userPos.floor && seg.to.floor !== this.userPos.floor) continue;
+      const mx = (seg.from.x + seg.to.x) / 2;
+      const mz = (seg.from.z + seg.to.z) / 2;
+      const d = Math.hypot(mx - this.userPos.x, mz - this.userPos.z);
+      if (d < bestD) {
+        bestD = d;
+        bestSeg = seg;
+      }
+    }
+    const sceneRad = Math.atan2(bestSeg.to.z - bestSeg.from.z, bestSeg.to.x - bestSeg.from.x);
+    const compassDeg = (((sceneRad * 180) / Math.PI + 56.5) % 360 + 360) % 360;
+    this.pdr.setManualHeadingDeg(compassDeg);
+  }
+
+  _triggerManualPDRSteps(count = 1) {
+    if (!this.pdr.active) {
+      this._togglePDR().then(() => {
+        for (let i = 0; i < count; i++) this.pdr.triggerStep(1);
+      });
+      return;
+    }
+    for (let i = 0; i < count; i++) {
+      this.pdr.triggerStep(1);
+    }
+  }
+
+  _togglePDRAutoStep() {
+    if (this.pdrAutoStepTimer) {
+      this._stopPDRAutoStep();
+      return;
+    }
+    this.el.btnPdrStepAuto.textContent = '⏹ 停步';
+    this.el.btnPdrStepAuto.classList.add('active');
+    this.pdrAutoStepTimer = setInterval(() => {
+      if (!this.pdr.active) {
+        this._stopPDRAutoStep();
+        return;
+      }
+      if (this.pdr.snapToRoute && this.activeRoute) {
+        const proj = this._projectOntoActiveRoute(this.userPos.x, this.userPos.z, this.userPos.floor);
+        if (proj && proj.distToRoute < 14 && proj.seg) {
+          const segRad = Math.atan2(proj.seg.to.z - proj.seg.from.z, proj.seg.to.x - proj.seg.from.x);
+          const deg = (((segRad * 180) / Math.PI + 56.5) % 360 + 360) % 360;
+          this.pdr.setManualHeadingDeg(deg);
+        }
+      }
+      this.pdr.triggerStep(1);
+    }, 360);
+  }
+
+  _stopPDRAutoStep() {
+    if (this.pdrAutoStepTimer) {
+      clearInterval(this.pdrAutoStepTimer);
+      this.pdrAutoStepTimer = null;
+    }
+    if (this.el.btnPdrStepAuto) {
+      this.el.btnPdrStepAuto.textContent = '▶ 自动迈步';
+      this.el.btnPdrStepAuto.classList.remove('active');
+    }
+  }
+
+  _projectOntoActiveRoute(x, z, floor) {
+    if (!this.activeRoute || !this.activeRoute.segments) return null;
+    let best = null;
+    let cum = 0;
+    for (let i = 0; i < this.activeRoute.segments.length; i++) {
+      const seg = this.activeRoute.segments[i];
+      const segLen = Math.max(0.5, seg.dist);
+      if (seg.from.floor === floor || seg.to.floor === floor) {
+        const vx = seg.to.x - seg.from.x;
+        const vz = seg.to.z - seg.from.z;
+        const lenSq = vx * vx + vz * vz;
+        let t = lenSq > 0.01 ? ((x - seg.from.x) * vx + (z - seg.from.z) * vz) / lenSq : 0;
+        t = Math.max(0, Math.min(1, t));
+        const px = seg.from.x + vx * t;
+        const pz = seg.from.z + vz * t;
+        const d = Math.hypot(x - px, z - pz);
+        if (!best || d < best.distToRoute) {
+          best = {
+            segIdx: i,
+            seg,
+            t,
+            px,
+            pz,
+            distToRoute: d,
+            routeDist: cum + t * segLen,
+            floorAtProj: t < 0.5 ? seg.from.floor : seg.to.floor,
+          };
+        }
+      }
+      cum += segLen;
+    }
+    return best;
+  }
+
+  _handlePDRHeading(ev) {
+    const deg = Math.round(ev.compassDeg);
+    this.el.pdrHeading.textContent = `${deg}° ${this._degToCardinal(deg)}`;
+    this.el.pdrHeadingSlider.value = deg;
+    this.el.pdrHeadingDegVal.textContent = `${deg}°`;
+
+    if (ev.hasCompassSensor) {
+      this.el.pdrBadge.className = 'status-pill live';
+      this.el.pdrBadge.textContent = ev.hasMotionSensor ? '传感器实时' : '罗盘实时';
+    }
+
+    this.scene3d.setUserPosition({
+      ...this.userPos,
+      heading: ev.sceneHeadingRad,
+      visible: !this.fpvState.active,
+    });
+
+    if (this.fpvState.active && (this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
+      this.scene3d.updateFPVPose({
+        x: this.userPos.x,
+        z: this.userPos.z,
+        floor: this.userPos.floor,
+        heading: ev.sceneHeadingRad,
+        pitch: -0.06,
+      });
+    }
+  }
+
+  _handlePDRStep(ev) {
+    let nx = this.userPos.x + ev.dx;
+    let nz = this.userPos.z + ev.dz;
+    let nFloor = this.userPos.floor;
+
+    let routeProj = null;
+    if (this.pdr.snapToRoute && this.activeRoute) {
+      routeProj = this._projectOntoActiveRoute(nx, nz, nFloor);
+      if (routeProj && routeProj.distToRoute < 12) {
+        nx = nx * 0.55 + routeProj.px * 0.45;
+        nz = nz * 0.55 + routeProj.pz * 0.45;
+        if (routeProj.seg.from.floor !== routeProj.seg.to.floor && routeProj.t > 0.35) {
+          nFloor = routeProj.seg.to.floor;
+        }
+      }
+    }
+
+    const hall = detectHallAtPosition(nx, nz, nFloor);
+    const label = hall ? `惯性推算 · ${hall.name} (${nFloor})` : `惯性推算位置 (${nFloor})`;
+    this.userPos = {
+      ...this.userPos,
+      x: nx,
+      z: nz,
+      floor: nFloor,
+      hallId: hall?.id || null,
+      label,
+      source: 'pdr',
+      accuracy: ev.estimatedAccuracy,
+    };
+
+    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ufloor === nFloor);
+    });
+    this.el.navStartInput.value = label;
+
+    this.scene3d.setUserPosition({
+      x: nx,
+      z: nz,
+      floor: nFloor,
+      label,
+      accuracy: ev.estimatedAccuracy,
+      heading: ev.sceneHeadingRad,
+      visible: !this.fpvState.active,
+    });
+
+    this._refreshPDRStatsUI();
+    this._flashGpsStatus(
+      'live',
+      `🧭 室内惯性推算：${ev.stepsSinceCalib} 步 / ${ev.distSinceCalib.toFixed(1)} m · ${hall ? `位于 ${hall.name}` : nFloor} (±${ev.estimatedAccuracy}m)`
+    );
+
+    if (this.fpvState.active && (this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
+      this.fpvState.playing = false;
+      this.el.btnFpvPlay.textContent = '▶ 继续';
+      this.scene3d.updateFPVPose({
+        x: nx,
+        z: nz,
+        floor: nFloor,
+        heading: ev.sceneHeadingRad,
+        pitch: -0.06,
+      });
+      if (routeProj) {
+        this.fpvState.dist = routeProj.routeDist;
+        const turn = this._computeTurnBadge(routeProj.segIdx, Math.max(0, routeProj.seg.dist * (1 - routeProj.t)));
+        const remDist = Math.max(0, Math.round(this.fpvState.totalDist - routeProj.routeDist));
+        this.el.fpvTurnIcon.textContent = turn.icon;
+        this.el.fpvFloorPill.textContent = nFloor;
+        this.el.fpvMinimapFloor.textContent = nFloor;
+        this.el.fpvSegDist.textContent = turn.distLabel;
+        this.el.fpvRemMeta.textContent = `惯性实走 · 剩余 ${remDist} m`;
+        this.el.fpvTurnText.textContent = turn.mainText;
+        this.el.fpvTurnSub.textContent = `已计 ${ev.stepsSinceCalib} 步 (${ev.distSinceCalib.toFixed(1)}m) · 误差 ±${ev.estimatedAccuracy}m`;
+        this.el.fpvScrubber.value = Math.round((routeProj.routeDist / Math.max(1, this.fpvState.totalDist)) * 1000);
+        this.el.fpvProgressLbl.textContent = `${Math.round(routeProj.routeDist)} / ${Math.round(this.fpvState.totalDist)} m`;
+      }
+      this._drawFPVMiniMap({ x: nx, z: nz, floor: nFloor });
+    }
+  }
+
+  _refreshPDRStatsUI() {
+    if (!this.el.pdrSteps) return;
+    const deg = Math.round(this.pdr.getEffectiveHeadingDeg());
+    const err = this.pdr.getEstimatedDriftRadius();
+    this.el.pdrSteps.textContent = `${this.pdr.stepsSinceCalib} 步`;
+    this.el.pdrDist.textContent = `${this.pdr.distSinceCalib.toFixed(1)} m`;
+    this.el.pdrHeading.textContent = `${deg}° ${this._degToCardinal(deg)}`;
+    this.el.pdrHeadingSlider.value = deg;
+    this.el.pdrHeadingDegVal.textContent = `${deg}°`;
+    this.el.pdrErr.textContent = `±${err} m`;
+    this.el.pdrDriftWarn.classList.toggle('hidden', this.pdr.distSinceCalib < 35);
+  }
+
+  async _toggleFPVPDRMode() {
+    if (!this.fpvState.active) return;
+    const next = !this.fpvState.pdrDriven;
+    if (next && !this.pdr.active) {
+      await this._togglePDR();
+    }
+    this.fpvState.pdrDriven = next;
+    this.el.btnFpvPdrMode.classList.toggle('active-pdr', next);
+    if (next) {
+      this.fpvState.playing = false;
+      this.el.btnFpvPlay.textContent = '▶ 自动播放';
+      this._alignPDRHeadingToRoute();
+      this.el.fpvTurnSub.textContent = '🧭 已切换为手机计步+罗盘实走模式（点「📍 校准」可随时看牌清零误差）';
+    } else {
+      this.fpvState.playing = true;
+      this.el.btnFpvPlay.textContent = '⏸ 暂停';
+    }
+  }
+
+  // ==================== 3D MULTI-FLOOR NAVIGATION ====================
+
+  navigateToTarget(target, focusView = true) {
+    this._stopWalkSimulation();
+    this.activeTarget = target;
+
+    // Close any stale unrelated inspector card when starting a new navigation route
+    if (this.inspectedItem && this.inspectedItem.navTarget?.label !== target.label && this.inspectedItem.exactTarget?.label !== target.label) {
+      this.el.inspector.classList.add('hidden');
+      this.scene3d.highlightBooth(null);
+    }
+
+    const route = findRoute(this.userPos, target);
+    if (!route) {
+      this._flashGpsStatus('warn', '未能计算出可行路径，请重新选择起点或终点。');
+      return;
+    }
+
+    this.activeRoute = route;
+    this.scene3d.renderRoute(route);
+    this.scene3d.showTargetPin({
+      x: target.x,
+      z: target.z,
+      floor: target.floor,
+      title: target.label,
+      subtitle: target.subtitle || `${target.floor} 导航终点`,
+    });
+
+    // Render route summary metrics
+    this.el.rtDist.textContent = `${route.totalDist} m`;
+    this.el.rtNormal.textContent = `约 ${route.normalMin} 分`;
+    this.el.rtCrowd.textContent = `约 ${route.crowdMin} 分`;
+
+    if (route.crossesEastWest) {
+      this.el.rtWarning.textContent = '⚠️ 跨东西馆移动：C109期间东4–6馆闭馆，东画廊与2F北连廊高峰期极拥挤，建议预留 15–20 分钟！';
+      this.el.rtWarning.classList.remove('hidden');
+    } else if (route.floorChanges > 0) {
+      this.el.rtWarning.textContent = `↕️ 本路线包含 ${route.floorChanges} 次跨楼层换乘（可开启顶部「分层展开」查看立体扶梯路线）。`;
+      this.el.rtWarning.classList.remove('hidden');
+    } else {
+      this.el.rtWarning.classList.add('hidden');
+    }
+
+    // Render turn-by-turn bilingual steps
+    const iconMap = {
+      up: '🔼',
+      down: '🔽',
+      moving: '⏩',
+      bridge: '🌉',
+      outdoor: '🚶',
+      walk: '👣',
+      arrive: '🏁',
+    };
+    this.el.rtSteps.innerHTML = '';
+    for (const s of route.steps) {
+      const li = document.createElement('li');
+      li.className = 'route-step';
+      li.innerHTML = `
+        <span class="step-ico">${iconMap[s.icon] || '👣'}</span>
+        <div>
+          <div>${s.text}</div>
+          <span class="step-meta">约 ${Math.max(1, Math.round(s.dist))} m · ${s.floor}</span>
+        </div>
+      `;
+      li.addEventListener('click', () => {
+        this.scene3d.focusPoint(s.point.x, s.point.z, s.point.floor, 75);
+      });
+      this.el.rtSteps.appendChild(li);
+    }
+
+    this.el.routePanel.classList.remove('hidden');
+
+    if (focusView) {
+      // Frame midpoint between start and end with generous margin & desktop sidebar offset
+      const midX = (this.userPos.x + target.x) / 2;
+      const midZ = (this.userPos.z + target.z) / 2;
+      const span = Math.max(150, Math.hypot(this.userPos.x - target.x, this.userPos.z - target.z) * 1.05);
+      const sx = window.innerWidth > 920 ? -Math.min(110, span * 0.22) : 0;
+      this.scene3d.flyTo(
+        { x: midX + sx, y: 14, z: midZ + 12 },
+        { x: 0, y: Math.min(460, span * 0.92), z: Math.min(490, span * 1.0) }
+      );
+    }
+  }
+
+  _clearRoute() {
+    this.stopFPVGuidance(false);
+    this._stopWalkSimulation();
+    this.activeRoute = null;
+    this.activeTarget = null;
+    this.scene3d.clearRoute();
+    this.scene3d.clearTargetPin();
+    this.el.routePanel.classList.add('hidden');
+  }
+
+  // ==================== FIRST-PERSON (FPV) ROUTE GUIDANCE ====================
+
+  startFPVGuidance() {
+    if (!this.activeRoute || !this.activeRoute.segments || this.activeRoute.segments.length === 0) return;
+    this._stopWalkSimulation();
+
+    // Precompute cumulative distance table for segments
+    const segs = this.activeRoute.segments;
+    const cumDists = [0];
+    let acc = 0;
+    for (const s of segs) {
+      acc += Math.max(0.5, s.dist);
+      cumDists.push(acc);
+    }
+
+    this.fpvState.active = true;
+    this.fpvState.playing = true;
+    this.fpvState.dist = 0;
+    this.fpvState.totalDist = acc;
+    this.fpvState.cumDists = cumDists;
+    this.fpvState.lastTs = performance.now();
+
+    document.body.classList.add('fpv-active');
+    this.el.fpvHud.classList.remove('hidden');
+    this.el.sidebar.classList.remove('open');
+    this.el.btnFpvPlay.textContent = '⏸ 暂停';
+
+    const initPose = this._sampleRoutePose(0);
+    this.scene3d.enterFPV({
+      x: initPose.x,
+      z: initPose.z,
+      floor: initPose.floor,
+      heading: initPose.heading,
+      pitch: initPose.pitch,
+    });
+    this._applyFPVAtDistance(0, true);
+
+    const speeds = [8, 16, 30];
+    const loop = (now) => {
+      if (!this.fpvState.active) return;
+      const dt = Math.min(0.1, (now - this.fpvState.lastTs) / 1000);
+      this.fpvState.lastTs = now;
+
+      if (this.fpvState.playing) {
+        const speed = speeds[this.fpvState.speedIdx] || 16;
+        this.fpvState.dist += speed * dt;
+        if (this.fpvState.dist >= this.fpvState.totalDist) {
+          this.fpvState.dist = this.fpvState.totalDist;
+          this.fpvState.playing = false;
+          this.el.btnFpvPlay.textContent = '↻ 重播';
+        }
+        this._applyFPVAtDistance(this.fpvState.dist, false);
+      } else {
+        // Keep radar mini-map view cone live while user looks around in pause mode!
+        const pose = this._sampleRoutePose(this.fpvState.dist);
+        this._drawFPVMiniMap(pose);
+      }
+
+      this.fpvState.rafId = requestAnimationFrame(loop);
+    };
+    this.fpvState.rafId = requestAnimationFrame(loop);
+  }
+
+  stopFPVGuidance(restoreCamera = true) {
+    if (!this.fpvState.active) return;
+    this.fpvState.active = false;
+    this.fpvState.playing = false;
+    this.fpvState.pdrDriven = false;
+    this.el.btnFpvPdrMode?.classList.remove('active-pdr');
+    if (this.fpvState.rafId) {
+      cancelAnimationFrame(this.fpvState.rafId);
+      this.fpvState.rafId = null;
+    }
+    document.body.classList.remove('fpv-active');
+    this.el.fpvHud.classList.add('hidden');
+    this.scene3d.exitFPV(restoreCamera);
+  }
+
+  _toggleFPVPlay() {
+    if (!this.fpvState.active) return;
+    if (this.fpvState.dist >= this.fpvState.totalDist - 0.5) {
+      this.fpvState.dist = 0;
+      this.fpvState.playing = true;
+      this.el.btnFpvPlay.textContent = '⏸ 暂停';
+      this._applyFPVAtDistance(0, true);
+      return;
+    }
+    this.fpvState.playing = !this.fpvState.playing;
+    this.el.btnFpvPlay.textContent = this.fpvState.playing ? '⏸ 暂停' : '▶ 继续';
+  }
+
+  _cycleFPVSpeed() {
+    const labels = ['1x 步速', '2x 快走', '4x 预览'];
+    this.fpvState.speedIdx = (this.fpvState.speedIdx + 1) % labels.length;
+    this.el.btnFpvSpeed.textContent = labels[this.fpvState.speedIdx];
+  }
+
+  _jumpFPVSegment(delta) {
+    if (!this.fpvState.active) return;
+    const cum = this.fpvState.cumDists;
+    let curIdx = 0;
+    for (let i = 0; i < cum.length - 1; i++) {
+      if (this.fpvState.dist >= cum[i] - 0.1) curIdx = i;
+    }
+    const targetIdx = Math.max(0, Math.min(cum.length - 1, curIdx + delta));
+    this.fpvState.dist = cum[targetIdx];
+    this.scene3d.resetFPVLook();
+    this._applyFPVAtDistance(this.fpvState.dist, true);
+  }
+
+  _samplePointAtDistance(s) {
+    const segs = this.activeRoute.segments;
+    const cum = this.fpvState.cumDists;
+    const clamped = Math.max(0, Math.min(this.fpvState.totalDist, s));
+
+    let segIdx = segs.length - 1;
+    for (let i = 0; i < segs.length; i++) {
+      if (clamped <= cum[i + 1] + 1e-4) {
+        segIdx = i;
+        break;
+      }
+    }
+
+    const seg = segs[segIdx];
+    const segLen = Math.max(0.5, cum[segIdx + 1] - cum[segIdx]);
+    const frac = Math.max(0, Math.min(1, (clamped - cum[segIdx]) / segLen));
+
+    const y0 = FLOOR_Y[seg.from.floor] ?? 0;
+    const y1 = FLOOR_Y[seg.to.floor] ?? 0;
+    return {
+      segIdx,
+      seg,
+      frac,
+      segRemaining: Math.max(0, cum[segIdx + 1] - clamped),
+      x: seg.from.x + (seg.to.x - seg.from.x) * frac,
+      y: y0 + (y1 - y0) * frac,
+      z: seg.from.z + (seg.to.z - seg.from.z) * frac,
+      floor: frac < 0.5 ? seg.from.floor : seg.to.floor,
+    };
+  }
+
+  _sampleRoutePose(s) {
+    const p = this._samplePointAtDistance(s);
+    const lookAheadDist = Math.min(this.fpvState.totalDist, s + 9.5);
+    let ahead = this._samplePointAtDistance(lookAheadDist);
+
+    // If right at the end, keep final segment's arrival heading
+    let dx = ahead.x - p.x;
+    let dy = ahead.y - p.y;
+    let dz = ahead.z - p.z;
+    if (Math.hypot(dx, dz) < 0.5) {
+      dx = p.seg.to.x - p.seg.from.x;
+      dy = (FLOOR_Y[p.seg.to.floor] ?? 0) - (FLOOR_Y[p.seg.from.floor] ?? 0);
+      dz = p.seg.to.z - p.seg.from.z;
+    }
+
+    const horiz = Math.max(0.5, Math.hypot(dx, dz));
+    const heading = Math.atan2(dz, dx);
+    const slopePitch = Math.atan2(dy, horiz);
+    const pitch = Math.max(-0.42, Math.min(0.38, slopePitch - 0.06));
+    return { ...p, heading, pitch };
+  }
+
+  _computeTurnBadge(segIdx, segRemaining) {
+    const segs = this.activeRoute.segments;
+    const cur = segs[segIdx];
+    const next = segs[segIdx + 1];
+
+    if (this.fpvState.dist >= this.fpvState.totalDist - 1.5) {
+      return {
+        icon: '🏁',
+        distLabel: '已抵达目标',
+        mainText: `到达：${cur.to.label}`,
+        subText: `${cur.to.floor} · 可拖拽画面环顾周围摊位`,
+      };
+    }
+
+    if (cur.from.floor !== cur.to.floor) {
+      const up = (FLOOR_Y[cur.to.floor] ?? 0) > (FLOOR_Y[cur.from.floor] ?? 0);
+      return {
+        icon: up ? '🔼' : '🔽',
+        distLabel: `${cur.from.floor} → ${cur.to.floor}`,
+        mainText: `乘扶梯/电梯${up ? '上至' : '下至'} ${cur.to.floor} · ${cur.to.label}`,
+        subText: next ? `随后前往：${next.to.label} (${next.to.floor})` : '即将抵达目标展位',
+      };
+    }
+
+    // Compute horizontal turn direction into the next segment when approaching a corner (<26m)
+    let icon = cur.mode === 'moving_walk' ? '⏩' : cur.mode === 'bridge' ? '🌉' : '⬆️';
+    let turnHint = cur.mode === 'moving_walk' ? '沿自动步道直行' : '沿通道直行';
+    if (next && segRemaining < 26) {
+      if (next.from.floor !== next.to.floor) {
+        const up = (FLOOR_Y[next.to.floor] ?? 0) > (FLOOR_Y[next.from.floor] ?? 0);
+        icon = up ? '🔼' : '🔽';
+        turnHint = `前方准备乘扶梯${up ? '上至' : '下至'} ${next.to.floor}`;
+      } else {
+        const v1x = cur.to.x - cur.from.x;
+        const v1z = cur.to.z - cur.from.z;
+        const v2x = next.to.x - next.from.x;
+        const v2z = next.to.z - next.from.z;
+        const len1 = Math.hypot(v1x, v1z) || 1;
+        const len2 = Math.hypot(v2x, v2z) || 1;
+        const cross = (v1x * v2z - v1z * v2x) / (len1 * len2);
+        const dot = (v1x * v2x + v1z * v2z) / (len1 * len2);
+        if (dot < 0.72) {
+          // In Three.js XZ plane (+X right, +Z down on top-down map), positive cross = right turn!
+          if (cross > 0.25) {
+            icon = '➡️';
+            turnHint = '前方右转';
+          } else if (cross < -0.25) {
+            icon = '⬅️';
+            turnHint = '前方左转';
+          }
+        }
+      }
+    }
+
+    const jp = cur.to.jp ? ` (${cur.to.jp})` : '';
+    return {
+      icon,
+      distLabel: `前方 ${Math.max(1, Math.round(segRemaining))} m`,
+      mainText: `${turnHint} → ${cur.to.label}${jp}`,
+      subText: next
+        ? `下一步：前往 ${next.to.label} (${next.to.floor})`
+        : `目标就在前方：${cur.to.label}`,
+    };
+  }
+
+  _applyFPVAtDistance(dist, instant = false) {
+    const pose = this._sampleRoutePose(dist);
+    this.scene3d.updateFPVPose({
+      x: pose.x,
+      y: pose.y,
+      z: pose.z,
+      floor: pose.floor,
+      heading: pose.heading,
+      pitch: pose.pitch,
+      instant,
+    });
+
+    // Update AR Turn-by-Turn Banner
+    const turn = this._computeTurnBadge(pose.segIdx, pose.segRemaining);
+    const remDist = Math.max(0, Math.round(this.fpvState.totalDist - dist));
+    const remMin = Math.max(1, Math.round(remDist / 75));
+
+    this.el.fpvTurnIcon.textContent = turn.icon;
+    this.el.fpvFloorPill.textContent = pose.floor;
+    this.el.fpvMinimapFloor.textContent = pose.floor;
+    this.el.fpvSegDist.textContent = turn.distLabel;
+    this.el.fpvRemMeta.textContent = remDist > 0 ? `全程剩余 ${remDist} m · 约 ${remMin} 分` : '导航完成';
+    this.el.fpvTurnText.textContent = turn.mainText;
+    this.el.fpvTurnSub.textContent = turn.subText;
+
+    // Update scrubber & progress meters
+    const frac = this.fpvState.totalDist > 0 ? dist / this.fpvState.totalDist : 1;
+    this.el.fpvScrubber.value = Math.round(frac * 1000);
+    this.el.fpvProgressLbl.textContent = `${Math.round(dist)} / ${Math.round(this.fpvState.totalDist)} m`;
+
+    this._drawFPVMiniMap(pose);
+  }
+
+  _drawFPVMiniMap(pose) {
+    const canvas = this.el.fpvMinimap;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Background
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, W, H);
+
+    // Map world bounds (X: -210..730, Z: -140..335) cleanly onto mini-map canvas
+    const minX = -210;
+    const maxX = 730;
+    const minZ = -140;
+    const maxZ = 335;
+    const sx = (x) => ((x - minX) / (maxX - minX)) * (W - 24) + 12;
+    const sy = (z) => ((z - minZ) / (maxZ - minZ)) * (H - 20) + 10;
+
+    // Draw Conference Tower
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(sx(-44), sy(-38), sx(44) - sx(-44), sy(38) - sy(-38));
+
+    // Draw Galleria strip
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.fillRect(sx(45), sy(-12), sx(540) - sx(45), sy(12) - sy(-12));
+
+    // Draw Halls (highlight current floor halls!)
+    for (const h of HALLS) {
+      if (h.id === 'rooftop') continue;
+      const isCurFloor = h.floor === pose.floor;
+      ctx.fillStyle = h.status === 'closed'
+        ? 'rgba(100, 116, 139, 0.35)'
+        : isCurFloor
+          ? `${h.accent}66`
+          : `${h.accent}24`;
+      ctx.strokeStyle = h.status === 'closed' ? '#eab308' : isCurFloor ? h.accent : 'rgba(148,163,184,0.3)';
+      ctx.lineWidth = isCurFloor ? 1.8 : 1;
+      const rx = sx(h.x - h.w / 2);
+      const ry = sy(h.z - h.d / 2);
+      const rw = sx(h.x + h.w / 2) - rx;
+      const rh = sy(h.z + h.d / 2) - ry;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+
+    // Draw active route polyline
+    if (this.activeRoute && this.activeRoute.points.length >= 2) {
+      ctx.beginPath();
+      this.activeRoute.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(sx(pt.x), sy(pt.z));
+        else ctx.lineTo(sx(pt.x), sy(pt.z));
+      });
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 3.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Destination red pin dot
+      const endPt = this.activeRoute.points[this.activeRoute.points.length - 1];
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(sx(endPt.x), sy(endPt.z), 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Draw live FPV user dot + rotating view-cone!
+    const ux = sx(pose.x);
+    const uy = sy(pose.z);
+    const lookAngle = this.scene3d.getFPVLookHeading();
+
+    ctx.save();
+    ctx.translate(ux, uy);
+    ctx.rotate(lookAngle);
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 34, -0.52, 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(ux, uy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  /**
+   * Simulate live walking along the 3D multi-floor A* path so user can preview navigation right now!
+   */
+  _toggleWalkSimulation() {
+    if (this.simTimer) {
+      this._stopWalkSimulation();
+      return;
+    }
+    if (!this.activeRoute || this.activeRoute.segments.length === 0) return;
+
+    this.el.btnSimWalk.textContent = '⏹ 停止模拟';
+    this.scene3d.setFollowCamera(true);
+    this.el.btnFollowCam.classList.add('active');
+    this.el.sidebar.classList.remove('open');
+
+    const segs = this.activeRoute.segments;
+    let segIdx = 0;
+    let segDist = 0;
+    const speedMetersPerSec = 28; // brisk demo preview speed!
+    let lastTs = performance.now();
+
+    const step = (now) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      segDist += speedMetersPerSec * dt;
+
+      while (segIdx < segs.length && segDist >= Math.max(1, segs[segIdx].dist)) {
+        segDist -= Math.max(1, segs[segIdx].dist);
+        segIdx++;
+      }
+
+      if (segIdx >= segs.length) {
+        const endPt = this.activeRoute.points[this.activeRoute.points.length - 1];
+        this.scene3d.setUserPosition({ x: endPt.x, z: endPt.z, floor: endPt.floor, accuracy: 5, visible: true });
+        this._flashGpsStatus('live', `🏁 模拟导航已抵达：${endPt.label}`);
+        this._stopWalkSimulation();
+        return;
+      }
+
+      const cur = segs[segIdx];
+      const frac = Math.min(1, segDist / Math.max(1, cur.dist));
+      const x = cur.from.x + (cur.to.x - cur.from.x) * frac;
+      const z = cur.from.z + (cur.to.z - cur.from.z) * frac;
+      const floor = frac < 0.5 ? cur.from.floor : cur.to.floor;
+      const heading = Math.atan2(cur.to.z - cur.from.z, cur.to.x - cur.from.x);
+
+      this.scene3d.setUserPosition({ x, z, floor, accuracy: 5, heading, visible: true });
+      this._flashGpsStatus('sim', `🚶 模拟行进中 (${floor}) → ${cur.to.label}`);
+      this.simTimer = requestAnimationFrame(step);
+    };
+
+    this.simTimer = requestAnimationFrame(step);
+  }
+
+  _stopWalkSimulation() {
+    if (this.simTimer) {
+      cancelAnimationFrame(this.simTimer);
+      this.simTimer = null;
+    }
+    this.el.btnSimWalk.textContent = '▶ 俯视模拟行走';
+  }
+
+  // ==================== PERSONAL BOOTH CHECKLIST ====================
+
+  _loadChecklist() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    // Default helpful sample items for C109
+    return [
+      { id: 's1', code: '東1 ア-05a', note: '1日目 蔚蓝档案大手壁摊 (示例)', done: false },
+      { id: 's2', code: '1111', note: '西3馆 Yostar 企业摊', done: false },
+      { id: 's3', code: '2621', note: '南4馆 绝区零 展示舞台', done: false },
+    ];
+  }
+
+  _saveChecklist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.checklist));
+    } catch (_) {}
+  }
+
+  _addChecklistItem(code, note = '') {
+    this.checklist.unshift({
+      id: `c_${Date.now()}`,
+      code,
+      note,
+      done: false,
+    });
+    this._saveChecklist();
+    this._renderChecklist();
+  }
+
+  _renderChecklist() {
+    const remaining = this.checklist.filter((c) => !c.done).length;
+    this.el.checklistCount.textContent = remaining;
+    const box = this.el.checklistItems;
+    box.innerHTML = '';
+
+    if (this.checklist.length === 0) {
+      box.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:18px 0">暂无收藏摊位，可点击地图摊位收藏或手动输入摊位号。</div>`;
+      return;
+    }
+
+    for (const item of this.checklist) {
+      const row = document.createElement('div');
+      row.className = `chk-card ${item.done ? 'done' : ''}`;
+      row.innerHTML = `
+        <input type="checkbox" ${item.done ? 'checked' : ''} />
+        <div class="chk-info">
+          <strong>${item.code}</strong>
+          <small>${item.note || '点击定位并导航'}</small>
+        </div>
+        <button class="btn-secondary compact nav-one" title="导航到此摊位">🧭</button>
+        <button class="btn-ghost compact del-one" title="删除">✕</button>
+      `;
+
+      row.querySelector('input').addEventListener('change', (e) => {
+        item.done = e.target.checked;
+        this._saveChecklist();
+        this._renderChecklist();
+      });
+
+      row.querySelector('.chk-info').addEventListener('click', () => {
+        const t = this.resolveQueryToTarget(item.code);
+        if (t) {
+          this._selectResolvedTarget(t, true);
+          this.el.sidebar.classList.remove('open');
+        }
+      });
+
+      row.querySelector('.nav-one').addEventListener('click', () => {
+        const t = this.resolveQueryToTarget(item.code);
+        if (t) {
+          this._switchTab('nav');
+          this.el.navEndInput.value = item.code;
+          this.navigateToTarget(t);
+        }
+      });
+
+      row.querySelector('.del-one').addEventListener('click', () => {
+        this.checklist = this.checklist.filter((x) => x.id !== item.id);
+        this._saveChecklist();
+        this._renderChecklist();
+      });
+
+      box.appendChild(row);
+    }
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.__c109App = new C109App();
+});
