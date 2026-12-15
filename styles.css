@@ -2432,3 +2432,74 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
     margin-top: 1px;
   }
 }
+
+/* ==================== OFFICIAL C109 CATALOG GUIDE ACCORDION ==================== */
+.guide-drawer {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.guide-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+}
+
+.guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-summary small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.guide-drawer[open] .guide-summary {
+  border-bottom: 1px solid var(--border);
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.guide-body {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.guide-card {
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.guide-card h4 {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 5px;
+  color: var(--text);
+}
+
+.guide-card ul {
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-card li {
+  font-size: 11px;
+  line-height: 1.48;
+  color: var(--text-muted);
+}

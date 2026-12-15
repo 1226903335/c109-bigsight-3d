@@ -83,7 +83,7 @@
           id="search-input"
           type="text"
           autocomplete="off"
-          placeholder="搜摊位/企业/作品，如：東1 ア-05a、Yostar、2221、绝区零、蔚蓝档案"
+          placeholder="搜摊位/企业/题材/设施：ア-05a、Yostar、原神、救护室、寄存"
         />
         <button id="btn-clear-search" class="clear-btn hidden" title="清除">✕</button>
       </div>
@@ -109,6 +109,17 @@
           <span class="badge-warn">东4–6 改修闭馆</span>
         </div>
         <div id="hall-cards" class="hall-cards"></div>
+      </div>
+
+      <!-- Official C109 Catalog Notes Quick-Reference Accordion (P5, P17–39) -->
+      <div class="section-block">
+        <details id="official-guide-drawer" class="guide-drawer">
+          <summary class="guide-summary">
+            <span>📘 C109 官方目录注意事项速查</span>
+            <small>入场/救护/更衣/寄存/餐饮/快递</small>
+          </summary>
+          <div id="official-guide-body" class="guide-body"></div>
+        </details>
       </div>
     </section>
 
@@ -472,7 +483,7 @@
         <button class="loc-tab" data-cat="kana_hiragana"><strong>あ〜め</strong><small>西1–2 · 1F</small></button>
         <button class="loc-tab" data-cat="alpha_lower"><strong>a〜t</strong><small>南1–2 · 1F</small></button>
         <button class="loc-tab" data-cat="corporate"><strong>企业 127社</strong><small>西3–4 / 南3–4</small></button>
-        <button class="loc-tab" data-cat="landmarks"><strong>大玉 / 地标</strong><small>走廊/车站</small></button>
+        <button class="loc-tab" data-cat="landmarks"><strong>地标 / 设施</strong><small>大玉/救护/更衣</small></button>
       </div>
 
       <!-- Dynamic Thumb-Friendly Block / Booth Grid -->
