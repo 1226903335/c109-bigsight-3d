@@ -321,6 +321,7 @@ html, body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .search-item {
@@ -332,6 +333,7 @@ html, body {
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   font-size: 12px;
+  flex-shrink: 0;
   transition: background 0.12s;
 }
 
