@@ -65,7 +65,7 @@ export const C109_DAYS = {
     color: '#16a34a',
     softBg: 'rgba(22, 163, 74, 0.14)',
     hours: '社团 10:30–16:00 · 企业 10:30–17:00',
-    theme: '游戏专场（蔚蓝档案 / FGO / 赛马娘 / 舰C / 爱马仕 / 刀剑乱舞）',
+    theme: '游戏全专场（蔚蓝档案 / 原神·崩铁·绝区零·鸣潮·NIKKE / 刀剑乱舞 / FGO·月姬 / 偶像大师 / LoveLive! / 赛马娘 / 碧蓝航线 / 舰C）',
   },
   2: {
     id: 2,
@@ -74,7 +74,7 @@ export const C109_DAYS = {
     color: '#ea580c',
     softBg: 'rgba(234, 88, 12, 0.14)',
     hours: '社团 10:30–16:00 · 企业 10:30–17:00',
-    theme: 'VTuber / 东方Project / 动画 / JUMP / Cosplay / 杂货',
+    theme: 'VTuber / 东方Project / 同人软件·音乐·VOCALOID / 动画·高达·JUMP·少年青年漫画·轻小说 / Cosplay / 原创杂货',
   },
   3: {
     id: 3,
@@ -83,9 +83,64 @@ export const C109_DAYS = {
     color: '#7c3aed',
     softBg: 'rgba(124, 58, 237, 0.14)',
     hours: '社团 10:30–16:00 · 企业 10:30–16:00 (早闭馆1h)',
-    theme: '男性向 / 原创创作 / 评论情报 / 铁道旅行军事 / Galgame',
+    theme: '男性向 / Galgame·美少女游戏 / 原创创作·学漫 / 评论·情报·历史文艺 / 铁道·旅行·军事机械',
   },
 };
+
+/**
+ * Official C109 Catalog Notes Quick-Reference Guide (C109CtlgNotes.pdf P5, P9, P17–39)
+ */
+export const C109_OFFICIAL_GUIDE = [
+  {
+    id: 'tickets',
+    icon: '🎫',
+    title: '入场券与时间（无免费自由入场）',
+    items: [
+      '全程无「フリー入場」，须持对应门票或手环（中学生以下随持票家长1名免费）；禁止通宵及首班车前到场。',
+      'アーリー入场 (¥5,000+385)：8:00起核验、10:30入场（东区→东停车场；西南区→入口广场2F Tully\'s旁→屋上待机；12:00后东区票也改从西南区入场）。',
+      '更衣室先行入场 (¥3,000+385)：8:00/9:30于 TFT 西馆报到换装，约11:00引导进入 Big Sight。',
+      '午前手环 (¥1,210，书店预售)：11:00入场，可自由选东停车场或步道公园入场。',
+      '午后手环 (预售¥440 / 当日¥1,000 于入口广场2F大屏旁)：约12:30起仅限西区侧入场（入场后可自由往返东西南各馆）。',
+    ],
+  },
+  {
+    id: 'cosplay',
+    icon: '📸',
+    title: '更衣室 / 寄存处 / 4大 Cosplay 区',
+    items: [
+      'Cosplay 登记费 ¥500/日（15:30前在会议栋更衣室入口办理；更衣室先行票已含）；严禁穿着 Cosplay 来场/回家或在洗手间换装。',
+      '会议栋更衣室 (10:30–17:30，3日目至17:00)：女子 1F 接待大厅、男子 6F。',
+      'TFT 西馆 2F 更衣室：男子 Hall 500、女子 Hall 1000（8:00起供先行入场；返程换装会议栋与 TFT 均可使用）。',
+      '有料寄存处 クローク (¥500/件，任一边>120cm +¥300)：会议栋 7F (10:30–16:30) / TFT 西馆 2F (8:30–16:30)，3日目均至16:00。',
+      '4大 Cosplay 区：东8馆(内+外 10:30–16:30)、东7馆外天线广场(13:00–16:00)、西4F屋上展示场(12:00–16:30)、会议栋1F北侧庭园(10:30–16:30)；3日目至16:00。',
+    ],
+  },
+  {
+    id: 'services',
+    icon: '🏥',
+    title: '救护室 / 服务台 / 失物 / 快递 / 育婴',
+    items: [
+      '3处常设救护室 (7:30–18:00，3日目至16:00)：东1馆主办者事务室(1F)、会议栋 1F、南1馆 2F。',
+      '服务台与官方贩售：东2馆、东7馆、西中庭1F、西4馆、南2馆（售 C109目录¥3,000、纸袋大¥300、C110申请书¥500）；南3馆仅设信息台不售周边。',
+      '失物统一返还：闭馆后集中至「西中庭 1F」一斉返却（1–2日目 16:30–17:30 / 3日目 16:00–17:00）。',
+      '快递搬出 (午后–17:00，仅无现金支付·不可现金)：东1西口佐川、东7东南角ゆうパック、西中庭黑猫售箱/西2黑猫收件、西1东坡道佐川。',
+      '授乳室/婴儿护理：中央入口大厅 2F、东7/8 Link Space 1F 设授乳室；南展示栋 2F & 4F 设 Baby Care Room。',
+    ],
+  },
+  {
+    id: 'dining_transit',
+    icon: '🍜',
+    title: '餐饮改修休止 / 交通防灾 / 下届预告',
+    items: [
+      '⚠️ 东4–6改修影响：东栋 2F 的 FamilyMart、Royal Cafeteria、C&C 咖喱休止营业！东2F正常营业：东京湾厨房(11–17)、源ちゃん(11–16)、香港饮茶楼(11–16)。',
+      '馆内主力餐饮/便利店：会议栋1F Eat iT!(422席 11–17)、北连廊1F星巴克(8–19)/餐厅街、入口广场 7-Eleven/Tully\'s、中央大厅 LAWSON/PRONTO、西中庭2F Royal、南2F LAWSON、南4F FOOD SQUARE(11–16)。',
+      '餐车 (Kitchen Car)：东1–3货车坪(8–16)、庭园(9:30–16)、屋上(8–16)、西4货车坪(10:30–16)。',
+      '交通提示：东京 BRT 停靠「国际展示场站」站前环岛（不停会议栋1F巴士站）；临海线发售 C109 封面一日券 ¥730。',
+      '安全一斉点検：每日 3 次全馆广播检查可疑物 (10:15 / 12:30 / 15:45)，切勿无人看管行李并防范扒手。',
+      '📅 下届 C110 预定：2027年8月14日(土)–15日(日)（2日制，全16馆回归开放）。',
+    ],
+  },
+];
 
 /**
  * Official C109 Hall definitions with real Tokyo Big Sight architectural proportions
@@ -112,11 +167,11 @@ export const HALLS = [
     blockRange: 'ア01–39 / イ–シ',
     entryNode: 'e1_entry',
     genres: {
-      1: ['ブルーアーカイブ (蔚蓝档案)'],
-      2: ['アニメ(その他) (动画综合)'],
+      1: ['ブルーアーカイブ (蔚蓝档案)', 'ゲーム(ネット・ソーシャル: Cygames 碧蓝幻想·PCR·影之诗 / Yostar 明日方舟·终末地·雀魂·星塔旅人)'],
+      2: ['アニメ(その他: EVA·机战·超时空要塞·GBC·少女歌剧·战姬绝唱·莉可丽丝·催眠麦克风·宝可梦·忍乱)', 'ガンダム (高达全系列)', 'ガルパン (少女与战车)'],
       3: ['男性向 (男性向同人)'],
     },
-    notes: '东1–3馆在C109打通连结。墙摊为「ア01–39」，岛摊为「イ–シ」（3日目无「イ」区）。',
+    notes: '东1–3馆打通连结。墙摊「ア01–39」，岛摊「イ–シ」（3日目无「イ」区）。东1主办者事务室设【东区常设救护室 7:30–18:00】；西侧室外设佐川急便搬出点；2F东栋全家/Royal/C&C改修休止。',
   },
   {
     id: 'east2',
@@ -138,11 +193,11 @@ export const HALLS = [
     blockRange: 'ア40–56 / ス–ハ',
     entryNode: 'e2_entry',
     genres: {
-      1: ['ブルーアーカイブ (蔚蓝档案)', 'ゲーム(ネット・ソーシャル)', '刀剣乱舞'],
-      2: ['アニメ(その他)', 'ガンダム (高达)', 'ガルパン (少战)', 'アニメ(少女)', 'FC(ジャンプその他)', 'TV・映画・芸能・特撮', '創作(JUNE/BL)', 'FC(小説)'],
-      3: ['男性向', '鉄道・旅行・メカミリ (铁道/旅行/军事)'],
+      1: ['ブルーアーカイブ (蔚蓝档案)', 'ゲーム(ネット・ソーシャル: Cygames / Yostar / 明日方舟终末地)', '刀剣乱舞', 'ゲーム(恋愛・女性向: 合奏·SideM·IDOLiSH7·扭曲仙境·恋与深空·乙女)'],
+      2: ['アニメ(少女: 光之美少女·魔法少女小圆·偶活)', 'FC(ジャンプその他: 海贼王·鬼灭·咒术·排球·间谍过家家·电锯人·JOJO·游戏王)', 'TV・映画・芸能・特撮 (奥特曼·假面骑士·战队·2.5次元舞台)', '創作(JUNE/BL)'],
+      3: ['男性向 (男性向同人)', '鉄道・旅行・メカミリ (铁道/旅行/军事/机娘/模型)'],
     },
-    notes: '东1–3中心馆，内设综合服务台、准备会贩售点与救护室。',
+    notes: '东1–3中心馆，画廊侧设【东区本部(`地`)、东2服务台(`i`)、准备会贩售(`販`)、失物招领(`?`)】及 Wacom 画材摊；设营日(12/28)事前贩售亦在此处。',
   },
   {
     id: 'east3',
@@ -164,11 +219,11 @@ export const HALLS = [
     blockRange: 'ア57–95 / ヒ–ユ',
     entryNode: 'e3_entry',
     genres: {
-      1: ['ゲーム(恋愛・ソーシャル女性向)', 'スクウェア・エニックス(RPG)', 'ゲーム(RPG)', 'ゲーム(その他)'],
-      2: ['FC(小説)', 'FC(少年)', 'FC(少女・青年)'],
-      3: ['鉄道・旅行・メカミリ (铁道/旅行/军事)'],
+      1: ['スクウェア・エニックス(RPG: FF·DQ·尼尔·异度神剑)', 'ゲーム(RPG: 塞尔达·火纹·炼金工房·法老控轨迹/伊苏·女神异闻录·十三机兵)', 'ゲーム(その他: 格斗·怪猎·生化·法环/魂·如龙·斯普拉遁·逆转·寒蝉·音游·活侠传·UNDERTALE·主播女孩)'],
+      2: ['FC(小説: 凉宫·魔禁·SAO·无职·败犬女主·吹响吧上低音号·小书痴)', 'FC(少年: 柯南·葬送的芙莉莲·蓝锁·五等分·进击的巨人·别当欧尼酱)', 'FC(少女・青年: ちいかわ·来自深渊·迷宫饭·点兔·孤独摇滚·夏目)'],
+      3: ['鉄道・旅行・メカミリ (铁道/旅行/痛车/飞机/军事/模型/摄影)'],
     },
-    notes: '东3馆靠近东7/8连接桥。ア89–92为空位无社团配置。',
+    notes: '东3馆紧邻东7/8连接桥（东侧2F设吸烟区）。ア89–92为空位无社团配置；东1–3室外货车坪有餐车(8:00–16:00)。',
   },
 
   // ======================== EAST 4-6 (CLOSED FOR RENOVATION!) ========================
@@ -257,14 +312,14 @@ export const HALLS = [
     h: 13,
     color: '#0284c7',
     accent: '#0ea5e9',
-    blockRange: 'A–W (3日目无N/O)',
+    blockRange: 'A壁 / W–N (南排) · M–B (北排)',
     entryNode: 'e7_entry',
     genres: {
-      1: ['ゲーム(ネット・ソーシャル) (手游/网游)'],
-      2: ['同人ソフト (同人软件)', '東方Project', 'デジタル(その他) (音乐/数位)'],
+      1: ['ゲーム(ネット・ソーシャル: HoYoverse 原神·崩铁·崩3·绝区零 / NIKKE / 嘟嘟脸 / 鸣潮 / 世界计划プロセカ / 少前 / 第五人格 / 机战少女Alice / 汹涌海豚 / LOL·MMO)'],
+      2: ['同人ソフト (自制游戏/IT技术书/复古PC/Unity/VR)', '東方Project', 'デジタル(その他: 同人音乐DTM / VOCALOID 初音未来 / VOICEROID / 视频)'],
       3: ['男性向 (男性向同人)'],
     },
-    notes: '全馆单体面积最大展厅(11,680㎡)。需经东画廊尽头连廊+Link Space进入。',
+    notes: '全馆单体最大展厅(11,680㎡)，官方图册为南北双排区块（近连廊 W–N，北排 M–B，3日目无 N/O）。入口设东7服务台/失物/准备会贩售，Link Space 设授乳室，东南角设【邮局ゆうパック快递】，馆外天线广场 13:00–16:00 开放 Cosplay 区。',
   },
   {
     id: 'east8',
@@ -286,11 +341,11 @@ export const HALLS = [
     blockRange: '室内/外 Cosplay 摄影区',
     entryNode: 'e8_entry',
     genres: {
-      1: ['室内Cosplay摄影区 + 室外卡车坪区 (~16:30)'],
-      2: ['室内Cosplay摄影区 + 室外卡车坪区 (~16:30)'],
-      3: ['室内Cosplay摄影区 + 室外卡车坪区 (~16:00)'],
+      1: ['室内+室外 Cosplay 摄影区 (10:30–16:30)'],
+      2: ['室内+室外 Cosplay 摄影区 (10:30–16:30)'],
+      3: ['室内+室外 Cosplay 摄影区 (10:30–16:00)'],
     },
-    notes: 'C109东区主要室内Cosplay摄影区，需完成Cosplay登记。',
+    notes: 'C109 东区主力室内+室外 Cosplay 摄影区（须凭 Cosplay 登记证「ちぇんじ」），紧邻 Link Space 授乳室与洗手间。',
   },
 
   // ======================== WEST 1-2 (CIRCLES, 1F) ========================
@@ -311,14 +366,14 @@ export const HALLS = [
     h: 12,
     color: '#0d9488',
     accent: '#14b8a6',
-    blockRange: 'つ–め (墙摊: め)',
+    blockRange: 'め壁 / へ–む(前) · つ–ふ(后)',
     entryNode: 'w1_entry',
     genres: {
-      1: ['TYPE-MOON (FGO/月姬等)', 'ゲーム(電源不要) (桌游/TRPG)'],
-      2: ['コスプレ (Cosplay写真/同人)'],
-      3: ['創作(少女)', '創作(少年)'],
+      1: ['TYPE-MOON (Fate/FGO/月姬/魔法使之夜/空之境界)', 'ゲーム(電源不要: TRPG克苏鲁/桌游/TCG卡牌/麻将)'],
+      2: ['コスプレ (Cosplay写真集/服装纸型/摄影器材)', 'VTuber (バーチャルYouTuber)'],
+      3: ['創作(少女)', '創作(少年)', '学漫 (高校/大学漫研)'],
     },
-    notes: '位于西展示栋1F东侧（靠近东馆方向），经西中庭(青大玉)进入。',
+    notes: '西展示栋1F东侧，官方平面为南北双排纵列（前排 へ–む、后排 つ–ふ、东侧壁摊 め，20/62–65空位）。馆外东侧坡道设佐川急便搬出点，中庭侧设 CELSYS 画材与饮料贩售。',
   },
   {
     id: 'west2',
@@ -337,14 +392,14 @@ export const HALLS = [
     h: 12,
     color: '#0d9488',
     accent: '#14b8a6',
-    blockRange: 'あ–ち (墙摊: あ)',
+    blockRange: 'あ壁 / い–か(前) · き–ち(后)',
     entryNode: 'w2_entry',
     genres: {
-      1: ['アイドルマスター (偶像大师)', 'ラブライブ！ (LoveLive!)'],
-      2: ['VTuber (Hololive / 彩虹社等)'],
-      3: ['創作(少年)', '学漫 (高校漫研)', 'ギャルゲー (美少女游戏)'],
+      1: ['アイドルマスター (偶像大师: 灰姑娘/百万/闪耀色彩/学园偶像大师)', 'ラブライブ！ (LoveLive! 虹咲/水团/星团/莲之空/イキヅライブ)'],
+      2: ['VTuber (Hololive / 彩虹社 / 虚拟主播)', 'コスプレ (Cosplay写真/同人)'],
+      3: ['ギャルゲー (美少女游戏: Leaf/Key/âge/柚子社/八月社/A社/ケロQ/对魔忍/BanG Dream!/D4DJ/IDOLY PRIDE/电音部)', '学漫', '創作(少年)'],
     },
-    notes: '位于西展示栋1F西侧（靠近南展示栋），2日目无「き」区；あ16-21/35/62-65为空位。',
+    notes: '西展示栋1F西侧，官方平面为南北双排纵列（前排 い–か、后排 き–ち、西侧壁摊 あ；2日目无「き」区，あ16–21/35/62–65空位）。前西角设黑猫ヤマト快递收件点。',
   },
 
   // ======================== WEST 3-4 + ROOFTOP (CORPORATE / COSPLAY, 4F) ========================
@@ -398,7 +453,7 @@ export const HALLS = [
       2: ['企业展位 27社 (白银之城 / MIRESI / Muv-Luv / 莲之空 / 闪乱神乐 / TERBIS / アクアプラス 等) ~17:00'],
       3: ['企业展位 27社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于西2馆正上方4F，含13xx/14xx/1931–1943共27家企业展位与学校展示角，内设企业服务台并可通往南3/4馆。',
+    notes: '位于西2馆正上方4F，含13xx/14xx/1931–1943共27家企业展位与学校展示角；入口设【西4服务台(`i`)、准备会贩售(`販`)、失物招领(`?`)】，货车坪有柑橘餐车(10:30–16:00)。',
   },
   {
     id: 'rooftop',
@@ -417,14 +472,14 @@ export const HALLS = [
     h: 2,
     color: '#db2777',
     accent: '#f472b6',
-    blockRange: '露天屋顶 Cosplay 区',
+    blockRange: '露天屋顶 Cosplay 区 (12:00开放)',
     entryNode: 'rooftop_entry',
     genres: {
-      1: ['西4F露天屋顶Cosplay摄影区 (~16:30)'],
-      2: ['西4F露天屋顶Cosplay摄影区 (~16:30)'],
-      3: ['西4F露天屋顶Cosplay摄影区 (~16:00)'],
+      1: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 8:00–16:00'],
+      2: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 8:00–16:00'],
+      3: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:00) · 餐车 8:00–16:00'],
     },
-    notes: '西展示栋4F室外屋顶广场，紧邻西3/4企业摊。冬コミ海风大注意保暖！',
+    notes: '西展示栋4F室外屋顶广场（上午用于西南区Early入场待机，12:00后开放Cosplay区），设洗手间、吸烟区与炸鸡/烤肉串餐车；冬CM海风大注意保暖！',
   },
 
   // ======================== SOUTH 1-2 (CIRCLES, 1F) ========================
@@ -449,10 +504,10 @@ export const HALLS = [
     entryNode: 's1_entry',
     genres: {
       1: ['艦これ (舰队Collection)', 'アズールレーン (碧蓝航线)', 'ウマ娘 (赛马娘)'],
-      2: ['VTuber', 'オリジナル雑貨 (原创杂货)'],
-      3: ['歴史・創作(文芸・小説)', '評論・情報 (评论/技术书)'],
+      2: ['VTuber (バーチャルYouTuber)', 'オリジナル雑貨 (原创杂货/饰品/娃娃)'],
+      3: ['歴史・創作(文芸・小説: 日本史/世界史/三国志/原创小说)', '評論・情報 (评论/情报/技术本/饮食/医疗/赛马)'],
     },
-    notes: '南展示栋1F北侧展厅，经2F南连廊入场后下至1F，或经西2馆1F通道直通。',
+    notes: '南展示栋1F北侧展厅，1F内设南区本部(`地`)与 コミナビ 画材；正上方 2F 连廊设【南1馆2F常设救护室 (7:30–18:00)】、LAWSON 便利店与婴儿护理室。',
   },
   {
     id: 'south2',
@@ -474,11 +529,11 @@ export const HALLS = [
     blockRange: 'a01–32 / b–j',
     entryNode: 's2_entry',
     genres: {
-      1: ['ウマ娘 (赛马娘)'],
-      2: ['オリジナル雑貨 (原创杂货)'],
-      3: ['評論・情報 (评论/情报/技术本)'],
+      1: ['ウマ娘 (赛马娘)', 'アズールレーン (碧蓝航线)', '艦これ (舰队Collection)'],
+      2: ['オリジナル雑貨 (原创杂货/服饰/饰品/Doll)', 'VTuber'],
+      3: ['評論・情報 (评论/活动/饮食/医疗/育儿/赛马/技术书)', '歴史・創作(文芸・小説)'],
     },
-    notes: '南展示栋1F南侧展厅，与南1馆连通，内设南区服务台与准备会贩售点。',
+    notes: '南展示栋1F南侧展厅，与南1馆连通（排布由南向北 b→j 衔接南1 k→t），东侧设【南2服务台(`i`)、准备会贩售(`販`)与失物招领(`?`)】。',
   },
 
   // ======================== SOUTH 3-4 (CORPORATE, 4F) ========================
@@ -506,7 +561,7 @@ export const HALLS = [
       2: ['企业展位 42社 (ANIPLEX / ufotable / 武士道 / 秋田书店 / 光荣特库摩 / 二次元COSPA / 女性向Girls Area 等) ~17:00'],
       3: ['企业展位 42社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于南1馆正上方4F，含21xx–23xx、2911–2916及女性向「ガールズエリア (111–122/911–913)」共42家企业展位与企业服务台。',
+    notes: '位于南1馆正上方4F，含女性向「ガールズエリア (111–122/911–913)」共42社。入口设【南3信息台(`i`)，仅咨询不售准备会周边】，4F设婴儿护理室。',
   },
   {
     id: 'south4',
@@ -532,26 +587,27 @@ export const HALLS = [
       2: ['企业展位 18社 (hololive / 崩铁&绝区零 物贩&展示 / 胜利女神NIKKE / 棕色尘埃2 / NTE / Muse Dash 2 等) ~17:00'],
       3: ['企业展位 18社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于南2馆正上方4F，与南3馆连通，汇集大型手游展台与VTuber人气企业展位共18社。',
+    notes: '位于南2馆正上方4F，汇集18家大型手游/VTuber企业展台；4F外廊旁设【FOOD SQUARE 餐厅 (116席 11:00–16:00)】及婴儿护理室。',
   },
 ];
 
 export const HALL_BY_ID = Object.fromEntries(HALLS.map((h) => [h.id, h]));
 
 /**
- * Key Venue Landmarks (Stations, Entrances, Big Spheres, Changing Rooms, Services)
+ * Key Venue Landmarks & Official C109 Facilities (Strictly mapped from C109CtlgNotes.pdf P10–34)
  */
 export const LANDMARKS = [
+  // ---- Stations & Main Concourse Hubs ----
   {
     id: 'lm_kokusai',
-    name: '国际展示场站 (临海线)',
-    jpName: 'りんかい線 国際展示場駅',
+    name: '国际展示场站 (临海线 / BRT)',
+    jpName: 'りんかい線 国際展示場駅・東京BRT',
     category: 'station',
     floor: '2F',
     x: 49,
     z: -410,
     nodeId: 'st_kokusai',
-    desc: '临海线最近车站，经东步道桥(イーストプロムナード)与やぐら橋步行约7分钟至入口广场。',
+    desc: '临海线最近车站（C109限定卡面一日券¥730），经东步道桥与やぐら橋步行约7分至入口广场。东京BRT停靠本站站前环岛（不停会议栋1F巴士站）；14–17时返程拥挤可改用东京电讯港站。',
   },
   {
     id: 'lm_bigsight_st',
@@ -562,29 +618,29 @@ export const LANDMARKS = [
     x: -175,
     z: -165,
     nodeId: 'st_bigsight',
-    desc: '海鸥线最近车站，2F高架连廊直通入口广场，步行约3分钟，无需下至地面。',
+    desc: '海鸥线最近车站，2F高架连廊直通入口广场（约3分）及西侧 TFT 西馆更衣室/寄存处。',
   },
   {
     id: 'lm_plaza',
-    name: '入口广场 (2F室外)',
+    name: '入口广场 (2F室外 · 7-11/Tully\'s)',
     jpName: 'エントランスプラザ (2F)',
     category: 'hub',
     floor: '2F',
     x: 0,
     z: -72,
     nodeId: 'entrance_plaza',
-    desc: '标志性倒金字塔正前方广场。西南区Early入场接待与当日下午手环贩售点。1F下方为巴士总站。',
+    desc: '倒金字塔正前方广场。西侧设 7-Eleven 与 Tully\'s (8:00–19:00)、西南区Early入场核验(Tully\'s旁 8:00~)与当日午后手环贩售(大屏旁 12:30~ ¥1,000)。1F下方为巴士/出租车站。',
   },
   {
     id: 'lm_entrance_hall',
     name: '中央入口大厅 · 灰大玉 (2F)',
-    jpName: 'エントランスホール (灰大玉)',
+    jpName: 'エントランスホール (灰大玉・LAWSON・授乳室)',
     category: 'sphere',
     floor: '2F',
     x: 0,
     z: 0,
     nodeId: 'entrance_hall',
-    desc: '全馆交通总枢纽！向左(NE)通往东画廊，直行(SE)通往西展示栋，室外南连廊通往南展示栋。',
+    desc: '全馆交通总枢纽！设 LAWSON、PRONTO(8:00–19:00)、ATM、授乳室及商务服务台。左通东画廊、直行西展示栋、外廊通南展示栋，扶梯直上6F男子更衣室/7F寄存处。',
   },
   {
     id: 'lm_red_sphere',
@@ -595,62 +651,231 @@ export const LANDMARKS = [
     x: 245,
     z: 0,
     nodeId: 'galleria_start',
-    desc: '东画廊2F入口处著名红色大球地标，适合与同伴汇合。两侧有餐饮区与通往1F东1–3的扶梯。',
+    desc: '东画廊2F入口标志性红球。2F设餐饮区（东京湾厨房/源ちゃん/香港饮茶楼正常营业；全家/Royal/C&C改修休止），乘下行扶梯至1F东1–3馆。',
   },
   {
     id: 'lm_blue_sphere',
-    name: '西中庭集合点 · 蓝大玉 (1F)',
-    jpName: '西アトリウム (青大玉)',
+    name: '西中庭 · 蓝大玉 / 失物一斉返却总口 (1F)',
+    jpName: '西アトリウム1F (青大玉・落し物一斉返却・販・ヤマト)',
     category: 'sphere',
     floor: '1F',
     x: 8,
     z: 145,
     nodeId: 'west_atrium_1f',
-    desc: '西展示栋中央玻璃中庭1F，内设西区服务台、失物招领总处，四周环绕西1/西2入口及4F扶梯。',
-  },
-  {
-    id: 'lm_changing_w',
-    name: '会议栋 1F 女子更衣室 / 救护室',
-    jpName: '会議棟1F 女子更衣室・救護室',
-    category: 'facility',
-    floor: '1F',
-    x: -24,
-    z: -12,
-    nodeId: 'conf_1f',
-    desc: 'Cosplay女子更衣室(10:30–17:30，3日目至17:00，登记费500円)及会议栋1F救护室。',
-  },
-  {
-    id: 'lm_changing_m',
-    name: '会议栋 6F 男子更衣室',
-    jpName: '会議棟6F 男子更衣室',
-    category: 'facility',
-    floor: '2F',
-    x: 22,
-    z: -12,
-    nodeId: 'entrance_hall',
-    desc: '由会议栋2F大厅乘电梯/扶梯至6F。Cosplay男子更衣室(10:30–17:30，3日目至17:00)。',
+    desc: '西1/西2中央中庭：设西区服务台(`i`)、准备会贩售(`販`)、CELSYS画材、饮料贩售、黑猫纸箱售卖及每日闭馆后【失物一斉返却总窗口 (1–2日目16:30–17:30 / 3日目16:00–17:00)】。',
   },
   {
     id: 'lm_link_space',
-    name: '东7/东8 Link Space 连结大厅',
-    jpName: 'リンクスペース (東7・東8連絡)',
+    name: '东7/东8 Link Space 连结大厅 (授乳室)',
+    jpName: 'リンクスペース (東7・東8連絡・授乳室)',
     category: 'hub',
     floor: '1F',
     x: 625,
     z: 0,
     nodeId: 'link_space',
-    desc: '连接东画廊、东7馆与东8馆的1F通道大厅，人流高峰期注意遵循工作人员单向引导。',
+    desc: '连接东画廊、东7社团馆与东8 Cosplay 馆的1F通道大厅，内设东区【授乳室】与洗手间。',
   },
   {
     id: 'lm_south_concourse',
-    name: '南展示栋 2F 连廊大厅',
+    name: '南展示栋 2F 连廊大厅 (LAWSON/护理室)',
     jpName: '南展示棟 2Fコンコース',
     category: 'hub',
     floor: '2F',
-    x: -102,
-    z: 175,
+    x: -100,
+    z: 184,
     nodeId: 'south_2f_hub',
-    desc: '南1/2馆(下至1F)与南3/4企业馆(上至4F)的立体换乘大厅，直通入口广场2F连廊。',
+    desc: '南1/2社团馆(下1F)与南3/4企业馆(上4F)的立体换乘大厅，旁设南1馆2F救护室、LAWSON便利店、储物柜及2处婴儿护理室。',
+  },
+
+  // ---- Official Cosplay Areas, Changing Rooms & Paid Cloakrooms ----
+  {
+    id: 'lm_garden_cosplay',
+    name: '庭园 Cosplay 区 (会议栋1F北侧外)',
+    jpName: '庭園 コスプレエリア (10:30–16:30)',
+    category: 'cosplay',
+    floor: '1F',
+    x: 56,
+    z: -54,
+    nodeId: 'garden_cosplay',
+    desc: 'C109 官方4大 Cosplay 区之一！位于会议栋1F北侧室外庭园，开放 10:30–16:30（3日目至16:00），设角煮包/可丽饼餐车 (9:30–16:00)，紧邻北连廊1F餐厅街。',
+  },
+  {
+    id: 'lm_e7_antenna',
+    name: '东7馆外 天线广场 Cosplay 区',
+    jpName: '東7ホール外 アンテナサイト (13:00–16:00)',
+    category: 'cosplay',
+    floor: '1F',
+    x: 712,
+    z: -62,
+    nodeId: 'e7_antenna',
+    desc: 'C109 官方东区室外 Cosplay 区，位于东7馆东侧天线广场，开放时间为每日 13:00–16:00。',
+  },
+  {
+    id: 'lm_changing_w',
+    name: '会议栋 1F 女子更衣室 & 会议栋救护室',
+    jpName: '会議棟1F 女子更衣室(レセプションホール)・救護室',
+    category: 'facility',
+    floor: '1F',
+    x: -24,
+    z: -12,
+    nodeId: 'conf_1f',
+    desc: 'Cosplay 女子更衣室(10:30–17:30，3日目至17:00，入口15:30前登记¥500) 及 会议栋1F常设救护室 (7:30–18:00，3日目至16:00)。',
+  },
+  {
+    id: 'lm_changing_m',
+    name: '会议栋 6F 男子更衣室 (2F梯口)',
+    jpName: '会議棟6F 男子更衣室 (2Fエスカレーター)',
+    category: 'facility',
+    floor: '2F',
+    x: 22,
+    z: -12,
+    nodeId: 'entrance_hall',
+    desc: '由中央入口大厅2F乘专梯上6F。Cosplay 男子更衣室(10:30–17:30，3日目至17:00，15:30前登记¥500)。',
+  },
+  {
+    id: 'lm_cloak_conf7',
+    name: '会议栋 7F 有料寄存处 (クローク)',
+    jpName: '会議棟7F クローク (10:30–16:30)',
+    category: 'facility',
+    floor: '2F',
+    x: 24,
+    z: 12,
+    nodeId: 'entrance_hall',
+    desc: '由会议栋2F乘梯上7F。官方行李寄存 ¥500/件（任一边超过120cm加收¥300），10:30–16:30（3日目至16:00），额满即止。',
+  },
+  {
+    id: 'lm_tft_changing',
+    name: 'TFT 西馆 2F 更衣室 & 寄存处',
+    jpName: 'TFT西館2F 男女更衣室(ホール500/1000)・クローク',
+    category: 'facility',
+    floor: '2F',
+    x: -235,
+    z: -185,
+    nodeId: 'tft_west',
+    desc: '紧邻东京Big Sight站！男子 Hall 500 / 女子 Hall 1000（8:00起供更衣室先行入场，返程换装所有人可用）；有料寄存处 8:30–16:30（3日目16:00，¥500/件）。2F亦有多家餐厅（すき家/CoCo壹/Subway等）。',
+  },
+
+  // ---- Official First Aid Rooms, Info / Official Shops, Parcel Delivery & Dining ----
+  {
+    id: 'lm_firstaid_e1',
+    name: '🏥 东1馆 1F 救护室 (主办者事务室)',
+    jpName: '東1ホール主催者事務室 救護室 (7:30–18:00)',
+    category: 'medical',
+    floor: '1F',
+    x: 322,
+    z: 16,
+    nodeId: 'e1_entry',
+    desc: 'C109 东区常设救护室（位于东1与东2馆间画廊侧），驻有志愿医护人员提供应急处理。开放 7:30–18:00（3日目至16:00）；入内可能需要佩戴口罩。',
+  },
+  {
+    id: 'lm_firstaid_s1',
+    name: '🏥 南1馆 2F 救护室 & LAWSON',
+    jpName: '南1ホール2F 救護室・ローソン (7:30–18:00)',
+    category: 'medical',
+    floor: '2F',
+    x: -96,
+    z: 174,
+    nodeId: 'south_2f_hub',
+    desc: 'C109 南区常设救护室（7:30–18:00，3日目至16:00），紧邻南2F LAWSON 便利店、储物柜与婴儿护理室。',
+  },
+  {
+    id: 'lm_info_e2',
+    name: 'ℹ️ 东2馆 服务台 / 准备会贩售 / 失物',
+    jpName: '東2ホール インフォメーション・販・落し物・Wacom',
+    category: 'service',
+    floor: '1F',
+    x: 405,
+    z: 18,
+    nodeId: 'e2_entry',
+    desc: '东区综合服务台、失物招领(8:00–16:00，3日目至15:00)与准备会官方贩售（C109目录¥3,000 / 纸袋大¥300 / C110申込書¥500），旁设 Wacom 画材摊。',
+  },
+  {
+    id: 'lm_info_e7',
+    name: 'ℹ️ 东7馆 服务台 / 准备会贩售 / 失物',
+    jpName: '東7ホール インフォメーション・販・落し物',
+    category: 'service',
+    floor: '1F',
+    x: 636,
+    z: -14,
+    nodeId: 'e7_entry',
+    desc: '东7入口 Link Space 侧：中央口设服务台与失物窗口，西口侧设准备会贩售摊位，通道内设授乳室。',
+  },
+  {
+    id: 'lm_info_w4',
+    name: 'ℹ️ 西4馆 4F 服务台 / 准备会贩售 / 失物',
+    jpName: '西4ホール インフォメーション・販・落し物 (4F)',
+    category: 'service',
+    floor: '4F',
+    x: -18,
+    z: 158,
+    nodeId: 'w4_entry',
+    desc: '西展示栋4F企业区综合服务台、失物窗口与准备会官方贩售点。',
+  },
+  {
+    id: 'lm_info_s2',
+    name: 'ℹ️ 南2馆 1F 服务台 / 准备会贩售 / 失物',
+    jpName: '南2ホール インフォメーション・販・落し物 (1F)',
+    category: 'service',
+    floor: '1F',
+    x: -106,
+    z: 252,
+    nodeId: 's2_entry',
+    desc: '南展示栋1F服务台、失物招领与准备会官方贩售点（南3馆4F仅设咨询台不售周边）。',
+  },
+  {
+    id: 'lm_parcel_east',
+    name: '📦 东区快递搬出 (佐川急便 / 东7ゆうパック)',
+    jpName: '宅配便搬出受付 (東1佐川・東7ゆうパック / 午后–17:00)',
+    category: 'parcel',
+    floor: '1F',
+    x: 234,
+    z: 16,
+    nodeId: 'e1_exit_west',
+    desc: '东1西口外为佐川急便，东7东南角为邮局ゆうパック。午后起至17:00受理；【仅支持信用卡/电子货币，不可现金】，请提前自行打包并线上填单！',
+  },
+  {
+    id: 'lm_parcel_west',
+    name: '📦 西区快递搬出 (黑猫ヤマト / 西1佐川)',
+    jpName: '宅配便搬出受付 (西中庭/西2ヤマト・西1佐川 / 午后–17:00)',
+    category: 'parcel',
+    floor: '1F',
+    x: -26,
+    z: 112,
+    nodeId: 'west_atrium_1f',
+    desc: '西中庭1F售卖黑猫纸箱(8/10/12号/海报筒)，西2前西角黑猫收件，西1东坡道佐川急便。午后起至17:00受理，【仅支持无现金支付】。',
+  },
+  {
+    id: 'lm_dining_conf1',
+    name: '🍽️ 会议栋 1F Eat iT! 美食广场 & 星巴克餐厅街',
+    jpName: '会議棟1F Eat iT!(422席) / 北コンコース1Fレストラン街',
+    category: 'dining',
+    floor: '1F',
+    x: 24,
+    z: 12,
+    nodeId: 'conf_1f_east',
+    desc: 'Eat iT! 422席大型美食广场(11:00–17:00)；紧邻北连廊1F餐厅街：星巴克(8:00–19:00)、マーメイド(11–17)、日比谷マツモトロー(11–17)、大吉乌冬(11–15)。',
+  },
+  {
+    id: 'lm_dining_e2',
+    name: '🍜 东栋 2F 餐饮区 (全家/Royal/C&C改修休止)',
+    jpName: '東棟2F 飲食店 (東京ベイキッチン・源ちゃん・香港飲茶楼)',
+    category: 'dining',
+    floor: '2F',
+    x: 330,
+    z: -6,
+    nodeId: 'galleria_e1',
+    desc: '正常营业：东京湾厨房(11–17)、筑地食堂源ちゃん(11–16)、香港饮茶楼(11–16)。⚠️ 注意：因东4–6改修工事，东栋2F FamilyMart、Royal Cafeteria、C&C咖喱全程休止！',
+  },
+  {
+    id: 'lm_dining_s4',
+    name: '🍔 南栋 4F FOOD SQUARE 餐厅',
+    jpName: '南展示棟4F FOOD SQUARE (116席 11:00–16:00)',
+    category: 'dining',
+    floor: '4F',
+    x: -102,
+    z: 238,
+    nodeId: 'south_4f_foyer_s4',
+    desc: '南展示栋4F明亮餐厅（116席，11:00–16:00），供应拉面与手工汉堡，紧邻南4F婴儿护理室。',
   },
 ];
 
@@ -825,40 +1050,185 @@ function buildC109CircleBlocks() {
     });
   });
 
-  // ==================== 2. EAST 7 (Uppercase A–W) ====================
-  // East 7 (X: 575..693, Z: -114..-16): Wall A01-48 along North wall (Z ≈ -108), Islands B–W
+  // ==================== 2. EAST 7 (Uppercase A–W — Official 2-Tier Layout from C109CtlgNotes.pdf P12!) ====================
+  // East 7 (X: 575..693, Z: -114..-16):
+  //  - Outer Wall A (01–48) along North/Bay edge
+  //  - South Tier (near Link Space, Z ≈ -37): W V U T S R Q P O N (10 cols from -X to +X, N shortest at diagonal corner!)
+  //  - North Tier (deeper inside, Z ≈ -81): M L K J I H G F E D C B (12 cols from -X to +X)
   addBlock({
     hallId: 'east7',
     code: 'A',
     label: 'A (01–48 壁)',
     kind: 'wall',
     x: 634,
-    z: -108,
-    w: 106,
-    d: 5.5,
+    z: -109,
+    w: 104,
+    d: 5.0,
     minSpace: 1,
     maxSpace: 48,
     spaceAxis: 'x',
   });
-  const e7Islands = [
-    { c: 'B', max: 48 }, { c: 'C', max: 48 }, { c: 'D', max: 48 }, { c: 'E', max: 48 },
-    { c: 'F', max: 48 }, { c: 'G', max: 48 }, { c: 'H', max: 48 }, { c: 'I', max: 48 },
-    { c: 'J', max: 48 }, { c: 'K', max: 48 }, { c: 'L', max: 48 }, { c: 'M', max: 48 },
-    { c: 'N', max: 12, absent: [3] }, { c: 'O', max: 24, absent: [3] }, { c: 'P', max: 24 },
-    { c: 'Q', max: 46 }, { c: 'R', max: 46 }, { c: 'S', max: 46 },
-    { c: 'T', max: 48 }, { c: 'U', max: 48 }, { c: 'V', max: 48 }, { c: 'W', max: 48 },
+  const e7SouthTier = [
+    { c: 'W', max: 48, d: 28 }, { c: 'V', max: 48, d: 28 }, { c: 'U', max: 48, d: 28 },
+    { c: 'T', max: 48, d: 28 }, { c: 'S', max: 46, d: 28 }, { c: 'R', max: 46, d: 28 },
+    { c: 'Q', max: 46, d: 28 }, { c: 'P', max: 24, d: 24 },
+    { c: 'O', max: 24, d: 22, absent: [3] }, { c: 'N', max: 12, d: 14, absent: [3] },
   ];
-  e7Islands.forEach((b, idx) => {
-    const x = 582 + idx * 4.95;
-    const len = b.max <= 12 ? 24 : b.max <= 24 ? 38 : 66;
+  e7SouthTier.forEach((b, idx) => {
+    const x = 584 + idx * 9.5;
+    const zCenter = -51 + b.d / 2; // Flush with central cross-aisle at Z = -55!
     addBlock({
       hallId: 'east7',
       code: b.c,
       kind: 'island',
       x,
-      z: -62,
-      w: 2.9,
-      d: len,
+      z: zCenter,
+      w: 4.2,
+      d: b.d,
+      minSpace: 1,
+      maxSpace: b.max,
+      spaceAxis: 'z',
+      absentDays: b.absent || [],
+    });
+  });
+  const e7NorthTier = [
+    { c: 'M', max: 48 }, { c: 'L', max: 48 }, { c: 'K', max: 48 }, { c: 'J', max: 48 },
+    { c: 'I', max: 48 }, { c: 'H', max: 48 }, { c: 'G', max: 48 }, { c: 'F', max: 48 },
+    { c: 'E', max: 48 }, { c: 'D', max: 48 }, { c: 'C', max: 48 }, { c: 'B', max: 48 },
+  ];
+  e7NorthTier.forEach((b, idx) => {
+    const x = 583.5 + idx * 9.1;
+    addBlock({
+      hallId: 'east7',
+      code: b.c,
+      kind: 'island',
+      x,
+      z: -80,
+      w: 4.2,
+      d: 36,
+      minSpace: 1,
+      maxSpace: b.max,
+      spaceAxis: 'z',
+    });
+  });
+
+  // ==================== 3. WEST 1 (Hiragana つ〜め — Official 2-Tier Vertical Columns from C109CtlgNotes.pdf P14!) ====================
+  // West 1 (X: 38..106, Z: 90..220):
+  //  - Wall め01-73 along outer East wall (X ≈ 101.5)
+  //  - Front Tier (near Atrium/Entrance, Z ≈ 119): へ ほ ま み む (5 vertical cols)
+  //  - Back Tier (deeper toward Bay, Z ≈ 187): つ て と な に ぬ (short behind Atrium) + ね の は ひ ふ (full depth)
+  addBlock({
+    hallId: 'west1',
+    code: 'め',
+    label: 'め (01–73 壁)',
+    kind: 'wall',
+    x: 101.5,
+    z: 155,
+    w: 5.0,
+    d: 118,
+    minSpace: 1,
+    maxSpace: 73,
+    spaceAxis: 'z',
+    emptySpaces: '20 / 62–65空位',
+  });
+  const w1FrontTier = [
+    { c: 'へ', max: 52 }, { c: 'ほ', max: 52 }, { c: 'ま', max: 52 }, { c: 'み', max: 52 }, { c: 'む', max: 52 },
+  ];
+  w1FrontTier.forEach((b, idx) => {
+    const x = 47.5 + idx * 11.2;
+    addBlock({
+      hallId: 'west1',
+      code: b.c,
+      kind: 'island',
+      x,
+      z: 119,
+      w: 4.6,
+      d: 44,
+      minSpace: 1,
+      maxSpace: b.max,
+      spaceAxis: 'z',
+    });
+  });
+  const w1BackTier = [
+    { c: 'つ', max: 28 }, { c: 'て', max: 28 }, { c: 'と', max: 28 }, { c: 'な', max: 28 },
+    { c: 'に', max: 26 }, { c: 'ぬ', max: 26 },
+    { c: 'ね', max: 52 }, { c: 'の', max: 52 }, { c: 'は', max: 52 }, { c: 'ひ', max: 52 }, { c: 'ふ', max: 52 },
+  ];
+  w1BackTier.forEach((b, idx) => {
+    const x = 43.2 + idx * 5.2;
+    const isShort = b.max <= 28;
+    const depth = isShort ? 36 : 52;
+    const zCenter = isShort ? 194 : 186;
+    addBlock({
+      hallId: 'west1',
+      code: b.c,
+      kind: 'island',
+      x,
+      z: zCenter,
+      w: 2.8,
+      d: depth,
+      minSpace: 1,
+      maxSpace: b.max,
+      spaceAxis: 'z',
+    });
+  });
+
+  // ==================== 4. WEST 2 (Hiragana あ〜ち — Official 2-Tier Vertical Columns from C109CtlgNotes.pdf P14!) ====================
+  // West 2 (X: -90..-22, Z: 90..220):
+  //  - Wall あ01-73 along outer West wall (X ≈ -85.5)
+  //  - Front Tier (near Atrium/Entrance, Z ≈ 119): い う え お か (5 vertical cols)
+  //  - Back Tier (deeper toward Bay/South, Z ≈ 187): き く け こ さ (full depth) + し す せ そ た ち (short behind Atrium)
+  addBlock({
+    hallId: 'west2',
+    code: 'あ',
+    label: 'あ (01–73 壁)',
+    kind: 'wall',
+    x: -85.5,
+    z: 155,
+    w: 5.0,
+    d: 118,
+    minSpace: 1,
+    maxSpace: 73,
+    spaceAxis: 'z',
+    emptySpaces: '16–21 / 35 / 62–65空位',
+  });
+  const w2FrontTier = [
+    { c: 'い', max: 52 }, { c: 'う', max: 52 }, { c: 'え', max: 52 }, { c: 'お', max: 52 }, { c: 'か', max: 52 },
+  ];
+  w2FrontTier.forEach((b, idx) => {
+    const x = -76.3 + idx * 11.2;
+    addBlock({
+      hallId: 'west2',
+      code: b.c,
+      kind: 'island',
+      x,
+      z: 119,
+      w: 4.6,
+      d: 44,
+      minSpace: 1,
+      maxSpace: b.max,
+      spaceAxis: 'z',
+    });
+  });
+  const w2BackTier = [
+    { c: 'き', max: 52, absent: [2] }, // Day 2 has no き block!
+    { c: 'く', max: 52 }, { c: 'け', max: 52 }, { c: 'こ', max: 52 }, { c: 'さ', max: 52 },
+    { c: 'し', max: 26 }, { c: 'す', max: 26 },
+    { c: 'せ', max: 28 }, { c: 'そ', max: 28 }, { c: 'た', max: 28 }, { c: 'ち', max: 28 },
+  ];
+  w2BackTier.forEach((b, idx) => {
+    const x = -79.2 + idx * 5.2;
+    const isShort = b.max <= 28;
+    const depth = isShort ? 36 : 52;
+    const zCenter = isShort ? 194 : 186;
+    addBlock({
+      hallId: 'west2',
+      code: b.c,
+      kind: 'island',
+      x,
+      z: zCenter,
+      w: 2.8,
+      d: depth,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
@@ -866,88 +1236,8 @@ function buildC109CircleBlocks() {
     });
   });
 
-  // ==================== 3. WEST 1 (Hiragana つ〜め) ====================
-  // West 1 (X: 38..106, Z: 90..220): Wall め01-73 along outer East wall (X ≈ 101), Islands つ〜む (16 rows)
-  addBlock({
-    hallId: 'west1',
-    code: 'め',
-    label: 'め (01–73 壁)',
-    kind: 'wall',
-    x: 101,
-    z: 155,
-    w: 5.5,
-    d: 118,
-    minSpace: 1,
-    maxSpace: 73,
-    spaceAxis: 'z',
-    emptySpaces: '20 / 62–65空位',
-  });
-  const w1Islands = [
-    { c: 'つ', max: 28 }, { c: 'て', max: 28 }, { c: 'と', max: 28 }, { c: 'な', max: 28 },
-    { c: 'に', max: 26 }, { c: 'ぬ', max: 26 }, { c: 'ね', max: 52 }, { c: 'の', max: 52 },
-    { c: 'は', max: 52 }, { c: 'ひ', max: 52 }, { c: 'ふ', max: 52 },
-    { c: 'へ', max: 52 }, { c: 'ほ', max: 52 }, { c: 'ま', max: 52 }, { c: 'み', max: 52 }, { c: 'む', max: 52 },
-  ];
-  w1Islands.forEach((b, idx) => {
-    const z = 98 + idx * 7.5;
-    const width = b.max <= 28 ? 30 : 48;
-    addBlock({
-      hallId: 'west1',
-      code: b.c,
-      kind: 'island',
-      x: 68,
-      z,
-      w: width,
-      d: 4.2,
-      minSpace: 1,
-      maxSpace: b.max,
-      spaceAxis: 'x',
-    });
-  });
-
-  // ==================== 4. WEST 2 (Hiragana あ〜ち) ====================
-  // West 2 (X: -90..-22, Z: 90..220): Wall あ01-73 along outer West wall (X ≈ -85), Islands い〜ち (16 rows)
-  addBlock({
-    hallId: 'west2',
-    code: 'あ',
-    label: 'あ (01–73 壁)',
-    kind: 'wall',
-    x: -85,
-    z: 155,
-    w: 5.5,
-    d: 118,
-    minSpace: 1,
-    maxSpace: 73,
-    spaceAxis: 'z',
-    emptySpaces: '16–21 / 35 / 62–65空位',
-  });
-  const w2Islands = [
-    { c: 'い', max: 52 }, { c: 'う', max: 52 }, { c: 'え', max: 52 }, { c: 'お', max: 52 }, { c: 'か', max: 52 },
-    { c: 'き', max: 52, absent: [2] }, // Day 2 has no き block!
-    { c: 'く', max: 52 }, { c: 'け', max: 52 }, { c: 'こ', max: 52 }, { c: 'さ', max: 52 },
-    { c: 'し', max: 26 }, { c: 'す', max: 26 },
-    { c: 'せ', max: 28 }, { c: 'そ', max: 28 }, { c: 'た', max: 28 }, { c: 'ち', max: 28 },
-  ];
-  w2Islands.forEach((b, idx) => {
-    const z = 98 + idx * 7.5;
-    const width = b.max <= 28 ? 30 : 48;
-    addBlock({
-      hallId: 'west2',
-      code: b.c,
-      kind: 'island',
-      x: -52,
-      z,
-      w: width,
-      d: 4.2,
-      minSpace: 1,
-      maxSpace: b.max,
-      spaceAxis: 'x',
-      absentDays: b.absent || [],
-    });
-  });
-
-  // ==================== 5. SOUTH 1 (Lowercase a33–54, k–t) ====================
-  // South 1 (X: -176..-104, Z: 162..234): Wall a33–54 along West outer wall (X ≈ -171), Islands k–t (10 rows)
+  // ==================== 5. SOUTH 1 (Lowercase a33–54, k–t — Monotonic South->North from C109CtlgNotes.pdf P14!) ====================
+  // South 1 (X: -176..-104, Z: 162..234): Wall a33–54 along West outer wall (X ≈ -171), Islands k(south) -> t(north)
   addBlock({
     hallId: 'south1',
     code: 'a',
@@ -960,6 +1250,7 @@ function buildC109CircleBlocks() {
     minSpace: 33,
     maxSpace: 54,
     spaceAxis: 'z',
+    reverseNumbers: true,
   });
   const s1Islands = [
     { c: 'k', max: 46 }, { c: 'l', max: 46 }, { c: 'm', max: 46 }, { c: 'n', max: 46 },
@@ -967,7 +1258,7 @@ function buildC109CircleBlocks() {
     { c: 's', max: 44 }, { c: 't', max: 44 },
   ];
   s1Islands.forEach((b, idx) => {
-    const z = 169 + idx * 6.4;
+    const z = 227 - idx * 6.4; // k at Z=227 (adjacent to South 2 j!), t at Z=169.4 (north end near West 2!)
     addBlock({
       hallId: 'south1',
       code: b.c,
@@ -975,15 +1266,15 @@ function buildC109CircleBlocks() {
       x: -136,
       z,
       w: 50,
-      d: 3.8,
+      d: 3.6,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'x',
     });
   });
 
-  // ==================== 6. SOUTH 2 (Lowercase a01–32, b–j) ====================
-  // South 2 (X: -176..-104, Z: 238..310): Wall a01–32 along West outer wall (X ≈ -171), Islands b–j (9 rows)
+  // ==================== 6. SOUTH 2 (Lowercase a01–32, b–j — Monotonic South->North from C109CtlgNotes.pdf P14!) ====================
+  // South 2 (X: -176..-104, Z: 238..310): Wall a01–32 along West outer wall (X ≈ -171), Islands b(far south) -> j(north)
   addBlock({
     hallId: 'south2',
     code: 'a',
@@ -996,6 +1287,7 @@ function buildC109CircleBlocks() {
     minSpace: 1,
     maxSpace: 32,
     spaceAxis: 'z',
+    reverseNumbers: true,
   });
   const s2Islands = [
     { c: 'b', max: 46 }, { c: 'c', max: 46 }, { c: 'd', max: 46 },
@@ -1003,7 +1295,7 @@ function buildC109CircleBlocks() {
     { c: 'h', max: 44 }, { c: 'i', max: 44 }, { c: 'j', max: 44 },
   ];
   s2Islands.forEach((b, idx) => {
-    const z = 246 + idx * 7.0;
+    const z = 302 - idx * 7.0; // b at Z=302 (south parking end), j at Z=246 (adjacent to South 1 k!)
     addBlock({
       hallId: 'south2',
       code: b.c,
@@ -1011,7 +1303,7 @@ function buildC109CircleBlocks() {
       x: -136,
       z,
       w: 50,
-      d: 4.0,
+      d: 3.8,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'x',
@@ -1273,6 +1565,7 @@ export const NAV_NODES = {
   st_kokusai: { id: 'st_kokusai', name: '国际展示场站 (临海线)', jp: 'りんかい線 国際展示場駅', x: 49, z: -410, floor: '2F', type: 'station' },
   yagura_bridge: { id: 'yagura_bridge', name: 'やぐら橋 (东步道桥)', jp: 'イーストプロムナード・やぐら橋', x: 24, z: -225, floor: '2F', type: 'outdoor' },
   st_bigsight: { id: 'st_bigsight', name: '东京Big Sight站 (海鸥线)', jp: 'ゆりかもめ 東京ビッグサイト駅', x: -175, z: -165, floor: '2F', type: 'station' },
+  tft_west: { id: 'tft_west', name: 'TFT 西馆 2F (男女更衣室/寄存处)', jp: 'TFT西館2F (ホール500/1000・クローク)', x: -235, z: -185, floor: '2F', type: 'facility' },
   west_deck: { id: 'west_deck', name: '海鸥线2F联络天桥', jp: '2F連絡デッキ', x: -85, z: -110, floor: '2F', type: 'outdoor' },
 
   // ---- Central Conference Tower / Entrance Hub ----
@@ -1281,7 +1574,8 @@ export const NAV_NODES = {
   entrance_hall: { id: 'entrance_hall', name: '中央入口大厅 · 灰大玉 (2F)', jp: 'エントランスホール (灰大玉)', x: 0, z: 0, floor: '2F', type: 'hub' },
   conf_2f_esc_top: { id: 'conf_2f_esc_top', name: '中央大厅2F · 会议栋扶梯口', jp: '会議棟1Fエスカレーター(2F)', x: -24, z: 12, floor: '2F', type: 'corridor' },
   conf_1f: { id: 'conf_1f', name: '会议栋1F (女子更衣室/救护室)', jp: '会議棟1F', x: -24, z: -12, floor: '1F', type: 'facility' },
-  conf_1f_east: { id: 'conf_1f_east', name: '会议栋1F东侧联络口', jp: '会議棟1F東通路', x: 8, z: -12, floor: '1F', type: 'corridor' },
+  conf_1f_east: { id: 'conf_1f_east', name: '会议栋1F东侧 (Eat iT!/餐厅街口)', jp: '会議棟1F東通路・北コンコース1F', x: 8, z: -12, floor: '1F', type: 'corridor' },
+  garden_cosplay: { id: 'garden_cosplay', name: '庭园 Cosplay 区 (会议栋1F北侧外)', jp: '庭園 コスプレエリア (1F)', x: 56, z: -54, floor: '1F', type: 'outdoor' },
   west_1f_passage: { id: 'west_1f_passage', name: '1F中央联络通道 (西中庭↔会议栋)', jp: '1F連絡通路', x: 8, z: 64, floor: '1F', type: 'corridor' },
 
   // ---- North Concourse -> East Galleria (2F) -> East 1-3 & East 7-8 (1F) ----
@@ -1313,7 +1607,8 @@ export const NAV_NODES = {
   link_space: { id: 'link_space', name: 'Link Space (东7/东8分岔大厅)', jp: 'リンクスペース (1F)', x: 634, z: 0, floor: '1F', type: 'hub' },
   e7_entry_w: { id: 'e7_entry_w', name: '东7馆 西侧入口 (1F)', jp: '東7ホール西入口 (1F)', x: 585, z: -20, floor: '1F', type: 'hall_entry', hallId: 'east7' },
   e7_entry: { id: 'e7_entry', name: '东7馆 1F中央入口', jp: '東7ホール入口 (1F)', x: 634, z: -20, floor: '1F', type: 'hall_entry', hallId: 'east7' },
-  e7_center: { id: 'e7_center', name: '东7馆 中心主通道', jp: '東7ホール中央', x: 634, z: -65, floor: '1F', type: 'hall_inside', hallId: 'east7' },
+  e7_center: { id: 'e7_center', name: '东7馆 中心主通道', jp: '東7ホール中央', x: 634, z: -56, floor: '1F', type: 'hall_inside', hallId: 'east7' },
+  e7_antenna: { id: 'e7_antenna', name: '东7馆外 天线广场 Cosplay 区', jp: '東7ホール外 アンテナサイト (1F)', x: 712, z: -62, floor: '1F', type: 'outdoor' },
   e8_entry: { id: 'e8_entry', name: '东8馆 Cosplay区入口', jp: '東8ホール入口 (1F)', x: 620, z: 20, floor: '1F', type: 'hall_entry', hallId: 'east8' },
   e8_center: { id: 'e8_center', name: '东8馆 室内Cosplay区', jp: '東8ホール中央', x: 620, z: 42, floor: '1F', type: 'hall_inside', hallId: 'east8' },
 
@@ -1365,19 +1660,21 @@ export const NAV_NODES = {
 
 // Undirected weighted edges: [from, to, mode]
 export const NAV_EDGES = [
-  // Station approaches
+  // Station approaches & TFT West Hall 2F bridge
   ['st_kokusai', 'yagura_bridge', 'outdoor'],
   ['yagura_bridge', 'entrance_plaza', 'outdoor'],
+  ['tft_west', 'st_bigsight', 'bridge'],
   ['st_bigsight', 'west_deck', 'outdoor'],
   ['west_deck', 'entrance_plaza', 'outdoor'],
 
-  // Entrance Plaza <-> Entrance Hall <-> Conference 1F (aligned along real indoor 1F corridor & stairwell!)
+  // Entrance Plaza <-> Entrance Hall <-> Conference 1F & Garden Cosplay Area
   ['entrance_plaza', 'entrance_hall', 'walk'],
   ['entrance_hall', 'conf_2f_esc_top', 'walk'],
   ['conf_1f', 'conf_2f_esc_top', 'escalator'],
   ['west_atrium_1f', 'west_1f_passage', 'walk'],
   ['west_1f_passage', 'conf_1f_east', 'walk'],
   ['conf_1f_east', 'conf_1f', 'walk'],
+  ['conf_1f_east', 'garden_cosplay', 'outdoor'],
 
   // Entrance Hall -> North Concourse -> East Galleria (2F)
   ['entrance_hall', 'north_concourse_mid', 'moving_walk'],
@@ -1418,6 +1715,7 @@ export const NAV_EDGES = [
   ['e7_entry_w', 'e7_entry', 'walk'],
   ['e7_entry', 'link_space', 'walk'],
   ['e7_entry', 'e7_center', 'walk'],
+  ['link_space', 'e7_antenna', 'outdoor'],
   ['link_space', 'e8_entry', 'walk'],
   ['e8_entry', 'e8_center', 'walk'],
 

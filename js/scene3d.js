@@ -499,9 +499,9 @@ export class BigSightScene3D {
 
     // Conference Tower label (compact & automatically dimmed during active route navigation)
     const confLabel = this._makeLabelSprite(
-      ['会议栋 (倒金字塔)', '1F女子更衣室 · 6F男子更衣室'],
-      { bg: 'rgba(15, 23, 42, 0.86)', border: '#94a3b8', fontSize: 28, subFontSize: 19 },
-      42,
+      ['会议栋 (倒金字塔)', '1F女子更衣室・救护 · 6F男子 · 7F寄存'],
+      { bg: 'rgba(15, 23, 42, 0.86)', border: '#94a3b8', fontSize: 28, subFontSize: 18 },
+      44,
       12
     );
     confLabel.position.set(0, 69, 0);
@@ -772,7 +772,8 @@ export class BigSightScene3D {
     ws4F.position.set(-95, -0.5, 190);
     f4.add(ws4F);
 
-    // 8. Train Station Walkways & Station Buildings (2F)
+    // 8. Train Station Walkways, TFT West Hall 2F Bridge & Station Buildings (2F)
+    buildWalkwaySegment([-235, -185], [-175, -165], 10, f2);
     buildWalkwaySegment([-175, -165], [-85, -110], 11, f2);
     buildWalkwaySegment([-85, -110], [-36, -78], 11, f2);
     buildWalkwaySegment([49, -410], [24, -225], 14, f2);
@@ -780,6 +781,64 @@ export class BigSightScene3D {
 
     const stMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.35 });
     const stAccentMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35 });
+
+    // TFT West Hall (2F Changing Rooms Hall 500/1000 & Cloakroom, west of Big Sight Station — C109CtlgNotes P11/22/26)
+    const tftLm = LANDMARKS.find((l) => l.id === 'lm_tft_changing');
+    const tftMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.55, metalness: 0.2 });
+    const tftMesh = new THREE.Mesh(new THREE.BoxGeometry(42, 14, 34), tftMat);
+    tftMesh.position.set(-245, 7, -190);
+    tftMesh.castShadow = true;
+    tftMesh.receiveShadow = true;
+    if (tftLm) {
+      tftMesh.userData = { kind: 'landmark', landmark: tftLm };
+      this.interactableMeshes.push(tftMesh);
+    }
+    f2.add(tftMesh);
+    const tftTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(43, 1.4, 35),
+      new THREE.MeshStandardMaterial({ color: '#f472b6', emissive: '#db2777', emissiveIntensity: 0.35 })
+    );
+    tftTrim.position.set(-245, 14.4, -190);
+    f2.add(tftTrim);
+
+    // Official Outdoor Cosplay Areas #3 & #4 (1F: Conference Tower Garden 庭園 & East 7 Antenna Site — C109CtlgNotes P16/P24)
+    const gardenLm = LANDMARKS.find((l) => l.id === 'lm_garden_cosplay');
+    const gardenLawn = new THREE.Mesh(
+      new THREE.BoxGeometry(46, 0.5, 36),
+      new THREE.MeshStandardMaterial({ color: '#bbf7d0', roughness: 0.9 })
+    );
+    gardenLawn.position.set(62, -0.1, -54);
+    gardenLawn.receiveShadow = true;
+    if (gardenLm) {
+      gardenLawn.userData = { kind: 'landmark', landmark: gardenLm };
+      this.interactableMeshes.push(gardenLawn);
+    }
+    f1.add(gardenLawn);
+    const gardenBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(46.4, 1.6, 36.4)),
+      new THREE.LineBasicMaterial({ color: '#db2777', transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    gardenBorder.position.set(62, 0.8, -54);
+    f1.add(gardenBorder);
+
+    const antLm = LANDMARKS.find((l) => l.id === 'lm_e7_antenna');
+    const antPad = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 0.5, 58),
+      new THREE.MeshStandardMaterial({ color: '#fce7f3', roughness: 0.88 })
+    );
+    antPad.position.set(714, -0.1, -62);
+    antPad.receiveShadow = true;
+    if (antLm) {
+      antPad.userData = { kind: 'landmark', landmark: antLm };
+      this.interactableMeshes.push(antPad);
+    }
+    f1.add(antPad);
+    const antBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(28.4, 1.6, 58.4)),
+      new THREE.LineBasicMaterial({ color: '#db2777', transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    antBorder.position.set(714, 0.8, -62);
+    f1.add(antBorder);
 
     // Tokyo Big Sight Station (Yurikamome)
     const stYuri = new THREE.Mesh(new THREE.BoxGeometry(58, 11, 22), stMat);
@@ -1330,16 +1389,28 @@ export class BigSightScene3D {
         this.interactableMeshes.push(orb);
       }
 
-      if (lm.category === 'station' || lm.category === 'sphere') {
-        const bg = lm.category === 'station' ? 'rgba(3, 105, 161, 0.92)' : 'rgba(30, 41, 59, 0.88)';
-        const border = lm.category === 'station' ? '#7dd3fc' : sphereColors[lm.id] || '#e2e8f0';
+      if (lm.category === 'station' || lm.category === 'sphere' || lm.category === 'cosplay' || lm.id === 'lm_tft_changing') {
+        const isCos = lm.category === 'cosplay';
+        const isTft = lm.id === 'lm_tft_changing';
+        const bg = lm.category === 'station'
+          ? 'rgba(3, 105, 161, 0.92)'
+          : isCos
+            ? 'rgba(190, 24, 93, 0.90)'
+            : isTft
+              ? 'rgba(71, 85, 105, 0.92)'
+              : 'rgba(30, 41, 59, 0.88)';
+        const border = lm.category === 'station'
+          ? '#7dd3fc'
+          : isCos || isTft
+            ? '#f472b6'
+            : sphereColors[lm.id] || '#e2e8f0';
         const sp = this._makeLabelSprite(
           [lm.name, lm.jpName],
-          { bg, border, fontSize: 27, subFontSize: 18, width: 480, height: 120 },
-          lm.category === 'station' ? 56 : 36,
-          lm.category === 'station' ? 14 : 9.5
+          { bg, border, fontSize: 27, subFontSize: 18, width: 500, height: 120 },
+          lm.category === 'station' ? 56 : isTft ? 48 : isCos ? 42 : 36,
+          lm.category === 'station' ? 14 : isTft ? 12 : isCos ? 10.5 : 9.5
         );
-        sp.position.set(lm.x, lm.category === 'station' ? 22 : 14, lm.z);
+        sp.position.set(lm.x, lm.category === 'station' || isTft ? 22 : isCos ? 11 : 14, lm.z);
         parent.add(sp);
         this.landmarkLabels.push({ sprite: sp, landmark: lm });
       }
@@ -1598,20 +1669,20 @@ export class BigSightScene3D {
 
     // 1. Hall Entrance Portal Archways (walk straight underneath them in FPV!)
     const portals = [
-      { floor: '1F', x: 280, z: 21, rotY: 0, w: 12, main: '東1ホール · 东1馆', sub: '1F 社团区 ア01–39 / イ〜シ', bg: '#1e3a8a', accent: '#60a5fa' },
-      { floor: '1F', x: 380, z: 21, rotY: 0, w: 12, main: '東2ホール · 东2馆', sub: '1F 社团区 ア40–56 / ス〜ハ', bg: '#1e3a8a', accent: '#60a5fa' },
-      { floor: '1F', x: 480, z: 21, rotY: 0, w: 12, main: '東3ホール · 东3馆', sub: '1F 社团区 ア57–95 / ヒ〜ユ', bg: '#1e3a8a', accent: '#60a5fa' },
-      { floor: '1F', x: 585, z: -17, rotY: 0, w: 11, main: '東7ホール 西入口', sub: '1F 东7社团区 A〜W', bg: '#075985', accent: '#38bdf8' },
-      { floor: '1F', x: 634, z: -17, rotY: 0, w: 12, main: '東7ホール 中央口', sub: '1F 东7社团区 A〜W', bg: '#075985', accent: '#38bdf8' },
-      { floor: '1F', x: 620, z: 17, rotY: 0, w: 11, main: '東8ホール · Cosplay', sub: '1F 室内/外 Cosplay 摄影区', bg: '#831843', accent: '#f472b6' },
-      { floor: '1F', x: 38, z: 145, rotY: Math.PI / 2, w: 12, main: '西1ホール · 西1馆', sub: '1F 社团区 つ〜め (壁め)', bg: '#115e59', accent: '#2dd4bf' },
-      { floor: '1F', x: -22, z: 145, rotY: Math.PI / 2, w: 12, main: '西2ホール · 西2馆', sub: '1F 社团区 あ〜ち (壁あ)', bg: '#115e59', accent: '#2dd4bf' },
-      { floor: '4F', x: 38, z: 164, rotY: Math.PI / 2, w: 12, main: '西3ホール · 4F企业摊', sub: 'No.1111 Yostar / 鹰角 / KADOKAWA', bg: '#9a3412', accent: '#fbbf24' },
-      { floor: '4F', x: -22, z: 164, rotY: Math.PI / 2, w: 12, main: '西4ホール · 4F企业摊', sub: 'No.1324–1431 / MIRESI / 白银之城', bg: '#9a3412', accent: '#fbbf24' },
-      { floor: '1F', x: -105, z: 198, rotY: Math.PI / 2, w: 11, main: '南1ホール · 南1馆', sub: '1F 社团区 a33–54 / k〜t', bg: '#312e81', accent: '#818cf8' },
-      { floor: '1F', x: -105, z: 270, rotY: Math.PI / 2, w: 11, main: '南2ホール · 南2馆', sub: '1F 社团区 a01–32 / b〜j', bg: '#312e81', accent: '#818cf8' },
-      { floor: '4F', x: -105, z: 190, rotY: Math.PI / 2, w: 11, main: '南3ホール · 4F企业摊', sub: 'No.2121–2434 ANIPLEX / 武士道', bg: '#881337', accent: '#fb7185' },
-      { floor: '4F', x: -105, z: 262, rotY: Math.PI / 2, w: 11, main: '南4ホール · 4F企业摊', sub: 'No.2432–2913 绝区零 / hololive', bg: '#881337', accent: '#fb7185' },
+      { floor: '1F', x: 280, z: 21, rotY: 0, w: 12, main: '東1ホール · 东1馆', sub: '1F 社团 ア01–39 / イ〜シ · 🏥救护室', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 380, z: 21, rotY: 0, w: 12, main: '東2ホール · 东2馆', sub: '1F 社团 ア40–56 / ス〜ハ · ℹ️販・落し物', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 480, z: 21, rotY: 0, w: 12, main: '東3ホール · 东3馆', sub: '1F 社团 ア57–95 / ヒ〜ユ', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 585, z: -17, rotY: 0, w: 11, main: '東7ホール 西入口', sub: '1F W–N / M–B · 販 准备会贩售', bg: '#075985', accent: '#38bdf8' },
+      { floor: '1F', x: 634, z: -17, rotY: 0, w: 12, main: '東7ホール 中央口', sub: '1F A壁 / W–N・M–B · ℹ️服务台/失物', bg: '#075985', accent: '#38bdf8' },
+      { floor: '1F', x: 620, z: 17, rotY: 0, w: 11, main: '東8ホール · Cosplay', sub: '1F 室内/外 Cosplay (10:30–16:30)', bg: '#831843', accent: '#f472b6' },
+      { floor: '1F', x: 38, z: 145, rotY: Math.PI / 2, w: 12, main: '西1ホール · 西1馆', sub: '1F 前排へ–む / 后排つ–ふ (壁め)', bg: '#115e59', accent: '#2dd4bf' },
+      { floor: '1F', x: -22, z: 145, rotY: Math.PI / 2, w: 12, main: '西2ホール · 西2馆', sub: '1F 前排い–か / 后排き–ち (壁あ)', bg: '#115e59', accent: '#2dd4bf' },
+      { floor: '4F', x: 38, z: 164, rotY: Math.PI / 2, w: 12, main: '西3ホール · 4F企业摊', sub: 'No.1111–1272 / 1911–1923 (40社)', bg: '#9a3412', accent: '#fbbf24' },
+      { floor: '4F', x: -22, z: 164, rotY: Math.PI / 2, w: 12, main: '西4ホール · 4F企业摊', sub: 'No.1321–1461 / 1931–1943 (27社) · ℹ️販', bg: '#9a3412', accent: '#fbbf24' },
+      { floor: '1F', x: -105, z: 198, rotY: Math.PI / 2, w: 11, main: '南1ホール · 南1馆', sub: '1F 社团 a33–54 / k〜t (2F救护室)', bg: '#312e81', accent: '#818cf8' },
+      { floor: '1F', x: -105, z: 270, rotY: Math.PI / 2, w: 11, main: '南2ホール · 南2馆', sub: '1F 社团 a01–32 / b〜j · ℹ️販・落し物', bg: '#312e81', accent: '#818cf8' },
+      { floor: '4F', x: -105, z: 190, rotY: Math.PI / 2, w: 11, main: '南3ホール · 4F企业摊', sub: 'No.2121–2345 / Girls Area (42社) · ℹ️', bg: '#881337', accent: '#fb7185' },
+      { floor: '4F', x: -105, z: 262, rotY: Math.PI / 2, w: 11, main: '南4ホール · 4F企业摊', sub: 'No.2411–2641 holo/崩铁/绝区零/NIKKE', bg: '#881337', accent: '#fb7185' },
     ];
 
     for (const p of portals) {
@@ -1808,13 +1879,24 @@ export class BigSightScene3D {
       this.escalatorGroup.add(grp);
     }
 
-    // 4. Recognizable Tokyo Big Sight Reference Facilities (Convenience Stores / Info Desks / Restrooms)
+    // 4. Official Tokyo Big Sight C109 Reference Facilities (Strictly synced to C109CtlgNotes.pdf P12–16 & P32–34)
     const kiosks = [
-      { floor: '2F', x: -34, z: -48, w: 12, d: 7, h: 4.0, main: '🏪 7-Eleven / Tully\'s', sub: '入口广场 2F 西侧咖啡与便利店', bg: '#065f46', accent: '#34d399' },
-      { floor: '2F', x: 28, z: -22, w: 10, d: 6, h: 3.6, main: 'ℹ️ 総合案内 / Info', sub: '中央入口大厅 综合服务台', bg: '#1e40af', accent: '#93c5fd' },
-      { floor: '2F', x: -32, z: 100, w: 10, d: 6, h: 3.8, main: '🏪 LAWSON 便利店', sub: '西展示栋 2F / 南连廊前', bg: '#0369a1', accent: '#38bdf8' },
-      { floor: '1F', x: 332, z: 10, w: 9, d: 5, h: 3.4, main: '🚻 トイレ / 救护', sub: '东画廊 1F 东1–2间洗手间', bg: '#334155', accent: '#cbd5e1' },
-      { floor: '2F', x: -86, z: 215, w: 8, d: 5, h: 3.4, main: '🚻 南展示栋 洗手间', sub: '南2F 连廊大厅旁', bg: '#334155', accent: '#cbd5e1' },
+      { floor: '2F', x: -34, z: -48, w: 12, d: 7, h: 4.0, main: '🏪 7-Eleven / Tully\'s', sub: '入口广场2F · 西南Early核验(8:00~)', bg: '#065f46', accent: '#34d399' },
+      { floor: '2F', x: 28, z: -22, w: 11, d: 6, h: 3.6, main: '🏪 LAWSON / PRONTO · 🍼授乳', sub: '中央入口大厅2F · ATM / 商务中心', bg: '#1e40af', accent: '#93c5fd' },
+      { floor: '2F', x: -14, z: 96, w: 9, d: 5, h: 3.4, main: '☕ カフェテラスロイヤル', sub: '西中庭2F 咖啡简餐 (10:00–16:00)', bg: '#78350f', accent: '#fbbf24' },
+      { floor: '1F', x: 24, z: 10, w: 10, d: 6, h: 3.6, main: '🍽️ Eat iT! (422席) · 🏥救护', sub: '会议栋1F美食广场 / 北连廊星巴克', bg: '#0f766e', accent: '#5eead4' },
+      { floor: '1F', x: 322, z: 16, w: 9, d: 5, h: 3.4, main: '🏥 东1救护室 (主催者事務室)', sub: '东区常设救护 7:30–18:00 (3日目16:00)', bg: '#991b1b', accent: '#fca5a5' },
+      { floor: '1F', x: 405, z: 18, w: 10, d: 5, h: 3.4, main: 'ℹ️ 东2服务台 / 販 / Wacom', sub: '东区本部・失物・目录¥3000・纸袋¥300', bg: '#1e3a8a', accent: '#60a5fa' },
+      { floor: '1F', x: 234, z: 16, w: 8, d: 5, h: 3.2, main: '📦 佐川急便 (无现金)', sub: '东1西口外 快递搬出 (午后–17:00)', bg: '#1e293b', accent: '#38bdf8' },
+      { floor: '2F', x: 268, z: -12, w: 10, d: 4.5, h: 3.2, main: '⚠️ 东栋全家/Royal/C&C 休止', sub: '东4–6改修工事期间停止营业', bg: '#7f1d1d', accent: '#facc15' },
+      { floor: '2F', x: 334, z: -12, w: 10, d: 4.5, h: 3.2, main: '🍜 东2F 源ちゃん/东京湾厨房', sub: '香港饮茶楼营业 (11:00–16:00/17:00)', bg: '#065f46', accent: '#6ee7b7' },
+      { floor: '1F', x: 612, z: -14, w: 9, d: 4.5, h: 3.2, main: 'ℹ️ 东7服务台 / 販 / 🍼授乳室', sub: 'Link Space 授乳室・东7失物与贩售', bg: '#075985', accent: '#38bdf8' },
+      { floor: '1F', x: 690, z: -104, w: 6, d: 4.0, h: 3.2, main: '📦 邮局ゆうパック (无现金)', sub: '东7东南角 快递搬出 (午后–17:00)', bg: '#991b1b', accent: '#fda4af' },
+      { floor: '1F', x: 22, z: 166, w: 10, d: 5, h: 3.4, main: 'ℹ️ 西中庭 / 失物一斉返却', sub: '販・CELSYS・ヤマト纸箱 (16:30一斉返却)', bg: '#115e59', accent: '#2dd4bf' },
+      { floor: '2F', x: -84, z: 176, w: 6, d: 8, h: 3.4, main: '🏥 南1 2F救护 / 🏪 LAWSON', sub: '南2F连廊 救护室・便利店・👶护理室', bg: '#991b1b', accent: '#fca5a5' },
+      { floor: '1F', x: -101, z: 250, w: 5, d: 6, h: 3.2, main: 'ℹ️ 南2服务台 / 販 / 失物', sub: '南区服务台・准备会官方贩售', bg: '#312e81', accent: '#818cf8' },
+      { floor: '4F', x: -18, z: 176, w: 7, d: 4.5, h: 3.2, main: 'ℹ️ 西4服务台 / 販 / 失物', sub: '西4F 企业区服务台与准备会贩售', bg: '#9a3412', accent: '#fbbf24' },
+      { floor: '4F', x: -91, z: 238, w: 6, d: 8, h: 3.2, main: '🍔 FOOD SQUARE / 👶护理', sub: '南4F餐厅 (116席 11–16) · 南3仅咨询', bg: '#881337', accent: '#fb7185' },
     ];
 
     for (const k of kiosks) {

@@ -5,6 +5,7 @@ import {
   GEO_ORIGIN,
   FLOOR_Y,
   C109_DAYS,
+  C109_OFFICIAL_GUIDE,
   HALLS,
   HALL_BY_ID,
   LANDMARKS,
@@ -80,6 +81,7 @@ class C109App {
     this._cacheDom();
     this._initScene();
     this._populateStartPresets();
+    this._renderOfficialGuide();
     this._bindUI();
     this._applyDayUI(1);
     this._renderChecklist();
@@ -107,6 +109,7 @@ class C109App {
       dayMetaLine: document.getElementById('day-meta-line'),
       hallListDayTag: document.getElementById('hall-list-day-tag'),
       hallCards: document.getElementById('hall-cards'),
+      officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
       searchResults: document.getElementById('search-results'),
@@ -231,19 +234,26 @@ class C109App {
     sel.innerHTML = '';
     const optCurrent = document.createElement('option');
     optCurrent.value = '__CURRENT__';
-    optCurrent.textContent = '—— 或从快捷地标/展馆入口选择 ——';
+    optCurrent.textContent = '—— 或从快捷地标/设施/展馆入口选择 ——';
     sel.appendChild(optCurrent);
 
-    const groupLm = document.createElement('optgroup');
-    groupLm.label = '车站与主要汇合地标';
-    for (const lm of LANDMARKS) {
-      const o = document.createElement('option');
-      o.value = `lm:${lm.id}`;
-      o.textContent = `${lm.name} (${lm.floor})`;
-      if (lm.id === 'lm_plaza') o.selected = true;
-      groupLm.appendChild(o);
+    const landmarkGroups = [
+      { label: '车站与主要汇合地标', cats: ['station', 'hub', 'sphere'] },
+      { label: 'Cosplay 区 / 更衣室 / 寄存处', cats: ['cosplay', 'facility'] },
+      { label: '救护室 / 服务台 / 快递 / 餐饮', cats: ['medical', 'service', 'parcel', 'dining'] },
+    ];
+    for (const grp of landmarkGroups) {
+      const og = document.createElement('optgroup');
+      og.label = grp.label;
+      for (const lm of LANDMARKS.filter((l) => grp.cats.includes(l.category))) {
+        const o = document.createElement('option');
+        o.value = `lm:${lm.id}`;
+        o.textContent = `${lm.name} (${lm.floor})`;
+        if (lm.id === 'lm_plaza') o.selected = true;
+        og.appendChild(o);
+      }
+      sel.appendChild(og);
     }
-    sel.appendChild(groupLm);
 
     const groupHalls = document.createElement('optgroup');
     groupHalls.label = '各展馆入口';
@@ -254,6 +264,17 @@ class C109App {
       groupHalls.appendChild(o);
     }
     sel.appendChild(groupHalls);
+  }
+
+  _renderOfficialGuide() {
+    const container = this.el.officialGuideBody;
+    if (!container) return;
+    container.innerHTML = C109_OFFICIAL_GUIDE.map((sec) => `
+      <div class="guide-card">
+        <h4>${sec.icon} ${sec.title}</h4>
+        <ul>${sec.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+      </div>
+    `).join('');
   }
 
   _bindUI() {
@@ -897,13 +918,19 @@ class C109App {
       };
     }
 
-    // 6. Hall name or genre match (current day preferred)
-    const hallHit = HALLS.find(
-      (h) =>
-        h.name.toLowerCase().includes(qLower) ||
-        h.jpName.toLowerCase().includes(qLower) ||
-        (h.genres[this.currentDay] || []).some((g) => g.toLowerCase().includes(qLower))
-    );
+    // 6. Hall name or genre match (current day preferred, fallback to any day's genres or hall notes!)
+    const hallHit =
+      HALLS.find(
+        (h) =>
+          h.name.toLowerCase().includes(qLower) ||
+          h.jpName.toLowerCase().includes(qLower) ||
+          (h.genres[this.currentDay] || []).some((g) => g.toLowerCase().includes(qLower))
+      ) ||
+      HALLS.find(
+        (h) =>
+          [1, 2, 3].some((d) => (h.genres[d] || []).some((g) => g.toLowerCase().includes(qLower))) ||
+          (h.notes && h.notes.toLowerCase().includes(qLower))
+      );
     if (hallHit) {
       return {
         kind: 'hall',
@@ -968,21 +995,28 @@ class C109App {
       }
     }
 
-    // Hall & Day Genre matches
+    // Hall & Day Genre matches (search current day + all 3 days + hall notes!)
     for (const h of HALLS) {
-      const dayGenres = (h.genres[this.currentDay] || []).join(' / ');
-      if (
+      const curGenres = (h.genres[this.currentDay] || []).join(' / ');
+      const curHit =
         h.name.toLowerCase().includes(qLower) ||
         h.jpName.toLowerCase().includes(qLower) ||
-        dayGenres.toLowerCase().includes(qLower) ||
-        h.blockRange.toLowerCase().includes(qLower)
-      ) {
+        curGenres.toLowerCase().includes(qLower) ||
+        h.blockRange.toLowerCase().includes(qLower) ||
+        (h.notes && h.notes.toLowerCase().includes(qLower));
+      const matchedOtherDay = !curHit
+        ? [1, 2, 3].find((d) => d !== this.currentDay && (h.genres[d] || []).some((g) => g.toLowerCase().includes(qLower)))
+        : null;
+      if (curHit || matchedOtherDay) {
+        const showDay = matchedOtherDay || this.currentDay;
+        const showGenres = (h.genres[showDay] || []).join(' / ');
         results.push({
           title: `${h.name} (${h.jpName})`,
-          sub: `${this.currentDay}日目：${dayGenres}`,
-          tag: h.floor,
-          color: h.color,
+          sub: `${showDay}日目：${showGenres}`,
+          tag: matchedOtherDay ? `${matchedOtherDay}日目` : h.floor,
+          color: matchedOtherDay ? C109_DAYS[matchedOtherDay].color : h.color,
           onClick: () => {
+            if (matchedOtherDay) this._applyDayUI(matchedOtherDay);
             this._ensureFloorVisible(h.floor);
             this.inspectHall(h);
             this.scene3d.focusHall(h.id);
@@ -991,7 +1025,15 @@ class C109App {
       }
     }
 
-    // Landmark matches
+    // Landmark & Official Facility matches
+    const lmTagColors = {
+      medical: '#dc2626',
+      cosplay: '#db2777',
+      dining: '#059669',
+      parcel: '#d97706',
+      service: '#4f46e5',
+      facility: '#7c3aed',
+    };
     for (const lm of LANDMARKS) {
       if (
         lm.name.toLowerCase().includes(qLower) ||
@@ -1002,8 +1044,9 @@ class C109App {
           title: lm.name,
           sub: lm.jpName,
           tag: lm.floor,
-          color: '#0284c7',
+          color: lmTagColors[lm.category] || '#0284c7',
           onClick: () => {
+            this._ensureFloorVisible(lm.floor);
             this.inspectLandmark(lm);
             this.scene3d.focusPoint(lm.x, lm.z, lm.floor, 75);
           },
@@ -1235,8 +1278,17 @@ class C109App {
       },
       saveNote: lm.jpName,
     };
-    this.el.inspBadge.textContent = `${lm.floor} · 重要地标`;
-    this.el.inspBadge.style.background = '#0284c7';
+    const catMeta = {
+      medical: { label: '救护室', color: '#dc2626' },
+      cosplay: { label: 'Cosplay区', color: '#db2777' },
+      dining: { label: '餐饮设施', color: '#059669' },
+      parcel: { label: '快递搬出', color: '#d97706' },
+      service: { label: '服务台/贩售', color: '#4f46e5' },
+      facility: { label: '更衣/寄存', color: '#7c3aed' },
+    }[lm.category] || { label: '重要地标', color: '#0284c7' };
+
+    this.el.inspBadge.textContent = `${lm.floor} · ${catMeta.label}`;
+    this.el.inspBadge.style.background = catMeta.color;
     this.el.inspTitle.textContent = lm.name;
     this.el.inspSub.textContent = lm.jpName;
     this.el.inspBody.innerHTML = `<p>${lm.desc}</p>`;
@@ -1592,12 +1644,16 @@ class C109App {
     }
 
     for (const lm of LANDMARKS) {
-      if (lm.name.toLowerCase().includes(qLower) || lm.jpName.toLowerCase().includes(qLower)) {
+      if (
+        lm.name.toLowerCase().includes(qLower) ||
+        lm.jpName.toLowerCase().includes(qLower) ||
+        lm.desc.toLowerCase().includes(qLower)
+      ) {
         items.push({
           title: lm.name,
           sub: lm.jpName,
           tag: lm.floor,
-          color: '#0284c7',
+          color: lm.category === 'medical' ? '#dc2626' : lm.category === 'cosplay' ? '#db2777' : '#0284c7',
           resolved: { kind: 'landmark', landmark: lm, x: lm.x, z: lm.z, floor: lm.floor, nodeId: lm.nodeId, label: lm.name, subtitle: lm.jpName },
         });
       }
@@ -1843,28 +1899,42 @@ class C109App {
         lm_plaza: '🏟️',
         lm_link_space: '🔗',
         lm_south_concourse: '🌉',
+        lm_garden_cosplay: '🌿',
+        lm_e7_antenna: '📸',
         lm_changing_w: '👗',
         lm_changing_m: '👔',
+        lm_cloak_conf7: '🧳',
+        lm_tft_changing: '🏢',
         lm_kokusai: '🚃',
         lm_bigsight_st: '🚝',
       };
-      const sec = document.createElement('div');
-      sec.innerHTML = `<div class="loc-group-title"><span>标志性大玉 / 公共大厅 / 车站</span><span>一键锁定</span></div>`;
-      const tiles = document.createElement('div');
-      tiles.className = 'loc-tiles wide';
-      for (const lm of LANDMARKS) {
-        const btn = document.createElement('button');
-        btn.className = 'loc-tile wide-card';
-        btn.innerHTML = `<strong>${iconById[lm.id] || '📍'} ${lm.name}</strong><small>${lm.floor} · ${lm.jpName}</small>`;
-        btn.addEventListener('click', () => {
-          grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
-          btn.classList.add('selected');
-          this._pickLocatorItem({ kind: 'landmark', landmark: lm });
-        });
-        tiles.appendChild(btn);
+      const sections = [
+        { title: '大玉集合点 / 公共大厅 / 车站', sub: '一键锁定', cats: ['sphere', 'hub', 'station'] },
+        { title: 'Cosplay 区 / 更衣室 / 寄存处 (含 TFT)', sub: '官方点位', cats: ['cosplay', 'facility'] },
+        { title: '救护室 / 服务台 / 快递 / 餐饮', sub: '官方设施', cats: ['medical', 'service', 'parcel', 'dining'] },
+      ];
+      for (const s of sections) {
+        const list = LANDMARKS.filter((lm) => s.cats.includes(lm.category));
+        if (list.length === 0) continue;
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="loc-group-title"><span>${s.title}</span><span>${s.sub}</span></div>`;
+        const tiles = document.createElement('div');
+        tiles.className = 'loc-tiles wide';
+        for (const lm of list) {
+          const btn = document.createElement('button');
+          btn.className = 'loc-tile wide-card';
+          const prefix = iconById[lm.id] ? `${iconById[lm.id]} ` : '';
+          btn.innerHTML = `<strong>${prefix}${lm.name}</strong><small>${lm.floor} · ${lm.jpName}</small>`;
+          btn.addEventListener('click', () => {
+            grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
+            btn.classList.add('selected');
+            this._pickLocatorItem({ kind: 'landmark', landmark: lm });
+          });
+          tiles.appendChild(btn);
+        }
+        sec.appendChild(tiles);
+        grid.appendChild(sec);
       }
-      sec.appendChild(tiles);
-      grid.appendChild(sec);
     }
   }
 
@@ -2813,17 +2883,15 @@ class C109App {
     }
     chkItems.sort((a, b) => a.score - b.score);
 
-    // 2. Practical Facilities & Key Visual Landmarks (Restrooms, Convenience Stores, Big Spheres, Changing Rooms)
+    // 2. Official C109 Facilities & Landmarks (C109CtlgNotes.pdf P12–17, P22–26, P32–34)
     const facilityPoints = [
-      { id: 'fac_wc_east', name: '🚻 东画廊 1F 洗手间/救护', floor: '1F', x: 332, z: 10, note: '东1–2馆间 1F画廊侧' },
-      { id: 'fac_wc_south', name: '🚻 南展示栋 2F 洗手间', floor: '2F', x: -86, z: 215, note: '南2F 连廊大厅旁' },
-      { id: 'fac_wc_west', name: '🚻 西中庭 1F 洗手间', floor: '1F', x: 26, z: 152, note: '西1–2馆入口中庭侧' },
-      { id: 'fac_711', name: '🏪 7-Eleven / Tully\'s', floor: '2F', x: -34, z: -48, note: '入口广场 2F 西侧补给/饮水' },
-      { id: 'fac_lawson', name: '🏪 LAWSON 便利店', floor: '2F', x: -32, z: 100, note: '西展示栋 2F / 南连廊入口前' },
-      { id: 'fac_info', name: 'ℹ️ 総合案内 / 服务台', floor: '2F', x: 28, z: -22, note: '中央入口大厅 失物/咨询' },
-      ...LANDMARKS.filter((lm) =>
-        ['lm_entrance_hall', 'lm_red_sphere', 'lm_west_atrium', 'lm_changing', 'lm_bigsight_st', 'lm_kokusai'].includes(lm.id)
-      ).map((lm) => ({
+      { id: 'fac_wc_e12', name: '🚻 东1–3 画廊侧 1F 洗手间', floor: '1F', x: 352, z: 16, nodeId: 'e2_entry', note: '东1/东2/东3 画廊侧与南壁均设男女厕' },
+      { id: 'fac_wc_e78', name: '🚻 东7/东8 Link Space 洗手间 & 🍼授乳室', floor: '1F', x: 634, z: 4, nodeId: 'link_space', note: '东7西端及 Link Space 两侧' },
+      { id: 'fac_wc_west', name: '🚻 西中庭 1F 洗手间 / 储物柜 / 吸烟区', floor: '1F', x: 8, z: 112, nodeId: 'west_atrium_1f', note: '西1–2入口及西中庭北侧' },
+      { id: 'fac_711', name: '🏪 7-Eleven / Tully\'s (8–19)', floor: '2F', x: -34, z: -48, nodeId: 'entrance_plaza', note: '入口广场2F西侧（东栋全家改修休止！）' },
+      { id: 'fac_lawson_hall', name: '🏪 中央大厅 LAWSON / PRONTO / 🍼授乳室', floor: '2F', x: 28, z: -22, nodeId: 'entrance_hall', note: '中央入口大厅2F · ATM / 商务中心' },
+      { id: 'fac_cafe_royal', name: '☕ カフェテラスロイヤル (10–16)', floor: '2F', x: -14, z: 96, nodeId: 'west_atrium_2f', note: '西中庭2F 咖啡简餐 (140席)' },
+      ...LANDMARKS.map((lm) => ({
         id: lm.id,
         name: lm.name,
         floor: lm.floor,
@@ -2839,7 +2907,7 @@ class C109App {
         score: Math.hypot(f.x - x, f.z - z) + (f.floor === floor ? 0 : 40),
       }))
       .sort((a, b) => a.score - b.score)
-      .slice(0, 6);
+      .slice(0, 8);
 
     // 3. Nearest currently restricted/closed Access Gates
     const nearGates = ACCESS_GATES
@@ -3158,25 +3226,31 @@ class C109App {
       return '👀 现场参照：入口广场西侧红柄巨锯雕塑 & 7-Eleven/Tully\'s 旁进入南展示栋 2F 高架天桥';
     }
     if (toId === 'entrance_hall' || fromId === 'entrance_hall') {
-      return '👀 现场参照：逆金字塔正下方 2F「灰大玉」与総合案内服务台，抬头看蓝色分流吊牌';
+      return '👀 现场参照：逆金字塔正下方 2F「灰大玉」、LAWSON / PRONTO 与授乳室，抬头看蓝色分流吊牌';
+    }
+    if (toId === 'garden_cosplay' || fromId === 'garden_cosplay') {
+      return '👀 现场参照：会议栋 1F 北侧室外「庭园 Cosplay 区 (10:30–16:30)」与北连廊 1F 星巴克餐厅街';
+    }
+    if (toId === 'tft_west' || fromId === 'tft_west') {
+      return '👀 现场参照：海鸥线东京Big Sight站西侧天桥直通 TFT 西馆 2F（Hall 500/1000 更衣室与寄存处）';
     }
     if (cur.mode === 'moving_walk' || toId.includes('north_concourse') || toId.includes('galleria')) {
-      return '👀 现场参照：沿 2F 自动步道直行，经过「赤大玉 (红大玉)」；东4–6侧目前改修封锁';
+      return '👀 现场参照：沿 2F 自动步道直行经「赤大玉」；东4–6与东栋全家/Royal/C&C 改修闭馆休止';
     }
     if (toId.startsWith('west_atrium') || toId.startsWith('west_1f_esc') || toId.startsWith('west_2f_esc') || toId === 'south_concourse') {
-      return '👀 现场参照：西展示栋挑高中庭「青大玉 (蓝大玉)」与 LAWSON 便利店方向';
+      return '👀 现场参照：西展示栋挑高中庭「青大玉 (蓝大玉)」、失物一斉返却窗口与 2F カフェテラスロイヤル';
     }
     if (toId.startsWith('west_4f') || fromId.startsWith('west_4f')) {
       return '👀 现场参照：西展示栋 4F 企业馆大厅（上4F走东侧EX阶梯，下1F走西侧中庭内部扶梯）';
     }
     if (toId.startsWith('south_2f')) {
-      return '👀 现场参照：南展示栋 2F 连廊大厅（下1F为南1/2社团馆，上4F为南3/4企业馆）';
+      return '👀 现场参照：南展示栋 2F 连廊大厅（设南1馆2F救护室、LAWSON与婴儿护理室；下1F社团 / 上4F企业）';
     }
     if (toId.startsWith('south_4f')) {
-      return '👀 现场参照：沿南展示栋 4F 外廊直行，留意右侧粉色「南3ホール / 南4ホール」门头牌';
+      return '👀 现场参照：沿南展示栋 4F 外廊直行，留意粉色「南3/南4ホール」门头牌与 FOOD SQUARE 餐厅';
     }
     if (toId.includes('link_space') || toId.includes('e7_') || toId.includes('e8_')) {
-      return '👀 现场参照：东画廊尽头连廊 → Link Space 分岔大厅（左进东7社团 A–W，右进东8 Cosplay）';
+      return '👀 现场参照：东画廊尽头连廊 → Link Space (授乳室) 分岔大厅（左进东7 W–N/M–B，右进东8 Cosplay）';
     }
     if (hallId && HALL_BY_ID[hallId]) {
       const h = HALL_BY_ID[hallId];

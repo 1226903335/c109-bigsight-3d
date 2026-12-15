@@ -3,7 +3,7 @@
  * Supports dynamic attachment of any arbitrary start/end point (GPS, clicked point, or specific booth space),
  * AND Comic Market directed crowd-control gates (open / one-way forward / one-way backward / closed).
  */
-import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID, ACCESS_GATES, CORPORATE_BOOTHS } from './venue-data.js';
+import { FLOOR_Y, NAV_NODES, NAV_EDGES, HALL_BY_ID, ACCESS_GATES, CORPORATE_BOOTHS, CIRCLE_BLOCKS } from './venue-data.js';
 
 // Map every directed node pair "u->v" to its governing access gate (if any)
 const EDGE_GATE_MAP = new Map();
@@ -115,36 +115,14 @@ function findAttachmentNodes(point, maxCount = 2) {
 }
 
 /**
- * Snap a lane coordinate inside a circle hall to the exact center of the nearest OPEN aisle gap
- * between booth island tables so First-Person walkthroughs glide cleanly down open aisles!
+ * Obstacle-avoiding 2D orthogonal grid A* inside ANY Corporate or Circle Hall
+ * Guarantees routes ALWAYS glide cleanly down real open aisles (including 2-tier East 7 / West 1-2 layouts)
+ * and NEVER cut diagonally through circle tables or corporate pavilions!
  */
-function snapToOpenAisleCoord(hallId, val) {
-  const aisleSpecs = {
-    east1: { start: 239.3, step: 7.4, min: 239.3, max: 320.7 },
-    east2: { start: 339.08, step: 5.85, min: 339.08, max: 421.0 },
-    east3: { start: 439.3, step: 7.4, min: 439.3, max: 520.7 },
-    east7: { start: 579.52, step: 4.95, min: 579.52, max: 688.4 },
-    west1: { start: 94.25, step: 7.5, min: 94.25, max: 214.25 },
-    west2: { start: 94.25, step: 7.5, min: 94.25, max: 214.25 },
-    south1: { start: 165.8, step: 6.4, min: 165.8, max: 229.8 },
-    south2: { start: 242.5, step: 7.0, min: 242.5, max: 305.5 },
-  };
-  const spec = aisleSpecs[hallId];
-  if (!spec) return val;
-  const idx = Math.round((val - spec.start) / spec.step);
-  return Math.max(spec.min, Math.min(spec.max, spec.start + idx * spec.step));
-}
-
-/**
- * Obstacle-avoiding 2D orthogonal grid A* inside a Corporate Hall (West 3/4, South 3/4)
- * Guarantees routes NEVER cut diagonally through corporate pavilions!
- */
-function routeInCorporateHall(hallId, fromPt, toPt) {
+function routeInHallWithObstacles(hallId, fromPt, toPt, obstacles, step = 1.5, pad = 0.65) {
   const hall = HALL_BY_ID[hallId];
   if (!hall) return [{ from: fromPt, to: toPt, mode: 'walk', dist: dist3D(fromPt, toPt) }];
 
-  const booths = CORPORATE_BOOTHS.filter((b) => b.hallId === hallId);
-  const step = 1.5;
   const minX = Math.floor(hall.x - hall.w / 2 + 1);
   const maxX = Math.ceil(hall.x + hall.w / 2 - 1);
   const minZ = Math.floor(hall.z - hall.d / 2 + 1);
@@ -158,14 +136,14 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
   });
   const toWorld = (c, r) => ({ x: minX + c * step, z: minZ + r * step });
 
-  // Build obstacle grid (0.65m clearance around every corporate booth box so all 127-booth aisles stay open!)
+  // Build obstacle grid with clearance around every table/booth box
   const blocked = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) {
     const wz = minZ + r * step;
     for (let c = 0; c < cols; c++) {
       const wx = minX + c * step;
-      for (const b of booths) {
-        if (Math.abs(wx - b.x) <= b.w / 2 + 0.65 && Math.abs(wz - b.z) <= b.d / 2 + 0.65) {
+      for (const b of obstacles) {
+        if (Math.abs(wx - b.x) <= b.w / 2 + pad && Math.abs(wz - b.z) <= b.d / 2 + pad) {
           blocked[r * cols + c] = 1;
           break;
         }
@@ -173,13 +151,13 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
     }
   }
 
-  // Snap a point (which may sit inside a booth center) to the nearest open aisle cell!
+  // Snap a point (which may sit inside a booth/table center) to the nearest open aisle cell!
   const snapFree = (pt) => {
     const g = toGrid(pt.x, pt.z);
     if (!blocked[g.r * cols + g.c]) return g;
     let best = g;
     let bestD = Infinity;
-    for (let rad = 1; rad <= 20; rad++) {
+    for (let rad = 1; rad <= 24; rad++) {
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad; dc <= rad; dc++) {
           if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
@@ -291,7 +269,7 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
   }
   if (rawGrid.length > 1) corners.push(rawGrid[rawGrid.length - 1]);
 
-  // Assemble clean waypoints: start -> aisle corners -> stand right in front aisle facing target booth!
+  const aisleLabel = hall.type === 'corporate' ? `${hall.name} 展位过道` : `${hall.name} 摊位过道`;
   const waypoints = [];
   const firstWorld = toWorld(corners[0].c, corners[0].r);
   const startInsideBooth = blocked[toGrid(fromPt.x, fromPt.z).r * cols + toGrid(fromPt.x, fromPt.z).c] === 1;
@@ -302,18 +280,18 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
   } else {
     waypoints.push(fromPt);
     if (Math.hypot(firstWorld.x - fromPt.x, firstWorld.z - fromPt.z) > 1.5) {
-      waypoints.push({ id: `__corp_s_${hallId}__`, x: firstWorld.x, z: firstWorld.z, floor: fromPt.floor, label: `${hall.name} 展位过道`, jp: `${hall.jpName} 通路`, hallId });
+      waypoints.push({ id: `__grid_s_${hallId}__`, x: firstWorld.x, z: firstWorld.z, floor: fromPt.floor, label: aisleLabel, jp: `${hall.jpName} 通路`, hallId });
     }
   }
 
   for (let i = 1; i < corners.length - 1; i++) {
     const w = toWorld(corners[i].c, corners[i].r);
     waypoints.push({
-      id: `__corp_${hallId}_${i}__`,
+      id: `__grid_${hallId}_${i}__`,
       x: w.x,
       z: w.z,
       floor: fromPt.floor,
-      label: `${hall.name} 展位过道`,
+      label: aisleLabel,
       jp: `${hall.jpName} 通路`,
       hallId,
     });
@@ -321,11 +299,11 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
 
   const lastWorld = toWorld(corners[corners.length - 1].c, corners[corners.length - 1].r);
   if (endInsideBooth) {
-    // Stop cleanly in the open aisle right outside the booth facade so route & FPV face the booth without clipping inside!
+    // Stop cleanly in the open aisle right outside the booth/table facade without clipping inside!
     waypoints.push({ ...toPt, x: lastWorld.x, z: lastWorld.z });
   } else {
     if (Math.hypot(lastWorld.x - toPt.x, lastWorld.z - toPt.z) > 1.5) {
-      waypoints.push({ id: `__corp_e_${hallId}__`, x: lastWorld.x, z: lastWorld.z, floor: fromPt.floor, label: `${hall.name} 展位过道`, jp: `${hall.jpName} 通路`, hallId });
+      waypoints.push({ id: `__grid_e_${hallId}__`, x: lastWorld.x, z: lastWorld.z, floor: fromPt.floor, label: aisleLabel, jp: `${hall.jpName} 通路`, hallId });
     }
     waypoints.push(toPt);
   }
@@ -340,7 +318,7 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
 }
 
 /**
- * Insert clean orthogonal open-aisle waypoints when moving between a hall entrance and an interior booth,
+ * Insert clean orthogonal open-aisle waypoints when moving inside any Corporate or Circle Hall,
  * ensuring First-Person walkthroughs follow real open aisles and NEVER walk over circle tables or corporate pavilions!
  */
 function expandHallAisleSegment(fromPt, toPt, mode) {
@@ -348,7 +326,7 @@ function expandHallAisleSegment(fromPt, toPt, mode) {
     return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
   }
 
-  // Corporate hall obstacle-free orthogonal routing (West 3/4, South 3/4) — including entry<->booth AND internal cross-hall edges!
+  // Corporate hall obstacle-free orthogonal routing (West 3/4, South 3/4)
   const corpHallId =
     (fromPt.hallId && HALL_BY_ID[fromPt.hallId]?.type === 'corporate' && (toPt.hallId === fromPt.hallId || toPt.id === '__END__'))
       ? fromPt.hallId
@@ -356,86 +334,32 @@ function expandHallAisleSegment(fromPt, toPt, mode) {
         ? toPt.hallId
         : null;
   if (corpHallId) {
-    return routeInCorporateHall(corpHallId, fromPt, toPt);
+    const booths = CORPORATE_BOOTHS.filter((b) => b.hallId === corpHallId);
+    return routeInHallWithObstacles(corpHallId, fromPt, toPt, booths, 1.5, 0.65);
   }
 
-  const hallId = toPt.id === '__END__' ? toPt.hallId : fromPt.id === '__START__' ? fromPt.hallId : null;
-  if (!hallId || !HALL_BY_ID[hallId]) {
-    return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
-  }
-  const hall = HALL_BY_ID[hallId];
-  if (hall.type !== 'circle') {
-    return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
-  }
-
-  // Strictly expand ONLY between a hall's entrance door and the virtual __START__ / __END__ booth point!
-  // Never expand corridor-to-corridor edges like link_space -> e7_entry or e3_entry -> galleria_end_1f!
-  const isEntryToBooth = fromPt.type === 'hall_entry' && fromPt.hallId === hallId && toPt.id === '__END__';
-  const isBoothToEntry = toPt.type === 'hall_entry' && toPt.hallId === hallId && fromPt.id === '__START__';
-  if (!isEntryToBooth && !isBoothToEntry) {
-    return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
-  }
-
-  const dx = Math.abs(toPt.x - fromPt.x);
-  const dz = Math.abs(toPt.z - fromPt.z);
-  if (dx < 4 && dz < 4) {
-    return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
-  }
-
-  const frontAisleHorizontal = ['east1', 'east2', 'east3', 'east7'].includes(hallId);
-  const boothPt = isEntryToBooth ? toPt : fromPt;
-  const entryPt = isEntryToBooth ? fromPt : toPt;
-  const waypoints = [fromPt];
-
-  if (frontAisleHorizontal) {
-    const openX = snapToOpenAisleCoord(hallId, boothPt.x);
-    const frontZ = entryPt.z;
-    // Stand in the aisle directly in front of the target booth (avoiding stepping onto the wall table itself)
-    const wallStopZ =
-      hallId === 'east7'
-        ? Math.max(-103, boothPt.z)
-        : Math.min(98.5, boothPt.z);
-
-    if (isEntryToBooth) {
-      const p1 = { id: `__aisle_f_${hallId}__`, x: openX, z: frontZ, floor: fromPt.floor, label: `${hall.name} 主通道`, jp: `${hall.jpName} 通路`, hallId };
-      const p2 = { id: `__aisle_l_${hallId}__`, x: openX, z: wallStopZ, floor: fromPt.floor, label: `${hall.name} 摊位过道`, jp: `${hall.jpName} 通路`, hallId };
-      if (Math.hypot(p1.x - fromPt.x, p1.z - fromPt.z) > 2) waypoints.push(p1);
-      if (Math.hypot(p2.x - toPt.x, p2.z - toPt.z) > 2.5) waypoints.push(p2);
-    } else {
-      const p1 = { id: `__aisle_l_${hallId}__`, x: openX, z: wallStopZ, floor: fromPt.floor, label: `${hall.name} 摊位过道`, jp: `${hall.jpName} 通路`, hallId };
-      const p2 = { id: `__aisle_f_${hallId}__`, x: openX, z: frontZ, floor: fromPt.floor, label: `${hall.name} 主通道`, jp: `${hall.jpName} 通路`, hallId };
-      if (Math.hypot(p1.x - fromPt.x, p1.z - fromPt.z) > 2.5) waypoints.push(p1);
-      if (Math.hypot(p2.x - toPt.x, p2.z - toPt.z) > 2) waypoints.push(p2);
-    }
-  } else {
-    const openZ = snapToOpenAisleCoord(hallId, boothPt.z);
-    const frontX = entryPt.x;
-    const wallStopX =
-      hallId === 'west1'
-        ? Math.min(95.5, boothPt.x)
-        : hallId === 'west2'
-          ? Math.max(-79.5, boothPt.x)
-          : Math.max(-165.5, boothPt.x);
-
-    if (isEntryToBooth) {
-      const p1 = { id: `__aisle_f_${hallId}__`, x: frontX, z: openZ, floor: fromPt.floor, label: `${hall.name} 主通道`, jp: `${hall.jpName} 通路`, hallId };
-      const p2 = { id: `__aisle_l_${hallId}__`, x: wallStopX, z: openZ, floor: fromPt.floor, label: `${hall.name} 摊位过道`, jp: `${hall.jpName} 通路`, hallId };
-      if (Math.hypot(p1.x - fromPt.x, p1.z - fromPt.z) > 2) waypoints.push(p1);
-      if (Math.hypot(p2.x - toPt.x, p2.z - toPt.z) > 2.5) waypoints.push(p2);
-    } else {
-      const p1 = { id: `__aisle_l_${hallId}__`, x: wallStopX, z: openZ, floor: fromPt.floor, label: `${hall.name} 摊位过道`, jp: `${hall.jpName} 通路`, hallId };
-      const p2 = { id: `__aisle_f_${hallId}__`, x: frontX, z: openZ, floor: fromPt.floor, label: `${hall.name} 主通道`, jp: `${hall.jpName} 通路`, hallId };
-      if (Math.hypot(p1.x - fromPt.x, p1.z - fromPt.z) > 2.5) waypoints.push(p1);
-      if (Math.hypot(p2.x - toPt.x, p2.z - toPt.z) > 2) waypoints.push(p2);
+  // Circle hall obstacle-free orthogonal routing (East 1-3, East 7 2-tier, West 1-2 2-tier, South 1-2)
+  const circleHallId =
+    (fromPt.hallId && HALL_BY_ID[fromPt.hallId]?.type === 'circle' && (toPt.hallId === fromPt.hallId || toPt.id === '__END__'))
+      ? fromPt.hallId
+      : (toPt.hallId && HALL_BY_ID[toPt.hallId]?.type === 'circle' && (fromPt.hallId === toPt.hallId || fromPt.id === '__START__'))
+        ? toPt.hallId
+        : null;
+  if (circleHallId) {
+    const isEntryOrInside =
+      fromPt.id === '__START__' || toPt.id === '__END__' ||
+      (fromPt.hallId === circleHallId && toPt.hallId === circleHallId);
+    if (isEntryOrInside) {
+      const dx = Math.abs(toPt.x - fromPt.x);
+      const dz = Math.abs(toPt.z - fromPt.z);
+      if (dx >= 2.5 || dz >= 2.5) {
+        const blocks = CIRCLE_BLOCKS.filter((b) => b.hallId === circleHallId);
+        return routeInHallWithObstacles(circleHallId, fromPt, toPt, blocks, 1.0, 0.45);
+      }
     }
   }
 
-  waypoints.push(toPt);
-  const segs = [];
-  for (let i = 0; i < waypoints.length - 1; i++) {
-    segs.push({ from: waypoints[i], to: waypoints[i + 1], mode: 'walk', dist: dist3D(waypoints[i], waypoints[i + 1]) });
-  }
-  return segs;
+  return [{ from: fromPt, to: toPt, mode, dist: dist3D(fromPt, toPt) }];
 }
 
 /**
