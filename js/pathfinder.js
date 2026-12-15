@@ -144,7 +144,7 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
   if (!hall) return [{ from: fromPt, to: toPt, mode: 'walk', dist: dist3D(fromPt, toPt) }];
 
   const booths = CORPORATE_BOOTHS.filter((b) => b.hallId === hallId);
-  const step = 2;
+  const step = 1.5;
   const minX = Math.floor(hall.x - hall.w / 2 + 1);
   const maxX = Math.ceil(hall.x + hall.w / 2 - 1);
   const minZ = Math.floor(hall.z - hall.d / 2 + 1);
@@ -158,14 +158,14 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
   });
   const toWorld = (c, r) => ({ x: minX + c * step, z: minZ + r * step });
 
-  // Build obstacle grid (1.1m clearance around every corporate booth box)
+  // Build obstacle grid (0.65m clearance around every corporate booth box so all 127-booth aisles stay open!)
   const blocked = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) {
     const wz = minZ + r * step;
     for (let c = 0; c < cols; c++) {
       const wx = minX + c * step;
       for (const b of booths) {
-        if (Math.abs(wx - b.x) <= b.w / 2 + 1.1 && Math.abs(wz - b.z) <= b.d / 2 + 1.1) {
+        if (Math.abs(wx - b.x) <= b.w / 2 + 0.65 && Math.abs(wz - b.z) <= b.d / 2 + 0.65) {
           blocked[r * cols + c] = 1;
           break;
         }
@@ -179,7 +179,7 @@ function routeInCorporateHall(hallId, fromPt, toPt) {
     if (!blocked[g.r * cols + g.c]) return g;
     let best = g;
     let bestD = Infinity;
-    for (let rad = 1; rad <= 14; rad++) {
+    for (let rad = 1; rad <= 20; rad++) {
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad; dc <= rad; dc++) {
           if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;

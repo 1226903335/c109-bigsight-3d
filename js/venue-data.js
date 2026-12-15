@@ -365,14 +365,14 @@ export const HALLS = [
     h: 14,
     color: '#d97706',
     accent: '#f59e0b',
-    blockRange: '企业摊 No.1111–1272 / 19xx',
+    blockRange: '企业摊 No.1111–1272 / 1911–1923 (40社)',
     entryNode: 'w3_entry',
     genres: {
-      1: ['企业展位 (Yostar / KADOKAWA / GRYPHLINE / TOYPLA 等) ~17:00'],
-      2: ['企业展位 (Yostar / KADOKAWA / GRYPHLINE / TOYPLA 等) ~17:00'],
-      3: ['企业展位 (12/31 提前至 16:00 结束)'],
+      1: ['企业展位 40社 (Yostar / KADOKAWA / GRYPHLINE / TYPE-MOON / 蜜瓜 / 虎穴 / 少前2 等) ~17:00'],
+      2: ['企业展位 40社 (Yostar / KADOKAWA / GRYPHLINE / TYPE-MOON / 蜜瓜 / 虎穴 / 少前2 等) ~17:00'],
+      3: ['企业展位 40社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于西1馆正上方4F！从西中庭扶梯/电梯直达4F，与西4馆连通。',
+    notes: '位于西1馆正上方4F！含11xx/12xx及西侧1911–1923共40家官方企业展位，与西4馆连通。',
   },
   {
     id: 'west4',
@@ -391,14 +391,14 @@ export const HALLS = [
     h: 14,
     color: '#d97706',
     accent: '#f59e0b',
-    blockRange: '企业摊 No.1324–1431 / 西连廊',
+    blockRange: '企业摊 No.1321–1461 / 1931–1943 (27社)',
     entryNode: 'w4_entry',
     genres: {
-      1: ['企业展位 (Muv-Luv / 白银之城 / TERBIS / Netmarble 等) ~17:00'],
-      2: ['企业展位 (Muv-Luv / 白银之城 / TERBIS / Netmarble 等) ~17:00'],
-      3: ['企业展位 (12/31 提前至 16:00 结束)'],
+      1: ['企业展位 27社 (白银之城 / MIRESI / Muv-Luv / 莲之空 / 闪乱神乐 / TERBIS / アクアプラス 等) ~17:00'],
+      2: ['企业展位 27社 (白银之城 / MIRESI / Muv-Luv / 莲之空 / 闪乱神乐 / TERBIS / アクアプラス 等) ~17:00'],
+      3: ['企业展位 27社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于西2馆正上方4F，内设西4服务台，并可通过4F连廊前往南3/4馆。',
+    notes: '位于西2馆正上方4F，含13xx/14xx/1931–1943共27家企业展位与学校展示角，内设企业服务台并可通往南3/4馆。',
   },
   {
     id: 'rooftop',
@@ -499,14 +499,14 @@ export const HALLS = [
     h: 14,
     color: '#e11d48',
     accent: '#f43f5e',
-    blockRange: '企业摊 No.2121–2434',
+    blockRange: '企业摊 No.2121–2345 / 2911–2916 / Girls Area 111–913 (42社)',
     entryNode: 's3_entry',
     genres: {
-      1: ['企业展位 (ANIPLEX / 武士道 / 秋田书店 / COSPA / FOCUS 等) ~17:00'],
-      2: ['企业展位 (ANIPLEX / 武士道 / 秋田书店 / COSPA / FOCUS 等) ~17:00'],
-      3: ['企业展位 (12/31 提前至 16:00 结束)'],
+      1: ['企业展位 42社 (ANIPLEX / ufotable / 武士道 / 秋田书店 / 光荣特库摩 / 二次元COSPA / 女性向Girls Area 等) ~17:00'],
+      2: ['企业展位 42社 (ANIPLEX / ufotable / 武士道 / 秋田书店 / 光荣特库摩 / 二次元COSPA / 女性向Girls Area 等) ~17:00'],
+      3: ['企业展位 42社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于南1馆正上方4F，可由南2F大厅乘扶梯直上4F，或经西4馆4F连廊到达。',
+    notes: '位于南1馆正上方4F，含21xx–23xx、2911–2916及女性向「ガールズエリア (111–122/911–913)」共42家企业展位与企业服务台。',
   },
   {
     id: 'south4',
@@ -525,14 +525,14 @@ export const HALLS = [
     h: 14,
     color: '#e11d48',
     accent: '#f43f5e',
-    blockRange: '企业摊 No.2432–2913 / 112',
+    blockRange: '企业摊 No.2411–2641 (18社)',
     entryNode: 's4_entry',
     genres: {
-      1: ['企业展位 (绝区零 / 棕色尘埃2 / Hololive / カーテン魂 等) ~17:00'],
-      2: ['企业展位 (绝区零 / 棕色尘埃2 / Hololive / カーテン魂 等) ~17:00'],
-      3: ['企业展位 (12/31 提前至 16:00 结束)'],
+      1: ['企业展位 18社 (hololive / 崩铁&绝区零 物贩&展示 / 胜利女神NIKKE / 棕色尘埃2 / NTE / Muse Dash 2 等) ~17:00'],
+      2: ['企业展位 18社 (hololive / 崩铁&绝区零 物贩&展示 / 胜利女神NIKKE / 棕色尘埃2 / NTE / Muse Dash 2 等) ~17:00'],
+      3: ['企业展位 18社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于南2馆正上方4F，与南3馆连通，VTuber与热门手游舞台集中区。',
+    notes: '位于南2馆正上方4F，与南3馆连通，汇集大型手游展台与VTuber人气企业展位共18社。',
   },
 ];
 
@@ -1022,52 +1022,184 @@ function buildC109CircleBlocks() {
 }
 
 /**
- * Real Comic Market 109 (C109) Announced Corporate Booths (West 3-4 & South 3-4, 4F)
+ * Complete Official Comic Market 109 (C109) Corporate Booths — All 127 Exhibitors
+ * Strictly mapped from the official C109_Kigyou_Booth_Pamphlet.pdf (Pages 10–37, as of Nov 20):
+ *  - West 3 Hall (4F): 40 booths (1111–1174, 1221–1272, 1911–1923)
+ *  - West 4 Hall (4F): 27 booths (1321–1361, 1421–1461, 1931–1943)
+ *  - South 3 Hall (4F): 42 booths (Girls Area 111–122/911–913, 2121–2345, 2911–2916)
+ *  - South 4 Hall (4F): 18 booths (2411–2641)
  */
 export const CORPORATE_BOOTHS = [
-  // ---------- West 3 Hall (4F, X: 38..106, Z: 140..216) ----------
-  { id: 'corp_1111', hallId: 'west3', code: '1111', name: 'Yostar', ip: '蔚蓝档案 / 碧蓝航线 / 雀魂 / 蓝色星原', floor: '4F', x: 54, z: 152, w: 18, d: 14, color: '#0284c7' },
-  { id: 'corp_1124', hallId: 'west3', code: '1124', name: 'TOYPLA (柚子社)', ip: 'ゆずソフト作品限定周边', floor: '4F', x: 76, z: 152, w: 12, d: 10, color: '#f59e0b' },
-  { id: 'corp_1141', hallId: 'west3', code: '1141', name: 'KADOKAWA', ip: 'LoveLive! / Re:0 / 舰C / 无职转生Ⅲ', floor: '4F', x: 93, z: 154, w: 16, d: 14, color: '#2563eb' },
-  { id: 'corp_1151', hallId: 'west3', code: '1151', name: 'GRYPHLINE (鹰角)', ip: '明日方舟：终末地 / 明日方舟', floor: '4F', x: 54, z: 174, w: 18, d: 14, color: '#0f172a' },
-  { id: 'corp_1172', hallId: 'west3', code: '1172', name: 'Team Caravan', ip: '防风少年 / 想要成为影之实力者', floor: '4F', x: 76, z: 172, w: 12, d: 10, color: '#ea580c' },
-  { id: 'corp_1173', hallId: 'west3', code: '1173', name: 'Pアニメストア', ip: '药屋少女 / 鬼灭之刃 / 桃源暗鬼', floor: '4F', x: 93, z: 174, w: 12, d: 10, color: '#db2777' },
-  { id: 'corp_1242', hallId: 'west3', code: '1242', name: '少女前线：蓝约', ip: 'ガールズフロントライン：ブルーコブナント', floor: '4F', x: 54, z: 196, w: 16, d: 12, color: '#0891b2' },
-  { id: 'corp_1272', hallId: 'west3', code: '1272', name: 'Gift & AmiAmi', ip: '学园偶像大师 / 赛马娘 / NIKKE 玩偶', floor: '4F', x: 76, z: 195, w: 14, d: 12, color: '#dc2626' },
-  { id: 'corp_1911', hallId: 'west3', code: '1911', name: '072 Project', ip: '独立游戏展示 & 免费抽奖', floor: '4F', x: 93, z: 192, w: 10, d: 7, color: '#7c3aed' },
-  { id: 'corp_1912', hallId: 'west3', code: '1912', name: 'きゃらめる / クロノア', ip: 'No.1912–1913 新绘动画游戏周边', floor: '4F', x: 93, z: 202, w: 10, d: 7, color: '#6366f1' },
-  { id: 'corp_1933', hallId: 'west3', code: '1933', name: 'マルダイ (すのこタン)', ip: '海报支架 / 社团设营周边', floor: '4F', x: 74, z: 209, w: 12, d: 6, color: '#16a34a' },
+  // ==================== WEST 3 HALL (4F, X: 38..106, Z: 140..216 · 40 booths) ====================
+  // North Anchor (1111)
+  { id: 'corp_1111', hallId: 'west3', code: '1111', name: 'Yostar', ip: '蔚蓝档案 / 星塔旅人 / 碧蓝航线 / 蓝色星原 / 雀魂 (ブルアカ)', desc: '『ブルーアーカイブ』『ステラソラ』『アズールレーン』『アズールプロミリア』『雀魂』官方周边贩售及无料配布。', floor: '4F', x: 82, z: 146.5, w: 28, d: 9.2, color: '#2563eb' },
 
-  // ---------- West 4 Hall (4F, X: -90..-22, Z: 114..216) ----------
-  { id: 'corp_1324', hallId: 'west4', code: '1324', name: 'Frontier Works', ip: '2027新番体验 & 游戏试玩', floor: '4F', x: -38, z: 130, w: 16, d: 12, color: '#0284c7' },
-  { id: 'corp_1331', hallId: 'west4', code: '1331', name: 'TERBIS (テルビス)', ip: '女仆主题新周边 & Coser出演', floor: '4F', x: -62, z: 130, w: 14, d: 12, color: '#ec4899' },
-  { id: 'corp_1332', hallId: 'west4', code: '1332', name: '防卫游戏暴君', ip: 'ディフェンスゲームの暴君になった', floor: '4F', x: -80, z: 130, w: 12, d: 12, color: '#ea580c' },
-  { id: 'corp_1333', hallId: 'west4', code: '1333', name: 'ki-labs (AI体感)', ip: 'LOCOL AI动捕游戏试玩', floor: '4F', x: -38, z: 154, w: 14, d: 12, color: '#14b8a6' },
-  { id: 'corp_1341', hallId: 'west4', code: '1341', name: 'Netmarble', ip: 'Pearl in Blue (C109首次参展)', floor: '4F', x: -62, z: 154, w: 16, d: 14, color: '#2563eb' },
-  { id: 'corp_1361', hallId: 'west4', code: '1361', name: '白银之城 (ELEMENTA)', ip: '白銀の城 展台 & 限定无料', floor: '4F', x: -78, z: 178, w: 16, d: 14, color: '#6366f1' },
-  { id: 'corp_1431', hallId: 'west4', code: '1431', name: 'Muv-Luv (aNCHOR)', ip: 'マブラヴ系列限定套装 & Cos特典', floor: '4F', x: -46, z: 184, w: 18, d: 16, color: '#b91c1c' },
-  { id: 'corp_w4_smile', hallId: 'west4', code: 'W4-A', name: 'MIRESI (Smilegate)', ip: 'MIRESI：看不见的未来 (西4展区)', floor: '4F', x: -62, z: 202, w: 16, d: 12, color: '#7c3aed' },
+  // Row 2 East Island (1121–1124, Blue)
+  { id: 'corp_1121', hallId: 'west3', code: '1121', name: 'ネクストン', ip: 'NEXTON 抱枕套 / TCG周边 / 亚克力立牌', desc: 'NEXTON 作品新款抱枕套、TCG 周边与亚克力立牌贩售。', floor: '4F', x: 96.2, z: 158.6, w: 6.4, d: 6.8, color: '#2563eb' },
+  { id: 'corp_1124', hallId: 'west3', code: '1124', name: 'TOYPLA', ip: '柚子社 (ゆずソフト) 等限定周边套装 / 挂毯 / 桌垫', desc: '贩路限定新作周边套装、毛毯、游戏桌垫、枕套等多数贩售。', floor: '4F', x: 89.4, z: 158.6, w: 6.4, d: 6.8, color: '#2563eb' },
+  { id: 'corp_1122', hallId: 'west3', code: '1122', name: '藤商事', ip: '战国†恋姬2 (L戦国†恋姫2) 最速展示 / 关注送卡 (18+)', desc: 'スマスロ【L戦国†恋姫2】最速展示，关注官推赠送特制卡片（仅限18岁以上）。', floor: '4F', x: 96.2, z: 164.2, w: 6.4, d: 3.8, color: '#2563eb' },
+  { id: 'corp_1123', hallId: 'west3', code: '1123', name: 'ケロQ&枕', ip: '美好的每一天 (素晴らしき日々) / 樱之诗 (サクラノ詩)', desc: '『素晴らしき日々』『サクラノ詩』等新作周边贩售。', floor: '4F', x: 89.4, z: 164.2, w: 6.4, d: 3.8, color: '#2563eb' },
 
-  // ---------- South 3 Hall (4F, X: -176..-104, Z: 162..234) ----------
-  { id: 'corp_2121', hallId: 'south3', code: '2121', name: '秋田书店', ip: '我心危 / 入间同学 / 飙速宅男 / 桃源暗鬼', floor: '4F', x: -120, z: 176, w: 16, d: 12, color: '#dc2626' },
-  { id: 'corp_2221', hallId: 'south3', code: '2221', name: 'ANIPLEX', ip: '魔法少女小圆〈瓦尔普吉斯之回天〉/ 魔法使之夜', floor: '4F', x: -152, z: 178, w: 22, d: 16, color: '#1d4ed8' },
-  { id: 'corp_2232', hallId: 'south3', code: '2232', name: 'TRINITY', ip: '6人画师联合展 & 签售会 (远坂あさぎ等)', floor: '4F', x: -120, z: 196, w: 14, d: 11, color: '#9333ea' },
-  { id: 'corp_2233', hallId: 'south3', code: '2233', name: 'アニクロ', ip: '凉宫春日 / 春物完 / 侦探已死', floor: '4F', x: -140, z: 198, w: 12, d: 11, color: '#0284c7' },
-  { id: 'corp_2242', hallId: 'south3', code: '2242', name: '二次元COSPA / GEE!', ip: 'No.2242–2243 热门动画先行周边', floor: '4F', x: -160, z: 200, w: 16, d: 12, color: '#ea580c' },
-  { id: 'corp_2311', hallId: 'south3', code: '2311', name: 'Bushiroad (武士道)', ip: 'D.C.II / Little Busters! / Angel Beats! 卡套', floor: '4F', x: -120, z: 218, w: 16, d: 12, color: '#b91c1c' },
-  { id: 'corp_2323', hallId: 'south3', code: '2323', name: 'FaNeMa / cotton', ip: 'No.2323 & No.2333 周边/Cos体验', floor: '4F', x: -140, z: 218, w: 12, d: 10, color: '#ec4899' },
-  { id: 'corp_2341', hallId: 'south3', code: '2341', name: 'FOCUS Inc.', ip: '憧憬成为魔法少女 / 魔法少女育成计划', floor: '4F', x: -160, z: 220, w: 16, d: 12, color: '#7c3aed' },
-  { id: 'corp_2434', hallId: 'south3', code: '2434', name: 'ハコネクト合同', ip: 'VTuber ハコネクト / Lilyette / e-VALT', floor: '4F', x: -130, z: 228, w: 14, d: 8, color: '#0d9488' },
+  // Row 2 Center Island (1221–1226, Orange)
+  { id: 'corp_1221', hallId: 'west3', code: '1221', name: '神姫PROJECT', ip: '神姬PROJECT 官方无料配布', desc: '神姫PROJECT 现场无料配布与展位展示。', floor: '4F', x: 69.2, z: 158.0, w: 6.0, d: 5.6, color: '#ea580c' },
+  { id: 'corp_1226', hallId: 'west3', code: '1226', name: 'まどそふと', ip: 'Madosoft (窗社) C109新作周边', desc: '配合 Comic Market 推出新作美少女游戏周边贩售。', floor: '4F', x: 62.9, z: 156.5, w: 6.0, d: 2.6, color: '#ea580c' },
+  { id: 'corp_1225', hallId: 'west3', code: '1225', name: 'きゃべつそふと', ip: 'Cabbage Soft (卷心菜社) 新作周边', desc: 'きゃべつそふと C109 新作周边贩售。', floor: '4F', x: 62.9, z: 159.5, w: 6.0, d: 2.6, color: '#ea580c' },
+  { id: 'corp_1222', hallId: 'west3', code: '1222', name: 'とらのあな＆Fantia／ツクルノモリ', ip: '虎穴 (虎之穴) / Fantia / Tsukurunomori', desc: '虎之穴联合 Fantia 新服务与ツクルノモリ共同出展展示。', floor: '4F', x: 69.2, z: 164.0, w: 6.0, d: 5.6, color: '#ea580c' },
+  { id: 'corp_1224', hallId: 'west3', code: '1224', name: 'フロンティアワン×ルネソフト', ip: 'Frontier One × Lune Soft 联名周边 / 抱枕套', desc: '联名周边及『ようこそ！スケベエルフの森へ』新绘周边与抱枕套贩售。', floor: '4F', x: 62.9, z: 162.5, w: 6.0, d: 2.6, color: '#ea580c' },
+  { id: 'corp_1223', hallId: 'west3', code: '1223', name: 'カプセルトイ in ゲーマーズ出張店', ip: 'GAMERS 扭蛋出张店 动漫游戏扭蛋', desc: 'GAMERS 出张店，贩售动漫游戏新款扭蛋商品与周边。', floor: '4F', x: 62.9, z: 165.5, w: 6.0, d: 2.6, color: '#ea580c' },
 
-  // ---------- South 4 Hall (4F, X: -176..-104, Z: 238..310) ----------
-  { id: 'corp_2432', hallId: 'south4', code: '2432', name: 'VEXZ / すぺしゃりて', ip: 'No.2432 & No.2441 VTuber联合展台', floor: '4F', x: -120, z: 250, w: 16, d: 12, color: '#8b5cf6' },
-  { id: 'corp_2511', hallId: 'south4', code: '2511', name: '绝区零 物贩 (HoYoverse)', ip: 'ゼンレスゾーンゼロ 官方周边贩售', floor: '4F', x: -154, z: 252, w: 20, d: 14, color: '#f97316' },
-  { id: 'corp_2521', hallId: 'south4', code: '2521', name: 'Seasonal Plants / トリッカル', ip: 'No.2521–2522 约战Ⅴ / 点兔 / 嘟嘟脸', floor: '4F', x: -120, z: 270, w: 16, d: 12, color: '#16a34a' },
-  { id: 'corp_2523', hallId: 'south4', code: '2523', name: 'カーテン魂 (窗帘魂)', ip: 'Overlord / 魔女之旅 / 藤ちょこ新绘', floor: '4F', x: -140, z: 272, w: 12, d: 12, color: '#db2777' },
-  { id: 'corp_2541', hallId: 'south4', code: '2541', name: '棕色尘埃2 (NEOWIZ)', ip: 'ブラウンダスト2 10名Coser舞台 & 签售', floor: '4F', x: -160, z: 274, w: 16, d: 14, color: '#d97706' },
-  { id: 'corp_2621', hallId: 'south4', code: '2621', name: '绝区零 展示舞台', ip: 'ゼンレスゾーンゼロ 舞台秀 & 邦布袋无料', floor: '4F', x: -152, z: 296, w: 22, d: 16, color: '#ea580c' },
-  { id: 'corp_holo', hallId: 'south4', code: 'S4-H', name: 'hololive ブース', ip: 'ホロじゃん 37名艺人纸巾无料 & 打卡区', floor: '4F', x: -122, z: 294, w: 18, d: 14, color: '#0ea5e9' },
-  { id: 'corp_2913', hallId: 'south4', code: '2913', name: '知多娘。 / トロンプルイユ', ip: 'No.2913 & No.112 Cos美瞳摄影展位', floor: '4F', x: -136, z: 304, w: 14, d: 8, color: '#ec4899' },
+  // West 3 Atrium-Wall Mini Booths South-North (1911–1914, Purple)
+  { id: 'corp_1911', hallId: 'west3', code: '1911', name: '072 Project', ip: '072 Project 免费抽奖 / C109限定周边', desc: '海外限定成人游戏平台展示，现场免费抽奖赢取鼠标垫、布海报等 C109 限定周边。', floor: '4F', x: 48.0, z: 155.2, w: 4.2, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_1912', hallId: 'west3', code: '1912', name: 'きゃらめる -CharaMerci-', ip: '人气动画文件夹 / Q版亚克力立牌 / 马克杯', desc: '人气动画标题各类文件夹、Q版亚克力立牌、马克杯等周边贩售。', floor: '4F', x: 48.0, z: 158.0, w: 4.2, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_1913', hallId: 'west3', code: '1913', name: 'クロノア', ip: '动画/游戏/电影/铁道 角色先行周边', desc: '会场先行贩售钥匙扣、亚克力立牌、桌垫等动画游戏铁道周边展示贩售。', floor: '4F', x: 48.0, z: 161.2, w: 4.2, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_1914', hallId: 'west3', code: '1914', name: 'Chillweeb', ip: '原宿动漫复古潮流服饰 / 正版联名服装', desc: '原宿动漫潮流买手店 WEEBING 带来先行贩售联名服饰与萌系服装。', floor: '4F', x: 48.0, z: 164.0, w: 4.2, d: 2.3, color: '#7c3aed' },
+
+  // Row 3 East Island (1131–1134, Blue)
+  { id: 'corp_1131', hallId: 'west3', code: '1131', name: 'スーパーリアル麻雀 Venus Returns', ip: '超级真实麻将 VR实机体验 / 原创周边', desc: '『スーパーリアル麻雀 Venus Returns』原创周边贩售、VR实机试玩体验及现场活动。', floor: '4F', x: 96.2, z: 171.8, w: 6.4, d: 3.2, color: '#2563eb' },
+  { id: 'corp_1134', hallId: 'west3', code: '1134', name: 'アリスソフト', ip: 'AliceSoft (A社) 超昂大战6周年新作周边', desc: '迎6周年『超昂大戦エスカレーションヒロインズ』新作周边贩售及特别企划。', floor: '4F', x: 89.4, z: 171.8, w: 6.4, d: 3.2, color: '#2563eb' },
+  { id: 'corp_1132', hallId: 'west3', code: '1132', name: '対魔忍', ip: '对魔忍系列 (おめでたいまにん！)', desc: '对魔忍系列 C109 特别出展与新作周边贩售。', floor: '4F', x: 96.2, z: 177.2, w: 6.4, d: 7.0, color: '#2563eb' },
+  { id: 'corp_1133', hallId: 'west3', code: '1133', name: 'DLsite', ip: 'DLsite / ASMR相关周边', desc: 'ASMR 及 DLsite 官方相关周边贩售。', floor: '4F', x: 89.4, z: 177.2, w: 6.4, d: 7.0, color: '#2563eb' },
+
+  // Row 3 Center Island (1231–1236, Orange)
+  { id: 'corp_1231', hallId: 'west3', code: '1231', name: 'メロンブックス', ip: 'Melonbooks (蜜瓜书店) C109会场限定商品/特典', desc: 'C109纪念会场限定稀有商品、无料配布与超值特典。', floor: '4F', x: 69.2, z: 173.2, w: 6.0, d: 5.4, color: '#ea580c' },
+  { id: 'corp_1236', hallId: 'west3', code: '1236', name: 'ダイキ工業', ip: '大木工业 (Daiki) 手办展示与贩售', desc: 'ダイキ工業美少女手办现场展示与贩售。', floor: '4F', x: 62.9, z: 171.8, w: 6.0, d: 2.5, color: '#ea580c' },
+  { id: 'corp_1235', hallId: 'west3', code: '1235', name: 'Wild Life', ip: 'Wild Life 开放世界RPG 展示与周边', desc: '开放世界RPG『Wild Life』游戏介绍及相关周边贩售。', floor: '4F', x: 62.9, z: 174.6, w: 6.0, d: 2.5, color: '#ea580c' },
+  { id: 'corp_1232', hallId: 'west3', code: '1232', name: 'FANZA同人', ip: 'FANZA同人 辣妹主题周边与体验活动', desc: '以「对宅友友好的FANZA同人」为主题的冬CM周边与互动体验。', floor: '4F', x: 69.2, z: 179.0, w: 6.0, d: 5.4, color: '#ea580c' },
+  { id: 'corp_1234', hallId: 'west3', code: '1234', name: 'ωstar', ip: '美少女万华镜 15周年纪念本 (FAVORITE合同出展)', desc: '与 FAVORITE 联合出展，推出『美少女万華鏡』15周年纪念本与新作周边。', floor: '4F', x: 62.9, z: 177.5, w: 6.0, d: 2.5, color: '#ea580c' },
+  { id: 'corp_1233', hallId: 'west3', code: '1233', name: 'FAVORITE', ip: '五彩斑斓的世界 15周年新作周边 (ωstar合同出展)', desc: '与 ωstar 联合出展，『いろとりどりのセカイ』15周年纪念企划与新作周边。', floor: '4F', x: 62.9, z: 180.3, w: 6.0, d: 2.5, color: '#ea580c' },
+
+  // Row 4 East & Center Anchors (1141, 1151, 1241, 1242) + 1921–1923
+  { id: 'corp_1141', hallId: 'west3', code: '1141', name: 'KADOKAWA', ip: '角川 无职转生 / 萌王 / LoveLive! / 舰C / Re:0', desc: '『無職転生』『萌王』『ラブライブ！シリーズ』『艦これ』『リゼロ』先行与限定周边。', floor: '4F', x: 92.8, z: 187.4, w: 13.4, d: 5.8, color: '#2563eb' },
+  { id: 'corp_1151', hallId: 'west3', code: '1151', name: 'GRYPHLINE', ip: '鹰角 明日方舟：终末地 (アークナイツ：エンドフィールド)', desc: '『明日方舟：终末地』围巾企划再临！物贩、特典配布与 Coser 登场。', floor: '4F', x: 92.8, z: 196.2, w: 13.4, d: 8.4, color: '#2563eb' },
+  { id: 'corp_1241', hallId: 'west3', code: '1241', name: 'ドールズフロントライン2:エクシリウム/HAOPLAY', ip: '少女前线2：追放 (少前2) 新绘周边 / 玩偶 / Coser', desc: '『ドールズフロントライン2:エクシリウム』新绘周边、毛绒玩偶贩售、无料配布及 Coser 登场。', floor: '4F', x: 66.2, z: 188.4, w: 12.2, d: 7.4, color: '#ea580c' },
+  { id: 'corp_1242', hallId: 'west3', code: '1242', name: 'ガールズフロントライン:ブルーコブナント', ip: '少女前线：蓝约 (PvE合作射击新作)', desc: '系列最新 PvE 合作射击新作『ブルーコブナント』(2027年上线预定) 无料配布与影像展示。', floor: '4F', x: 66.2, z: 194.8, w: 12.2, d: 4.4, color: '#ea580c' },
+  { id: 'corp_1921', hallId: 'west3', code: '1921', name: '株式会社日創クリエイティブ', ip: '等身大手办 / 版权周边 / CD展示贩售', desc: '等身大手办、正版版权周边与 CD 类商品展示贩售。', floor: '4F', x: 48.0, z: 186.0, w: 4.2, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_1922', hallId: 'west3', code: '1922', name: 'ナンバーナイン', ip: 'Number Nine 电子漫画/东方二创数字发行咨询', desc: '原创及东方Project二次创作作品的电子书数字发行受理与现场咨询。', floor: '4F', x: 48.0, z: 188.8, w: 4.2, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_1923', hallId: 'west3', code: '1923', name: 'ゴンゾ', ip: 'GONZO 动画复制原画 / 亚克力立牌 / T恤', desc: '惯例 GONZO 动画复制原画、亚克力立牌、T恤钥匙扣贩售，含首次参展 CM 作品。', floor: '4F', x: 48.0, z: 192.0, w: 4.2, d: 2.3, color: '#7c3aed' },
+
+  // South Row West 3 (1271–1272 Orange, 1161–1162 & 1171–1174 Blue)
+  { id: 'corp_1272', hallId: 'west3', code: '1272', name: 'ぬいぐるみメーカー Gift＆あみあみ', ip: 'Gift fumo玩偶 & AmiAmi (あみあみ) 现货与样品展', desc: 'Gift 新作毛绒玩偶及周边贩售、新品阵容发表与最新实物样品展示。', floor: '4F', x: 62.5, z: 201.4, w: 17.0, d: 2.4, color: '#ea580c' },
+  { id: 'corp_1271', hallId: 'west3', code: '1271', name: 'ビジュアルアーツ', ip: 'Visual Arts / Key社 anemoi / Summer Pockets', desc: 'Key 社『anemoi』『Summer Pockets』等 Visual Arts 旗下作品原创周边贩售。', floor: '4F', x: 65.0, z: 204.1, w: 12.0, d: 2.4, color: '#ea580c' },
+  { id: 'corp_1161', hallId: 'west3', code: '1161', name: '戦姫絶唱シンフォギア', ip: '战姬绝唱 Symphogear 拉面 / 碗具套装 / 柏青哥5代展', desc: 'C109限定『らぁめんシンフォギ家』开张！限定周边、调めし联动展及新机台展示。', floor: '4F', x: 96.4, z: 209.5, w: 6.4, d: 5.4, color: '#2563eb' },
+  { id: 'corp_1162', hallId: 'west3', code: '1162', name: 'ムービック', ip: 'Movic (A店旗下) 人气作品新周边', desc: 'Movic 带来各类人气动漫作品最新周边贩售。', floor: '4F', x: 89.6, z: 209.5, w: 6.4, d: 5.4, color: '#2563eb' },
+  { id: 'corp_1174', hallId: 'west3', code: '1174', name: 'ツインエンジン', ip: 'Twin Engine 集团旗下工作室动画周边', desc: 'Twin Engine 旗下动画制作公司作品新作周边贩售。', floor: '4F', x: 70.0, z: 209.6, w: 13.0, d: 2.4, color: '#2563eb' },
+  { id: 'corp_1173', hallId: 'west3', code: '1173', name: 'Pアニメストア', ip: '药屋少女 / 桃源暗鬼 / 鬼灭之刃 / 超辉夜姬 / 日本三国', desc: '『薬屋のひとりごと』『桃源暗鬼』『超かぐや姫！』『ホタルの嫁入り』『日本三國』『鬼滅の刃』新作周边。', floor: '4F', x: 60.4, z: 209.6, w: 5.6, d: 2.4, color: '#2563eb' },
+  { id: 'corp_1171', hallId: 'west3', code: '1171', name: 'TYPE-MOON', ip: '型月 Fate / FGO / 月姬 / 魔法使之夜 相关周边与书籍', desc: 'TYPE-MOON 官方相关周边与书籍贩售。', floor: '4F', x: 70.0, z: 212.3, w: 13.0, d: 2.4, color: '#2563eb' },
+  { id: 'corp_1172', hallId: 'west3', code: '1172', name: 'Aiming チームキャラバン', ip: '想要成为影之实力者 (カゲマス) / 防风少年 (ウィンヒロ)', desc: 'Aiming Team Caravan 旗下『暗影大人』『防风少年』等游戏周边贩售。', floor: '4F', x: 60.4, z: 212.3, w: 5.6, d: 2.4, color: '#2563eb' },
+
+  // ==================== WEST 4 HALL (4F, X: -90..-22, Z: 114..216 · 27 booths) ====================
+  // North Atrium-Side Mini Booths (1931–1933, Purple)
+  { id: 'corp_1931', hallId: 'west4', code: '1931', name: 'アニメスタイル', ip: 'Anime Style 动画原画集 / 设定资料集', desc: '动画原画集、设定资料集等专业动画书籍贩售。', floor: '4F', x: -31.5, z: 122.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+  { id: 'corp_1932', hallId: 'west4', code: '1932', name: 'M\'s marche', ip: '原创拼图 (メルティア) / えむずちゃん周边', desc: '『ふしぎな猫のまち メルティア』原创拼图与『えむずちゃん』挂件周边。', floor: '4F', x: -39.5, z: 122.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+  { id: 'corp_1933', hallId: 'west4', code: '1933', name: 'POSUTAYA×すのこタン。', ip: 'PO.SU.TA. 海报支架 / 纯铝散热板 现场展示与抽奖', desc: '摊位海报支架等展示器材与纯铝散热板贩售，另有抽奖机赠礼活动。', floor: '4F', x: -47.5, z: 122.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+
+  // North-Center Band (14xx, Coral Red — East -> West matching official West 4 spread)
+  { id: 'corp_1424', hallId: 'west4', code: '1424', name: 'GRANTdesign', ip: '彻夜之歌S2 / MAO / 葬送的芙莉莲 先行周边', desc: '『よふかしのうた Season2』『MAO』『葬送のフリーレン』新绘与 Q 版周边先行贩售。', floor: '4F', x: -30.2, z: 136.5, w: 5.6, d: 4.8, color: '#e11d48' },
+  { id: 'corp_1421', hallId: 'west4', code: '1421', name: '工画堂スタジオ', ip: '工画堂 Studio 原创游戏软件与角色周边', desc: '工画堂原创游戏软件、角色周边及授权商品贩售宣传。', floor: '4F', x: -30.2, z: 141.8, w: 5.6, d: 4.8, color: '#e11d48' },
+  { id: 'corp_1423', hallId: 'west4', code: '1423', name: '着彩の庭', ip: '着彩之庭 (Feimo 青春奇幻RPG)', desc: 'Feimo 青春奇幻 RPG『着彩の庭』展台展示与宣传。', floor: '4F', x: -36.2, z: 136.5, w: 5.6, d: 4.8, color: '#e11d48' },
+  { id: 'corp_1422', hallId: 'west4', code: '1422', name: 'アイマリンプロジェクト＋＋ by SANYO', ip: 'iMarine Project++ 高画质VR影像体验 / Cos摄影会', desc: '0b4k3×Gugenka 制作高品质 VR 体验、最新 MV 披露及 Coser 摄影会。', floor: '4F', x: -45.5, z: 139.2, w: 10.6, d: 9.8, color: '#e11d48' },
+  { id: 'corp_1431', hallId: 'west4', code: '1431', name: 'マブラヴシリーズ', ip: 'Muv-Luv (马布拉布) 豪华套装 / 抱枕 / Girls Garden', desc: 'C109 Muv-Luv 豪华套装、抱枕套与亚克力周边贩售，含新作展示与无料配布。', floor: '4F', x: -60.5, z: 139.2, w: 12.2, d: 9.8, color: '#e11d48' },
+  { id: 'corp_1441', hallId: 'west4', code: '1441', name: 'スターセイヴァー', ip: 'StarSavior (星之救世主) CM首次出展 / Coser / 无料', desc: '救援者育成 RPG『スターセイヴァー』初次参展 CM，周边贩售、Coser 出演与免费无料。', floor: '4F', x: -78.0, z: 139.2, w: 12.4, d: 9.8, color: '#e11d48' },
+  { id: 'corp_1451', hallId: 'west4', code: '1451', name: 'HONEY∞PARADE GAMES', ip: '闪乱神乐系列 (閃乱カグラ) & 汹涌海豚 (ドルフィンウェーブ)', desc: '『閃乱カグラ』系列与『ドルフィンウェーブ』官方周边贩售。', floor: '4F', x: -46.0, z: 158.0, w: 13.0, d: 9.6, color: '#e11d48' },
+  { id: 'corp_1461', hallId: 'west4', code: '1461', name: 'MIRESI：視えない未来', ip: 'MIRESI：看不见的未来 (Smilegate 新作展台)', desc: '预定明年后上线新作『MIRESI：視えない未来』大型展台，Cosplay 活动与丰富无料。', floor: '4F', x: -74.0, z: 159.5, w: 15.0, d: 12.6, color: '#e11d48' },
+
+  // South-Center & South Band (13xx, Lime Green — East -> West matching official West 4 spread)
+  { id: 'corp_1324', hallId: 'west4', code: '1324', name: 'フロンティアワークス', ip: 'Frontier Works 只有我不会被僵尸袭击 动画/游戏试玩', desc: '1月新番最新情报与 2027 年发售游戏试玩、无料配布。', floor: '4F', x: -30.0, z: 175.5, w: 5.8, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1321', hallId: 'west4', code: '1321', name: 'アニまるっ！／TBSグロウディア', ip: '春物 (俺ガイル) / 魔法少女奈叶 EXCEEDS 新作周边', desc: '『やはり俺の青春ラブコメはまちがっている。』『魔法少女リリカルなのは EXCEEDS』等新作周边。', floor: '4F', x: -30.0, z: 180.5, w: 5.8, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1323', hallId: 'west4', code: '1323', name: 'あいりすミスティリア！/オーガスト', ip: '八月社 (AUGUST) 艾莉丝秘迹 周边套装 / 抱枕 / CD', desc: '新绘周边套装、抱枕套、原声 CD、桌历贩售及全彩小册子免费配布。', floor: '4F', x: -38.0, z: 175.5, w: 9.2, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1322', hallId: 'west4', code: '1322', name: 'アクアプラス', ip: 'AQUAPLUS 传颂之物 / 白色相簿2 (WA2) / ToHeart', desc: '『うたわれるもの』新作及『WHITE ALBUM2』『ToHeart』『ToHeart2』原创周边贩售。', floor: '4F', x: -38.0, z: 180.5, w: 9.2, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1334', hallId: 'west4', code: '1334', name: '郵便局ブース', ip: '日本邮政局 限定原创框架邮票与物贩', desc: '日本邮便局 C109 展位，贩售限定原创框架邮票与相关物贩商品。', floor: '4F', x: -51.2, z: 175.5, w: 6.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1331', hallId: 'west4', code: '1331', name: 'TERBIS', ip: 'TERBIS (特尔比斯) 官方展台 / Coser / 限定周边', desc: 'TERBIS 再次参展冬 CM，魅力 Coser 出演与特别限定周边。', floor: '4F', x: -51.2, z: 180.5, w: 6.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1333', hallId: 'west4', code: '1333', name: '全身で体感するAIエンタメ空間【LOCOL】', ip: 'ki-labs LOCOL AI全身动捕体感游戏试玩', desc: 'ki-labs 自研 AI 体感设备 LOCOL 试玩，全身即为手柄并可与 Coser 合影。', floor: '4F', x: -58.0, z: 175.5, w: 6.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1332', hallId: 'west4', code: '1332', name: 'ディフェンスゲームの暴君になった: LAST STAGE', ip: '我成了塔防游戏的暴君 像素RPG / β测事前预约', desc: '人气韩漫改编像素风 RPG 官方展台，现场开放 β 测试事前登录。', floor: '4F', x: -58.0, z: 180.5, w: 6.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1341', hallId: 'west4', code: '1341', name: '月刊ラブコメ「パールインブルー」', ip: 'Pearl in Blue (Netmarble CM首次出展)', desc: '『パールインブルー』初次参展 CM，限定册子与无料配布、互动贴纸活动。', floor: '4F', x: -74.0, z: 178.5, w: 12.2, d: 9.2, color: '#65a30d' },
+  { id: 'corp_1353', hallId: 'west4', code: '1353', name: 'レカンザ', ip: 'Lekanza 人气经典动画多款周边', desc: '人气与经典动画各类角色周边丰富阵容贩售。', floor: '4F', x: -32.2, z: 194.2, w: 5.8, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1352', hallId: 'west4', code: '1352', name: 'きゃらON！', ip: 'CharaON! 想吃掉我的非人少女 / 我心危 / 魔女之旅', desc: '『私を喰べたい、ひとでなし』『僕の心のヤバイやつ』『魔女の旅々』新绘先行周边。', floor: '4F', x: -40.2, z: 194.2, w: 9.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1351', hallId: 'west4', code: '1351', name: '蓮ノート/ラブライブ！蓮ノ空女学院スクールアイドルクラブ', ip: 'LoveLive! 莲之空女学院学园偶像俱乐部 (TV动画1月开播)', desc: '『ラブライブ！蓮ノ空』官方会员企划「蓮ノート」首次出展，为 2027年1月 TV 动画预热！', floor: '4F', x: -37.2, z: 199.2, w: 15.4, d: 4.5, color: '#65a30d' },
+  { id: 'corp_1361', hallId: 'west4', code: '1361', name: '白銀の城', ip: '白银之城 (ELEMENTA 悬疑动作RPG)', desc: '悬疑动作 RPG『白銀の城』大型特设展台，无料配布与 Coser 摄影会。', floor: '4F', x: -72.0, z: 199.5, w: 15.0, d: 13.0, color: '#65a30d' },
+
+  // South Wall Mini Booths (1941–1943, Purple)
+  { id: 'corp_1941', hallId: 'west4', code: '1941', name: 'デジタル熊野筆', ip: '数字熊野笔 Lefude 平板/手机免充电笔型触控笔', desc: '无需充电、静音不伤屏的真实毛笔手感触控笔 Lefude 体验贩售。', floor: '4F', x: -31.5, z: 210.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+  { id: 'corp_1942', hallId: 'west4', code: '1942', name: 'ヒットスター アニソン', ip: 'Hitster 动画歌曲桌游 (听歌猜年份)', desc: '听经典与最新动画歌曲猜播出年份的音乐派对桌游「ヒットスター アニソン」。', floor: '4F', x: -39.5, z: 210.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+  { id: 'corp_1943', hallId: 'west4', code: '1943', name: 'ねこのて推し活部', ip: '推活金属展示牌 NT / 金属钥匙扣', desc: '新感觉推活周边：金属质感展示牌 NT 与金属钥匙扣展示贩售。', floor: '4F', x: -47.5, z: 210.0, w: 5.6, d: 3.6, color: '#7c3aed' },
+
+  // ==================== SOUTH 3 HALL (4F, X: -176..-104, Z: 162..234 · 42 booths) ====================
+  // Girls Area (女性向专区 · NW Quadrant, Pink)
+  { id: 'corp_911', hallId: 'south3', code: '911', name: 'サクラフルーツパレット', ip: '国产/无糖水果干零食补给', desc: '丰富多样的日本国产水果干与无加糖果干，逛展轻量补给小零食。', area: 'ガールズエリア', floor: '4F', x: -165.0, z: 166.5, w: 3.6, d: 2.6, color: '#ec4899' },
+  { id: 'corp_912', hallId: 'south3', code: '912', name: '創作菓子工房 Sayabo', ip: '配酒酥饼 / 太妃糖手工烘焙点心', desc: '以「适合佐酒的烘焙点心」为概念的黄油酥饼与太妃糖贩售。', area: 'ガールズエリア', floor: '4F', x: -160.2, z: 166.5, w: 3.6, d: 2.6, color: '#ec4899' },
+  { id: 'corp_913', hallId: 'south3', code: '913', name: 'しあわせの珈琲・紅茶TEE HAUS MOZART', ip: 'EU有机认证红茶 / 咖啡 / 戚风蛋糕 / 苹果派', desc: '采用 EU BIO 认证优质茶叶的红茶咖啡与限量戚风蛋糕、苹果派。', area: 'ガールズエリア', floor: '4F', x: -155.4, z: 166.5, w: 3.6, d: 2.6, color: '#ec4899' },
+  { id: 'corp_112', hallId: 'south3', code: '112', name: 'トロンプルイユ なりたいあの子になれるコスプレレンズ', ip: 'Cosplay 显色美瞳隐形眼镜', desc: '高显色立体感 Cosplay 专用彩色隐形眼镜展示贩售。', area: 'ガールズエリア', floor: '4F', x: -170.5, z: 172.6, w: 4.4, d: 4.2, color: '#ec4899' },
+  { id: 'corp_111', hallId: 'south3', code: '111', name: 'Easiverse', ip: 'TikTok 虚拟歌手原创周边 & 实时交流', desc: 'TikTok 音乐语音直播「在线Livehouse」所属虚拟歌手原创周边与互动。', area: 'ガールズエリア', floor: '4F', x: -170.5, z: 177.0, w: 4.4, d: 3.6, color: '#ec4899' },
+  { id: 'corp_121', hallId: 'south3', code: '121', name: 'ぞんびーず', ip: 'Zombies 玩偶与角色杂货 / 吉祥物合影', desc: '人气角色「ぞんびーず」毛绒玩偶与杂货，部分时段有吉祥物布偶合影！', area: 'ガールズエリア', floor: '4F', x: -148.6, z: 172.6, w: 4.4, d: 4.2, color: '#ec4899' },
+  { id: 'corp_122', hallId: 'south3', code: '122', name: '日本ファルコム創立45周年展 supported by BBSHOP', ip: 'Falcom 法老控45周年展 轨迹系列 / 伊苏系列 先行周边', desc: '「日本Falcom创立45周年展」登陆 CM！轨迹系列、伊苏系列先行纪念周边贩售。', area: 'ガールズエリア', floor: '4F', x: -148.6, z: 177.0, w: 4.4, d: 3.6, color: '#ec4899' },
+
+  // North Row Blue (2121–2141)
+  { id: 'corp_2121', hallId: 'south3', code: '2121', name: '秋田書店', ip: '飙速宅男 / 我心危 / 入间同学 / 桃源暗鬼 / 刃牙', desc: '少年 Champion 人气作品『弱虫ペダル』『僕の心のヤバイやつ』『入間くん』『桃源暗鬼』『刃牙』周边。', floor: '4F', x: -143.6, z: 172.6, w: 4.6, d: 4.2, color: '#2563eb' },
+  { id: 'corp_2122', hallId: 'south3', code: '2122', name: 'TOブックス', ip: 'TO Books 残缺之月的梅赛德斯 / 游戏世界转生 等', desc: 'TO Books TV动画化人气轻小说『欠けた月のメルセデス』『ゲーム世界転生〈ダン活〉』等周边。', floor: '4F', x: -143.6, z: 177.0, w: 4.6, d: 3.6, color: '#2563eb' },
+  { id: 'corp_2141', hallId: 'south3', code: '2141', name: '麻雀ファイトガール', ip: 'KONAMI 麻将格斗女孩 实机试玩 / 新作周边', desc: '新手也能畅玩的本格麻将街机『麻雀ファイトガール』现场试玩与新作周边贩售。', floor: '4F', x: -124.0, z: 174.0, w: 10.6, d: 8.8, color: '#2563eb' },
+
+  // Middle Row Orange (2221–2243)
+  { id: 'corp_2221', hallId: 'south3', code: '2221', name: 'アニプレックス', ip: 'ANIPLEX (A爹) 最新与人气动画官方周边', desc: 'ANIPLEX 热门与最新动画作品官方限定周边贩售。', floor: '4F', x: -158.0, z: 193.5, w: 5.4, d: 13.0, color: '#ea580c' },
+  { id: 'corp_2222', hallId: 'south3', code: '2222', name: 'ユーフォーテーブル', ip: 'ufotable (飞碟社) 鬼灭之刃 / Fate 等官方展位', desc: '动画制作公司 ufotable 官方展位出展。', floor: '4F', x: -152.2, z: 193.5, w: 5.4, d: 13.0, color: '#ea580c' },
+  { id: 'corp_2231', hallId: 'south3', code: '2231', name: '「推し旅」JR東海', ip: 'JR东海 推旅 新干线联动体验 & 原创周边', desc: '东海道新干线语音企划「推し旅」会场限定体验内容与原创周边。', floor: '4F', x: -140.8, z: 190.2, w: 5.4, d: 5.8, color: '#ea580c' },
+  { id: 'corp_2232', hallId: 'south3', code: '2232', name: 'Fine-Art\'s Design TRINITY', ip: 'TRINITY 人气画师周边 / 插画展 / 签售会', desc: '人气画师联合插画展示、周边贩售与现场签售会。', floor: '4F', x: -140.8, z: 196.8, w: 5.4, d: 6.2, color: '#ea580c' },
+  { id: 'corp_2235', hallId: 'south3', code: '2235', name: 'ハッピーハッピーメロンパン秘密基地', ip: '整颗蜜瓜包脆饼甜点 (逛展能量补给)', desc: '整颗蜜瓜包烘焙而成的脆饼甜点，逛展伴手礼。', floor: '4F', x: -135.0, z: 188.6, w: 5.4, d: 2.6, color: '#ea580c' },
+  { id: 'corp_2234', hallId: 'south3', code: '2234', name: 'みつばちのーと', ip: '日本国产天然蜂蜜 / 手工蜂蜜糖', desc: '无添加无高温处理的国产天然蜂蜜与手工蜂蜜润喉糖。', floor: '4F', x: -135.0, z: 191.7, w: 5.4, d: 2.6, color: '#ea580c' },
+  { id: 'corp_2233', hallId: 'south3', code: '2233', name: 'アニクロ', ip: 'Aniclo 人气动画抱枕套 / 挂画 / T恤布艺周边', desc: '以抱枕套、挂画、T恤等布艺周边为主的人气动画商品贩售。', floor: '4F', x: -135.0, z: 196.8, w: 5.4, d: 6.2, color: '#ea580c' },
+  { id: 'corp_2241', hallId: 'south3', code: '2241', name: '中外鉱業', ip: '闪耀色彩 (シャニマス) / 死亡游戏 / 邻家天使 / 战姬绝唱', desc: '『シャニマス』『シャインポスト』『シンフォギア』『死亡遊戯』『お隣の天使様』新绘周边。', floor: '4F', x: -122.0, z: 189.0, w: 11.4, d: 3.4, color: '#ea580c' },
+  { id: 'corp_2242', hallId: 'south3', code: '2242', name: '二次元コスパ', ip: '二次元COSPA 约会大作战Ⅴ / 游戏人生 (NGNL)', desc: '『デート・ア・ライブV』『ノーゲーム・ノーライフ』等 T 恤服饰与亚克力立牌先行贩售。', floor: '4F', x: -124.9, z: 196.8, w: 5.4, d: 6.2, color: '#ea580c' },
+  { id: 'corp_2243', hallId: 'south3', code: '2243', name: 'GEE!STORE', ip: 'GEE!STORE 25周年 邻家天使 / 魔禁超炮系列', desc: 'GEE!STORE 25周年纪念，『お隣の天使様』『とあるシリーズ』等丰富角色生活周边。', floor: '4F', x: -119.1, z: 196.8, w: 5.4, d: 6.2, color: '#ea580c' },
+
+  // South Row Green (2311–2345)
+  { id: 'corp_2311', hallId: 'south3', code: '2311', name: 'ブシロード', ip: 'Bushiroad (武士道) WS / WS Rose 卡套牌垫 & 到场PR卡', desc: 'Weiss Schwarz / WS Rose 参战作品新款卡套与橡胶牌垫贩售，到场即赠 PR 卡。', floor: '4F', x: -168.5, z: 218.0, w: 5.4, d: 12.2, color: '#65a30d' },
+  { id: 'corp_2313', hallId: 'south3', code: '2313', name: 'ガストショップ ＆ KT SPOT 出張所 ～コーエーテクモゲームス～', ip: '光荣特库摩 / 炼金工房 (卡利亚/莱莎/苏菲的炼金工房)', desc: '新作『カリアのアトリエ』及莱莎、苏菲等炼金工房系列新绘周边贩售。', floor: '4F', x: -162.7, z: 214.0, w: 5.4, d: 4.0, color: '#65a30d' },
+  { id: 'corp_2312', hallId: 'south3', code: '2312', name: 'アリス・ギア・アイギス', ip: '机战少女 Alice (爱丽丝机甲) 官方薄本周边套装', desc: 'Pyramid 官方薄本套装等『アリス・ギア・アイギス』相关周边贩售。', floor: '4F', x: -162.7, z: 220.2, w: 5.4, d: 7.4, color: '#65a30d' },
+  { id: 'corp_2321', hallId: 'south3', code: '2321', name: 'ボートレース多摩川', ip: '多摩川赛艇 静波まつり VR赛艇体验 & 新作周边', desc: 'VR 体验赛艇手视角 + 形象角色「静波まつり」新作周边贩售。', floor: '4F', x: -151.6, z: 213.6, w: 11.2, d: 3.4, color: '#65a30d' },
+  { id: 'corp_2322', hallId: 'south3', code: '2322', name: 'ガールズバンドクライ First Riff', ip: '哭泣少女乐队 (GBC) 手游 手岛nari新绘KV特别贩售', desc: '事前登录中游戏『ガールズバンドクライ First Riff』手岛nari新绘主视觉周边特贩。', floor: '4F', x: -154.5, z: 219.8, w: 5.4, d: 8.0, color: '#65a30d' },
+  { id: 'corp_2324', hallId: 'south3', code: '2324', name: 'サンプラス', ip: '樱花大战30周年纪念交响音乐会特设展位', desc: '纪念 2027年2月7日「樱花大战30周年交响音乐会」特别展位。', floor: '4F', x: -148.8, z: 217.7, w: 5.4, d: 3.8, color: '#65a30d' },
+  { id: 'corp_2323', hallId: 'south3', code: '2323', name: 'FaNeMa／システムサービス', ip: 'FaNeMa 人气动画抱枕套 / BIG亚克力立牌', desc: '多款人气动画作品新款抱枕套与超大亚克力立牌贩售。', floor: '4F', x: -148.8, z: 221.9, w: 5.4, d: 3.8, color: '#65a30d' },
+  { id: 'corp_2331', hallId: 'south3', code: '2331', name: 'GODOX', ip: '神牛 GODOX 摄影闪光灯 / LED补光灯器材展', desc: 'Godox 闪光灯、LED 摄影灯与 Cosplay 摄影器材展示体验。', floor: '4F', x: -137.8, z: 215.9, w: 5.4, d: 7.4, color: '#65a30d' },
+  { id: 'corp_2332', hallId: 'south3', code: '2332', name: 'Cielumei', ip: 'Mumei 监制 1DAY 美瞳 (29·30日Cos登场)', desc: 'Mumei 监制日抛美瞳『Cielumei』会场特价限定套装，1–2日目本人 Cos 登场。', floor: '4F', x: -137.8, z: 221.9, w: 5.4, d: 3.8, color: '#65a30d' },
+  { id: 'corp_2334', hallId: 'south3', code: '2334', name: '甲冑・武具 宝珠丸', ip: '江户时代真品甲胄可动展示 & 头盔试戴摄影', desc: '江户时代真品甲胄细节展示（可拍照作绘画参考），另有江户头盔试戴体验。', floor: '4F', x: -132.0, z: 215.9, w: 5.4, d: 7.4, color: '#65a30d' },
+  { id: 'corp_2333', hallId: 'south3', code: '2333', name: '女装・変身スタジオcotton', ip: '女装变身工作室 现场妆造参观 / 假发试戴', desc: '现场参观女装妆造、原创假发试戴购买及局部妆造体验。', floor: '4F', x: -132.0, z: 221.9, w: 5.4, d: 3.8, color: '#65a30d' },
+  { id: 'corp_2341', hallId: 'south3', code: '2341', name: 'フォーカス', ip: 'FOCUS 憧憬成为魔法少女 (まほあこ) / 魔育 / 描くなるうえは', desc: '『魔法少女にあこがれて』『魔法少女育成計画』『描くなるうえは』新作周边贩售。', floor: '4F', x: -122.6, z: 213.8, w: 5.4, d: 3.6, color: '#65a30d' },
+  { id: 'corp_2342', hallId: 'south3', code: '2342', name: 'AI PikattoAnime/ピカットアニメ', ip: 'PikattoAnime 新绘插画周边 & 经典摇奖机', desc: 'IC卡风亚克力卡、服饰贴纸等新绘周边及经典摇奖机抽奖贩售。', floor: '4F', x: -122.6, z: 219.9, w: 5.4, d: 7.8, color: '#65a30d' },
+  { id: 'corp_2345', hallId: 'south3', code: '2345', name: 'eeo Store×竹書房STORE', ip: '来自深渊 / 憧憬成为魔法少女 / 赤木 / 痛包', desc: '大容量痛包及『メイドインアビス』『魔法少女にあこがれて』『アカギ』『天』等周边。', floor: '4F', x: -116.8, z: 213.8, w: 5.4, d: 3.6, color: '#65a30d' },
+  { id: 'corp_2344', hallId: 'south3', code: '2344', name: 'RHIINO by LUMICA', ip: 'LUMICA 推活×防灾应急联名商品', desc: '以「你的热爱守护你」为主题的推活×防灾实用商品展示贩售。', floor: '4F', x: -116.8, z: 217.9, w: 5.4, d: 3.6, color: '#65a30d' },
+  { id: 'corp_2343', hallId: 'south3', code: '2343', name: '電音部', ip: '电音部 角色DJ演出 / 5thLIVE 现场门票', desc: '音乐原作企划「電音部」角色 DJ 演出与 5thLIVE 现场门票贩售。', floor: '4F', x: -116.8, z: 222.0, w: 5.4, d: 3.6, color: '#65a30d' },
+
+  // East Entrance Wall Mini Booths (2911–2916, Purple)
+  { id: 'corp_2911', hallId: 'south3', code: '2911', name: '公益財団法人 日本骨髄バンク', ip: '日本骨髓库 CM初参展 / MATSUDASTYLE限定联动赠品', desc: '日本骨髓库首次参展 C109，赠送 MATSUDASTYLE 限定联动周边。', floor: '4F', x: -108.4, z: 204.2, w: 3.8, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_2912', hallId: 'south3', code: '2912', name: '天竜浜名湖鉄道', ip: '天龙滨名湖铁道 新世纪福音战士 (EVA) 联动周边', desc: '天滨线原创铁道周边及 EVA 福音战士联动商品贩售。', floor: '4F', x: -108.4, z: 207.0, w: 3.8, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_2913', hallId: 'south3', code: '2913', name: '知多娘。', ip: '爱知县知多半岛萌娘 设定集 / 漫画 / 音乐CD', desc: '知多半岛宣传角色「知多娘。」设定资料集、漫画、小说与原创音乐周边。', floor: '4F', x: -108.4, z: 210.4, w: 3.8, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_2914', hallId: 'south3', code: '2914', name: 'ワンダーフェスティバル', ip: 'Wonder Festival (WF2027冬) 36年振2日制宣传', desc: '2027年2月13–14日幕张展览馆 Wonder Festival 2027[冬] 官方宣传展位。', floor: '4F', x: -108.4, z: 217.5, w: 3.8, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_2915', hallId: 'south3', code: '2915', name: 'chocolatier KAITO', ip: '手工巧克力 / 果干巧克力 / 巧克力蛋糕', desc: '手工方形巧克力、果干坚果巧克力、可可碎与法式巧克力烘焙点心。', floor: '4F', x: -108.4, z: 223.8, w: 3.8, d: 2.3, color: '#7c3aed' },
+  { id: 'corp_2916', hallId: 'south3', code: '2916', name: '焼き菓子ASHLEY', ip: 'ASHLEY 原创配方烘焙点心 & 食谱卡', desc: '研究食材与口感搭配的手工烘焙点心及原创食谱卡贩售。', floor: '4F', x: -108.4, z: 226.6, w: 3.8, d: 2.3, color: '#7c3aed' },
+
+  // ==================== SOUTH 4 HALL (4F, X: -176..-104, Z: 238..310 · 18 booths) ====================
+  // Row 1 Red/Coral (2411–2441)
+  { id: 'corp_2411', hallId: 'south4', code: '2411', name: 'ホロライブプロダクション', ip: 'hololive production 官方麻将「ホロじゃん」全员打卡展台', desc: 'hololive 官方麻将游戏「ホロじゃん」首次线下出展！全员登场震撼打卡墙。', floor: '4F', x: -165.5, z: 249.0, w: 11.4, d: 10.4, color: '#e11d48' },
+  { id: 'corp_2421', hallId: 'south4', code: '2421', name: 'Muse Dash 2', ip: '喵斯快跑2 (Muse Dash 2) 多人节奏派对新作', desc: '音游跑酷续作『Muse Dash 2』全新节奏派对与多人联机体验展台。', floor: '4F', x: -152.5, z: 245.8, w: 5.4, d: 3.8, color: '#e11d48' },
+  { id: 'corp_2422', hallId: 'south4', code: '2422', name: 'エンターグラム', ip: 'Entergram 青涩宝贝重制版 (センチメンタルグラフティ) 先行贩售', desc: '『センチメンタルグラフティ リメイク ファーストウィンドウ』先行贩售及新作宣传。', floor: '4F', x: -152.5, z: 251.2, w: 5.4, d: 6.2, color: '#e11d48' },
+  { id: 'corp_2424', hallId: 'south4', code: '2424', name: '「Fit Boxing」シリーズ', ip: '健身拳击3 (Fit Boxing 3) 实机试玩 & 无料配布', desc: '『Fit Boxing』系列展示、『Fit Boxing 3』现场试玩与最新作无料配布。', floor: '4F', x: -146.7, z: 245.8, w: 5.4, d: 3.8, color: '#e11d48' },
+  { id: 'corp_2423', hallId: 'south4', code: '2423', name: 'ラストオリジン', ip: '最后的起源 (Last Origin) 等身大抱枕 / 现场Mini Live', desc: '美少女策略RPG『ラストオリジン』等身大抱枕、漫画抱枕新作及会场限定迷你Live。', floor: '4F', x: -146.7, z: 251.2, w: 5.4, d: 6.2, color: '#e11d48' },
+  { id: 'corp_2431', hallId: 'south4', code: '2431', name: 'Phase Connect', ip: 'Phase Connect 加拿大VTuber事务所 原创周边 & 无料', desc: '累计订阅超320万加拿大 VTuber 事务所原创周边贩售与无料配布。', floor: '4F', x: -135.5, z: 245.8, w: 5.4, d: 3.8, color: '#e11d48' },
+  { id: 'corp_2432', hallId: 'south4', code: '2432', name: 'VEXZ', ip: 'VTuber事务所 AceeeZ (エーシーズ) CM首次参展', desc: 'VTuber 事务所「AceeeZ」首次参展 Comic Market 特别展台。', floor: '4F', x: -135.5, z: 251.2, w: 5.4, d: 6.2, color: '#e11d48' },
+  { id: 'corp_2434', hallId: 'south4', code: '2434', name: 'ハコネクト/Lilyette/e-VALT', ip: 'Haconect / Lilyette / e-VALT 联合VTuber周边', desc: '所属 VTuber 原创周边贩售与限定无料配布。', floor: '4F', x: -129.7, z: 245.8, w: 5.4, d: 3.8, color: '#e11d48' },
+  { id: 'corp_2433', hallId: 'south4', code: '2433', name: 'REALITYブース', ip: 'REALITY 虚拟主播1对1聊天展台 & 限定大型手提袋', desc: '与 V-Liver 一对一聊天互动活动 + 新绘大型手提袋与限定无料配布。', floor: '4F', x: -129.7, z: 251.2, w: 5.4, d: 6.2, color: '#e11d48' },
+  { id: 'corp_2441', hallId: 'south4', code: '2441', name: 'すぺしゃりて', ip: 'Specialite VTuber 周边 & 免费体验游戏 PRISON PANIC!', desc: 'VTuber 事务所すぺしゃりて艺人周边贩售与免费体验游戏展示。', floor: '4F', x: -116.5, z: 249.0, w: 11.4, d: 10.4, color: '#e11d48' },
+
+  // Row 2 Blue (2511–2541)
+  { id: 'corp_2511', hallId: 'south4', code: '2511', name: '『崩壊：スターレイル』&『ゼンレスゾーンゼロ』物販ブース', ip: '崩坏：星穹铁道 (崩铁) & 绝区零 (ZZZ) 官方物贩摊位 (米哈游/HoYoverse)', desc: '『崩壊：スターレイル』与『ゼンレスゾーンゼロ』原创周边及官方周边专设物贩区。', floor: '4F', x: -165.5, z: 271.0, w: 11.4, d: 16.8, color: '#0284c7' },
+  { id: 'corp_2521', hallId: 'south4', code: '2521', name: 'シーズナルプランツ', ip: 'Seasonal Plants わたなれ / 蔚蓝档案 / LoveLive!水团', desc: '『わたなれ』『ブルーアーカイブ』『ラブライブ！サンシャイン!!』等新绘周边贩售。', floor: '4F', x: -152.5, z: 267.5, w: 5.4, d: 9.8, color: '#0284c7' },
+  { id: 'corp_2523', hallId: 'south4', code: '2523', name: 'カーテン魂/Parflette', ip: '窗帘魂 魔法少女伊莉雅 / 碧蓝航线 / 琉璃的宝石', desc: '『プリズマ☆イリヤ』『アズールレーン』『瑠璃の宝石』新绘窗帘、挂画、立牌贩售。', floor: '4F', x: -146.7, z: 267.5, w: 5.4, d: 9.8, color: '#0284c7' },
+  { id: 'corp_2522', hallId: 'south4', code: '2522', name: 'トリッカル・もちもちほっぺ大作戦', ip: '嘟嘟脸恶作剧 (Trickcal) C109官方展台 / Cos展示 / 无料', desc: '『トリッカル・もちもちほっぺ大作戦』官方周边贩售、Cosplay 展示与无料配布。', floor: '4F', x: -149.6, z: 276.2, w: 11.2, d: 6.6, color: '#0284c7' },
+  { id: 'corp_2531', hallId: 'south4', code: '2531', name: 'NTE', ip: '异环 (Neverness to Everness) C109官方特设展台', desc: '体验『NTE』世界观的特设展台，同步开展周边贩售与无料配布。', floor: '4F', x: -132.5, z: 271.0, w: 11.4, d: 16.8, color: '#0284c7' },
+  { id: 'corp_2541', hallId: 'south4', code: '2541', name: 'ブラウンダスト２', ip: '棕色尘埃2 (BrownDust2 / NEOWIZ) 兔女郎Coser & 赠礼', desc: '『ブラウンダスト２』圣诞主题物贩、众多兔女郎 Coser 登场及观众赠礼活动。', floor: '4F', x: -116.5, z: 271.0, w: 11.4, d: 16.8, color: '#0284c7' },
+
+  // Row 3 Teal (2621, 2641)
+  { id: 'corp_2621', hallId: 'south4', code: '2621', name: '「崩壊：スターレイル」＆「ゼンレスゾーンゼロ」展示ブース', ip: '崩坏：星穹铁道 (崩铁) & 绝区零 (ZZZ) 大型展示与无料展台 (HoYoverse)', desc: '『崩壊：スターレイル』与『ゼンレスゾーンゼロ』大型展示、无料配布及丰富现场企划。', floor: '4F', x: -155.0, z: 294.5, w: 25.0, d: 8.4, color: '#0d9488' },
+  { id: 'corp_2641', hallId: 'south4', code: '2641', name: '勝利の女神：NIKKE', ip: '胜利女神：妮姬 (NIKKE) 冬季限定物贩 & 特别展示', desc: '『勝利の女神：NIKKE』C109 出展！冬季限定周边贩售与特别展台展示。', floor: '4F', x: -122.0, z: 296.5, w: 19.0, d: 8.4, color: '#0d9488' },
 ];
 
 export const CIRCLE_BLOCKS = buildC109CircleBlocks();

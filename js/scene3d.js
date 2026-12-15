@@ -1157,33 +1157,85 @@ export class BigSightScene3D {
       });
     }
 
-    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4) with Eye-Level 4-Wall & Roof Signage (No floating pills!) ---
-    const makeCorpWallTexture = (corp) => {
+    // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4 — All 127 Official C109 Exhibitors!) ---
+    // Special Official Floor Zones: South 3 "ガールズエリア" pink carpet & West 4 "学校展示コーナー" marker
+    const f4Group = this.floorGroups['4F'];
+    if (f4Group) {
+      const girlsFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(29, 16),
+        new THREE.MeshBasicMaterial({ color: '#fbcfe8', transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      girlsFloor.rotation.x = -Math.PI / 2;
+      girlsFloor.position.set(-159.5, 0.08, 171.8);
+      f4Group.add(girlsFloor);
+
+      const girlsZoneTex = this._makeTextTexture(['ガールズエリア', '女性向专区 111–122 / 911–913'], {
+        bg: 'rgba(219, 39, 119, 0.90)',
+        border: '#f9a8d4',
+        color: '#ffffff',
+        subColor: '#fce7f3',
+        fontSize: 34,
+        subFontSize: 20,
+        width: 360,
+        height: 112,
+        radius: 18,
+      });
+      const girlsSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(15, 4.6),
+        new THREE.MeshBasicMaterial({ map: girlsZoneTex, transparent: true, depthWrite: false })
+      );
+      girlsSign.rotation.x = -Math.PI / 2;
+      girlsSign.position.set(-159.5, 0.14, 174.5);
+      f4Group.add(girlsSign);
+
+      const schoolTex = this._makeTextTexture(['学校展示コーナー', '西4ホール 専門教育学校'], {
+        bg: 'rgba(185, 28, 28, 0.92)',
+        border: '#fca5a5',
+        color: '#ffffff',
+        subColor: '#fee2e2',
+        fontSize: 30,
+        subFontSize: 20,
+        width: 320,
+        height: 100,
+        radius: 14,
+      });
+      const schoolMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(9.5, 2.8, 3.6),
+        new THREE.MeshStandardMaterial({ map: schoolTex, roughness: 0.45 })
+      );
+      schoolMesh.position.set(-80, 1.4, 211);
+      f4Group.add(schoolMesh);
+    }
+
+    const makeCorpWallTexture = (corp, isCompact) => {
+      const cw = isCompact ? 256 : 384;
+      const ch = isCompact ? 128 : 160;
       const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 192;
+      c.width = cw;
+      c.height = ch;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, 512, 192);
+      ctx.fillRect(0, 0, cw, ch);
       // Colored top corporate header fascia
+      const hdrH = Math.round(ch * 0.30);
       ctx.fillStyle = corp.color;
-      ctx.fillRect(0, 0, 512, 54);
+      ctx.fillRect(0, 0, cw, hdrH);
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 32px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      ctx.font = `900 ${isCompact ? 24 : 28}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`No.${corp.code}`, 256, 28, 480);
+      ctx.fillText(`No.${corp.code}`, cw / 2, hdrH / 2 + 1, cw - 16);
       // Large booth name & IP line at eye level
       ctx.fillStyle = '#fef08a';
-      ctx.font = '800 42px "Noto Sans SC", "Hiragino Sans", sans-serif';
-      ctx.fillText(corp.name, 256, 102, 476);
+      ctx.font = `800 ${isCompact ? 26 : 34}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
+      ctx.fillText(corp.name, cw / 2, Math.round(ch * 0.56), cw - 18);
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '600 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
-      ctx.fillText(corp.ip, 256, 152, 476);
+      ctx.font = `600 ${isCompact ? 15 : 19}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
+      ctx.fillText(corp.ip, cw / 2, Math.round(ch * 0.82), cw - 18);
       // Crisp frame border
       ctx.strokeStyle = corp.color;
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 4, 504, 184);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, cw - 6, ch - 6);
       const tex = new THREE.CanvasTexture(c);
       tex.anisotropy = 4;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1192,8 +1244,11 @@ export class BigSightScene3D {
 
     for (const corp of CORPORATE_BOOTHS) {
       const parent = this.floorGroups[corp.floor];
-      const height = 4.8;
-      const wallTex = makeCorpWallTexture(corp);
+      const footprint = corp.w * corp.d;
+      const isCompact = footprint < 24;
+      const height = footprint >= 110 ? 5.2 : isCompact ? 3.2 : 4.2;
+
+      const wallTex = makeCorpWallTexture(corp, isCompact);
       const wallMat = new THREE.MeshStandardMaterial({
         map: wallTex,
         color: '#ffffff',
@@ -1207,11 +1262,11 @@ export class BigSightScene3D {
         border: corp.color,
         color: '#ffffff',
         subColor: '#fde68a',
-        fontSize: 38,
-        subFontSize: 28,
-        width: 384,
-        height: 192,
-        radius: 16,
+        fontSize: isCompact ? 32 : 36,
+        subFontSize: isCompact ? 22 : 26,
+        width: isCompact ? 256 : 320,
+        height: isCompact ? 128 : 160,
+        radius: 14,
       });
       const topMat = new THREE.MeshStandardMaterial({ map: topTex, color: '#ffffff', roughness: 0.3 });
 

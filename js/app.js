@@ -858,9 +858,13 @@ class C109App {
       }
     }
 
-    // 4. Corporate name / IP substring search
+    // 4. Corporate name / IP / desc / area substring search
     const corpHit = CORPORATE_BOOTHS.find(
-      (c) => c.name.toLowerCase().includes(qLower) || c.ip.toLowerCase().includes(qLower)
+      (c) =>
+        c.name.toLowerCase().includes(qLower) ||
+        c.ip.toLowerCase().includes(qLower) ||
+        (c.desc && c.desc.toLowerCase().includes(qLower)) ||
+        (c.area && c.area.toLowerCase().includes(qLower))
     );
     if (corpHit) {
       const hall = HALL_BY_ID[corpHit.hallId];
@@ -940,23 +944,25 @@ class C109App {
       });
     }
 
-    // Corporate matches
+    // Corporate matches (search code, official JP name, bilingual IP, official pamphlet desc, and Girls Area)
     for (const c of CORPORATE_BOOTHS) {
       if (
         c.code.includes(q) ||
         c.name.toLowerCase().includes(qLower) ||
-        c.ip.toLowerCase().includes(qLower)
+        c.ip.toLowerCase().includes(qLower) ||
+        (c.desc && c.desc.toLowerCase().includes(qLower)) ||
+        (c.area && (c.area.toLowerCase().includes(qLower) || qLower.includes('女性')))
       ) {
         const h = HALL_BY_ID[c.hallId];
         results.push({
           title: `No.${c.code} ${c.name}`,
-          sub: `${h.name} (4F) · ${c.ip}`,
-          tag: '企业',
-          color: '#d97706',
+          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F) · ${c.ip}`,
+          tag: c.area ? 'Girls' : '企业',
+          color: c.area ? '#db2777' : '#d97706',
           onClick: () => {
             this._ensureFloorVisible('4F');
             this.inspectBooth({ ...c, boothType: 'corporate' });
-            this.scene3d.focusPoint(c.x, c.z, '4F', 55);
+            this.scene3d.focusPoint(c.x, c.z, '4F', 52);
           },
         });
       }
@@ -1161,15 +1167,18 @@ class C109App {
       saveNote: isCorp ? booth.ip : (hall.genres[this.currentDay] || [])[0] || '',
     };
 
-    this.el.inspBadge.textContent = isCorp ? `4F 企业摊 · ${hall.name}` : `1F 社团区 · ${hall.name}`;
-    this.el.inspBadge.style.background = isCorp ? '#d97706' : hall.color;
+    this.el.inspBadge.textContent = isCorp
+      ? `4F ${booth.area ? `${booth.area} · ` : '企业摊 · '}${hall.name}`
+      : `1F 社团区 · ${hall.name}`;
+    this.el.inspBadge.style.background = isCorp ? (booth.area ? '#db2777' : '#d97706') : hall.color;
 
     if (isCorp) {
       this.el.inspTitle.textContent = `No.${booth.code} · ${booth.name}`;
-      this.el.inspSub.textContent = `${hall.jpName} (4F) · 1–2日目至17:00 / 3日目至16:00`;
+      this.el.inspSub.textContent = `${hall.jpName}${booth.area ? ` · ${booth.area}` : ''} (4F) · 1–2日目至17:00 / 3日目至16:00`;
       this.el.inspBody.innerHTML = `
-        <div><strong>出展作品 / 内容：</strong>${booth.ip}</div>
-        <div style="color:var(--text-muted)">提示：企业馆位于 4F，可点击右上角「4F」或顶部「分层展开」查看与1F的上下楼关系。</div>
+        <div><strong>主要出展作品 / 关键词：</strong>${booth.ip}</div>
+        ${booth.desc ? `<div><strong>官方册子参展说明：</strong>${booth.desc}</div>` : ''}
+        <div style="color:var(--text-muted);font-size:11px">数据依据 C109 官方企业摊位册子（11月20日時点 · 共127社），4F 展位可点「分层展开」或「4F」查看。</div>
       `;
       this.el.inspSpacePicker.classList.add('hidden');
       this.scene3d.showTargetPin({
@@ -1177,7 +1186,7 @@ class C109App {
         z: booth.z,
         floor: booth.floor,
         title: `No.${booth.code} ${booth.name}`,
-        subtitle: `${hall.name} (4F)`,
+        subtitle: `${hall.name}${booth.area ? ` · ${booth.area}` : ''} (4F)`,
       });
     } else {
       const absent = booth.absentDays && booth.absentDays.includes(this.currentDay);
@@ -1555,13 +1564,19 @@ class C109App {
     }
 
     for (const c of CORPORATE_BOOTHS) {
-      if (c.code.includes(q) || c.name.toLowerCase().includes(qLower) || c.ip.toLowerCase().includes(qLower)) {
+      if (
+        c.code.includes(q) ||
+        c.name.toLowerCase().includes(qLower) ||
+        c.ip.toLowerCase().includes(qLower) ||
+        (c.desc && c.desc.toLowerCase().includes(qLower)) ||
+        (c.area && c.area.toLowerCase().includes(qLower))
+      ) {
         const h = HALL_BY_ID[c.hallId];
         items.push({
           title: `No.${c.code} ${c.name}`,
-          sub: `${h.name} (4F) · ${c.ip}`,
+          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F) · ${c.ip}`,
           tag: '4F',
-          color: '#d97706',
+          color: c.area ? '#db2777' : '#d97706',
           resolved: {
             kind: 'booth',
             booth: { ...c, boothType: 'corporate' },
@@ -1764,27 +1779,62 @@ class C109App {
       appendCircleGroup('南2馆 · 1F (小写 a01-32 / b–j)', 'south2');
       appendCircleGroup('南1馆 · 1F (小写 a33-54 / k–t)', 'south1');
     } else if (cat === 'corporate') {
-      for (const hId of ['west3', 'west4', 'south3', 'south4']) {
-        const list = CORPORATE_BOOTHS.filter((c) => c.hallId === hId);
-        const h = HALL_BY_ID[hId];
-        const sec = document.createElement('div');
-        sec.innerHTML = `<div class="loc-group-title"><span>${h.name} · 4F</span><span>${h.blockRange}</span></div>`;
-        const tiles = document.createElement('div');
-        tiles.className = 'loc-tiles wide';
-        for (const c of list) {
-          const btn = document.createElement('button');
-          btn.className = 'loc-tile wide-card';
-          btn.innerHTML = `<strong>No.${c.code} ${c.name}</strong><small>${c.ip.slice(0, 22)}</small>`;
-          btn.addEventListener('click', () => {
-            grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
-            btn.classList.add('selected');
-            this._pickLocatorItem({ kind: 'corporate', corp: c });
+      const filterWrap = document.createElement('div');
+      filterWrap.className = 'loc-corp-filter';
+      filterWrap.innerHTML = `<input type="text" class="loc-corp-input" placeholder="🔍 速筛 127 家企业摊（如 2411、NIKKE、崩铁、型月、122）" autocomplete="off" />`;
+      grid.appendChild(filterWrap);
+
+      const listContainer = document.createElement('div');
+      listContainer.className = 'loc-corp-groups';
+      grid.appendChild(listContainer);
+
+      const renderCorpGroups = (rawFilter = '') => {
+        const q = rawFilter.trim();
+        const qLow = q.toLowerCase();
+        listContainer.innerHTML = '';
+        let matchedTotal = 0;
+
+        for (const hId of ['west3', 'west4', 'south3', 'south4']) {
+          const list = CORPORATE_BOOTHS.filter((c) => {
+            if (c.hallId !== hId) return false;
+            if (!q) return true;
+            return (
+              c.code.includes(q) ||
+              c.name.toLowerCase().includes(qLow) ||
+              c.ip.toLowerCase().includes(qLow) ||
+              (c.desc && c.desc.toLowerCase().includes(qLow)) ||
+              (c.area && c.area.toLowerCase().includes(qLow))
+            );
           });
-          tiles.appendChild(btn);
+          if (list.length === 0) continue;
+          matchedTotal += list.length;
+          const h = HALL_BY_ID[hId];
+          const sec = document.createElement('div');
+          sec.innerHTML = `<div class="loc-group-title"><span>${h.name} · 4F (${list.length}社)</span><span>${h.jpName}</span></div>`;
+          const tiles = document.createElement('div');
+          tiles.className = 'loc-tiles wide';
+          for (const c of list) {
+            const btn = document.createElement('button');
+            btn.className = 'loc-tile wide-card';
+            btn.innerHTML = `<strong>No.${c.code} ${c.name}</strong><small>${c.area ? '🌸 Girls Area · ' : ''}${c.ip.slice(0, 26)}</small>`;
+            btn.addEventListener('click', () => {
+              grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
+              btn.classList.add('selected');
+              this._pickLocatorItem({ kind: 'corporate', corp: c });
+            });
+            tiles.appendChild(btn);
+          }
+          sec.appendChild(tiles);
+          listContainer.appendChild(sec);
         }
-        sec.appendChild(tiles);
-        grid.appendChild(sec);
-      }
+
+        if (matchedTotal === 0) {
+          listContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:18px 0">未找到匹配「${q}」的企业展位</div>`;
+        }
+      };
+
+      filterWrap.querySelector('input').addEventListener('input', (e) => renderCorpGroups(e.target.value));
+      renderCorpGroups('');
     } else if (cat === 'landmarks') {
       const iconById = {
         lm_entrance_hall: '⚪',
@@ -3441,7 +3491,7 @@ class C109App {
     return [
       { id: 's1', code: '東1 ア-05a', note: '1日目 蔚蓝档案大手壁摊 (示例)', done: false },
       { id: 's2', code: '1111', note: '西3馆 Yostar 企业摊', done: false },
-      { id: 's3', code: '2621', note: '南4馆 绝区零 展示舞台', done: false },
+      { id: 's3', code: '2621', note: '南4馆 崩铁&绝区零 展示展台', done: false },
     ];
   }
 
