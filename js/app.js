@@ -1899,6 +1899,7 @@ class C109App {
         lm_plaza: '🏟️',
         lm_link_space: '🔗',
         lm_south_concourse: '🌉',
+        lm_west_east_crosswalk: '🚦',
         lm_garden_cosplay: '🌿',
         lm_e7_antenna: '📸',
         lm_changing_w: '👗',
@@ -2467,7 +2468,9 @@ class C109App {
         .join('、');
       warnings.push(`➡️ 路线含单行通道：${names}（请注意现场引导牌）。`);
     }
-    if (route.crossesEastWest) {
+    if (route.usesCrosswalk) {
+      warnings.push('🚦 本路线经 1F 室外斑马线横穿东西栋间公道（2F北连廊正下方），请遵从红绿灯信号与警备员引导，注意往来车辆！');
+    } else if (route.crossesEastWest) {
       warnings.push('⚠️ 跨东西馆移动：C109期间东4–6馆闭馆，东画廊与2F北连廊高峰期极拥挤，建议预留 15–20 分钟！');
     } else if (route.floorChanges > 0 && warnings.length === 0) {
       warnings.push(`↕️ 本路线包含 ${route.floorChanges} 次跨楼层换乘（可开启顶部「分层展开」查看立体扶梯路线）。`);
@@ -2485,6 +2488,7 @@ class C109App {
       up: '🔼',
       down: '🔽',
       moving: '⏩',
+      crosswalk: '🚦',
       bridge: '🌉',
       outdoor: '🚶',
       walk: '👣',
@@ -3222,6 +3226,9 @@ class C109App {
     const fromId = cur.from.id || '';
     const hallId = cur.to.hallId || cur.from.hallId || '';
 
+    if (cur.mode === 'crosswalk' || toId.includes('road_cross') || fromId.includes('road_cross') || toId === 'w1_outer_walk' || toId === 'e1_west_outer' || toId === 'e1_west_gate') {
+      return '🚦 现场参照：走出西1馆外周 1F，经 2F 北连廊下方东西栋间公道红绿灯斑马线（横断歩道）直达东1馆西口，注意车辆与警备员引导';
+    }
     if (toId === 'plaza_south_deck' || fromId === 'plaza_south_deck' || toId === 'event_plaza_walk') {
       return '👀 现场参照：入口广场西侧红柄巨锯雕塑 & 7-Eleven/Tully\'s 旁进入南展示栋 2F 高架天桥';
     }
@@ -3289,8 +3296,8 @@ class C109App {
     }
 
     // Compute horizontal turn direction into the next segment when approaching a corner (<26m)
-    let icon = cur.mode === 'moving_walk' ? '⏩' : cur.mode === 'bridge' ? '🌉' : '⬆️';
-    let turnHint = cur.mode === 'moving_walk' ? '沿自动步道直行' : '沿通道直行';
+    let icon = cur.mode === 'crosswalk' ? '🚦' : cur.mode === 'moving_walk' ? '⏩' : cur.mode === 'bridge' ? '🌉' : '⬆️';
+    let turnHint = cur.mode === 'crosswalk' ? '经斑马线过马路' : cur.mode === 'moving_walk' ? '沿自动步道直行' : '沿通道直行';
     if (next && segRemaining < 26) {
       if (next.from.floor !== next.to.floor) {
         const up = (FLOOR_Y[next.to.floor] ?? 0) > (FLOOR_Y[next.from.floor] ?? 0);

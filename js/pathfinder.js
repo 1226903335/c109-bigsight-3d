@@ -33,12 +33,13 @@ for (const [uId, vId, mode] of NAV_EDGES) {
   const v = NAV_NODES[vId];
   if (!u || !v) continue;
   const baseDist = dist3D(u, v);
-  // Slight cost preference for moving walkways, slight penalty for floor changes so A* avoids unnecessary stairs
+  // Slight cost preference for moving walkways, slight penalty for floor changes & outdoor traffic-light crossings
   const weightFactor =
     mode === 'moving_walk' ? 0.85 :
     mode === 'escalator' ? 1.35 :
+    mode === 'crosswalk' ? 1.12 :
     mode === 'outdoor' ? 1.05 : 1.0;
-  const cost = baseDist * weightFactor + (mode === 'escalator' ? 12 : 0);
+  const cost = baseDist * weightFactor + (mode === 'escalator' ? 12 : mode === 'crosswalk' ? 14 : 0);
 
   const fwdGate = EDGE_GATE_MAP.get(`${uId}->${vId}`) || null;
   const bwdGate = EDGE_GATE_MAP.get(`${vId}->${uId}`) || null;
@@ -700,15 +701,16 @@ export function findRoute(start, end, gateStates = null) {
 function formatRouteResult(points, segments) {
   const totalDist = segments.reduce((acc, s) => acc + s.dist, 0);
   const floorChanges = segments.filter((s) => s.from.floor !== s.to.floor).length;
+  const usesCrosswalk = segments.some((s) => s.mode === 'crosswalk');
   const crossesEastWest =
     points.some((p) => p.x > 180) && points.some((p) => p.x < 120);
 
-  // Normal speed: ~75 m/min (1.25 m/s) + 0.6 min per floor change
-  const normalMin = Math.max(1, Math.round(totalDist / 75 + floorChanges * 0.6));
-  // C109 Peak Crowd speed: ~38 m/min + 2 min per floor change + extra bottleneck for East<->West transfer
+  // Normal speed: ~75 m/min (1.25 m/s) + 0.6 min per floor change + 0.5 min traffic light
+  const normalMin = Math.max(1, Math.round(totalDist / 75 + floorChanges * 0.6 + (usesCrosswalk ? 0.5 : 0)));
+  // C109 Peak Crowd speed: ~38 m/min + 2 min per floor change + extra bottleneck for East<->West transfer / signal queue
   const crowdMin = Math.max(
     normalMin + 1,
-    Math.round(totalDist / 38 + floorChanges * 2.0 + (crossesEastWest ? 4 : 0))
+    Math.round(totalDist / 38 + floorChanges * 2.0 + (crossesEastWest ? 4 : 0) + (usesCrosswalk ? 2 : 0))
   );
 
   // Merge consecutive steps into crisp, human-readable bilingual navigation instructions
@@ -729,12 +731,17 @@ function formatRouteResult(points, segments) {
     } else if (seg.mode === 'moving_walk') {
       icon = 'moving';
       text = `沿自动步道前往 ${toLabel}${jpHint}`;
+    } else if (seg.mode === 'crosswalk') {
+      icon = 'crosswalk';
+      text = `经 1F 室外斑马线过马路前往 ${toLabel}${jpHint}（注意信号灯与警备员引导）`;
     } else if (seg.mode === 'bridge') {
       icon = 'bridge';
       text = `通过联络通道前往 ${toLabel}${jpHint}`;
     } else if (seg.mode === 'outdoor') {
       icon = 'outdoor';
-      text = `沿室外高架步道前往 ${toLabel}${jpHint}`;
+      text = seg.from.floor === '1F'
+        ? `沿 1F 室外外周通道前往 ${toLabel}${jpHint}`
+        : `沿室外高架步道前往 ${toLabel}${jpHint}`;
     } else if (i === segments.length - 1) {
       icon = 'arrive';
       text = `抵达目标：${toLabel}`;
@@ -776,6 +783,7 @@ function formatRouteResult(points, segments) {
     crowdMin,
     floorChanges,
     crossesEastWest,
+    usesCrosswalk,
   };
 }
 

@@ -356,12 +356,35 @@ export class BigSightScene3D {
     seawall1.position.set(220, 0, 342);
     this.staticGroup.add(seawall1);
 
-    // Roads (Ariake Avenue between East 1-6 and East 7-8, and avenue in front of Conference Tower)
-    const roadMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.9 });
+    // Roads (Ariake Avenue between East 1-6 and East 7-8, West-East Avenue underneath 2F North Concourse, and front avenue)
+    const roadMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.92 });
+    const laneLineMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
     const roadEastNew = new THREE.Mesh(new THREE.PlaneGeometry(28, 360), roadMat);
     roadEastNew.rotation.x = -Math.PI / 2;
     roadEastNew.position.set(552, -0.3, -20);
     this.staticGroup.add(roadEastNew);
+
+    // Public Avenue separating West Hall / Conference Tower and East Hall (passes underneath 2F North Concourse!)
+    const roadWestEast = new THREE.Mesh(new THREE.PlaneGeometry(26, 460), roadMat);
+    roadWestEast.rotation.x = -Math.PI / 2;
+    roadWestEast.position.set(172, -0.28, 70);
+    roadWestEast.receiveShadow = true;
+    this.staticGroup.add(roadWestEast);
+
+    // Crisp white road shoulder lines + dashed center lane divider on West-East Avenue
+    for (const sx of [160.2, 183.8]) {
+      const edgeLine = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 456), laneLineMat);
+      edgeLine.rotation.x = -Math.PI / 2;
+      edgeLine.position.set(sx, -0.22, 70);
+      this.staticGroup.add(edgeLine);
+    }
+    for (let rz = -146; rz <= 284; rz += 16) {
+      if (rz > 64 && rz < 92) continue; // Keep zebra crossing zone clean!
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 7.5), laneLineMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(172, -0.22, rz);
+      this.staticGroup.add(dash);
+    }
 
     const roadFront = new THREE.Mesh(new THREE.PlaneGeometry(920, 26), roadMat);
     roadFront.rotation.x = -Math.PI / 2;
@@ -763,6 +786,79 @@ export class BigSightScene3D {
     const conf1FLink = new THREE.Mesh(new THREE.BoxGeometry(40, 0.7, 16), deckMat);
     conf1FLink.position.set(-8, -0.35, -12);
     f1.add(conf1FLink);
+
+    // 1F West <-> East Outdoor Road-Crossing Sidewalk, Zebra Crosswalk (横断歩道) & Pedestrian Traffic Lights!
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.85 });
+    const zebraMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const curbYellowMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.5 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.65, roughness: 0.35 });
+    const signalBoxMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+    const greenLightMat = new THREE.MeshBasicMaterial({ color: '#22c55e' });
+    const redLightMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+
+    // West side paved outdoor promenade (from West 1F corridor & West 1 east corner to West crosswalk curb)
+    const walkWestSide = new THREE.Mesh(new THREE.BoxGeometry(148, 0.4, 11), sidewalkMat);
+    walkWestSide.position.set(85, -0.2, 78);
+    walkWestSide.receiveShadow = true;
+    f1.add(walkWestSide);
+    const walkWestSpur = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 16), sidewalkMat);
+    walkWestSpur.position.set(112, -0.2, 88);
+    walkWestSpur.receiveShadow = true;
+    f1.add(walkWestSpur);
+
+    // East side paved outdoor promenade (from East crosswalk curb to East 1 west exterior gate)
+    const walkEastSide = new THREE.Mesh(new THREE.BoxGeometry(47, 0.4, 11), sidewalkMat);
+    walkEastSide.position.set(208.5, -0.2, 78);
+    walkEastSide.receiveShadow = true;
+    f1.add(walkEastSide);
+    const walkEastNorth = new THREE.Mesh(new THREE.BoxGeometry(20, 0.4, 62), sidewalkMat);
+    walkEastNorth.position.set(228, -0.2, 52);
+    walkEastNorth.receiveShadow = true;
+    f1.add(walkEastNorth);
+
+    // Zebra Crosswalk Stripes across the West-East Public Avenue (X: 159..185, Z: 73..83)
+    const crossLm = LANDMARKS.find((l) => l.id === 'lm_west_east_crosswalk');
+    for (let i = 0; i < 6; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.08, 1.05), zebraMat);
+      stripe.position.set(172, 0.02, 73.7 + i * 1.72);
+      if (crossLm) {
+        stripe.userData = { kind: 'landmark', landmark: crossLm };
+        this.interactableMeshes.push(stripe);
+      }
+      f1.add(stripe);
+    }
+    // Yellow tactile curb plates & stop bars flanking the zebra crossing
+    for (const cx of [158.8, 185.2]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 11.4), curbYellowMat);
+      curb.position.set(cx, 0.05, 78);
+      f1.add(curb);
+    }
+    for (const sz of [71.2, 84.8]) {
+      const stopBar = new THREE.Mesh(new THREE.BoxGeometry(24, 0.08, 0.65), zebraMat);
+      stopBar.position.set(172, 0.02, sz);
+      f1.add(stopBar);
+    }
+    // 4 Pedestrian Traffic Signal Poles (歩行者用信号機) at crosswalk corners
+    const sigCoords = [
+      [157.5, 72.2], [157.5, 83.8], [186.5, 72.2], [186.5, 83.8],
+    ];
+    for (const [sx, sz] of sigCoords) {
+      const sGrp = new THREE.Group();
+      sGrp.position.set(sx, 0, sz);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.2, 8), poleMat);
+      pole.position.y = 2.6;
+      sGrp.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.55, 0.65), signalBoxMat);
+      head.position.y = 4.65;
+      sGrp.add(head);
+      const redLens = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.42), redLightMat);
+      redLens.position.y = 4.95;
+      sGrp.add(redLens);
+      const greenLens = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.42), greenLightMat);
+      greenLens.position.y = 4.35;
+      sGrp.add(greenLens);
+      f1.add(sGrp);
+    }
 
     // West <-> South 1F & 4F connector bridges
     const ws1F = new THREE.Mesh(new THREE.BoxGeometry(22, 0.8, 22), deckMat);
@@ -1389,28 +1485,33 @@ export class BigSightScene3D {
         this.interactableMeshes.push(orb);
       }
 
-      if (lm.category === 'station' || lm.category === 'sphere' || lm.category === 'cosplay' || lm.id === 'lm_tft_changing') {
+      if (lm.category === 'station' || lm.category === 'sphere' || lm.category === 'cosplay' || lm.id === 'lm_tft_changing' || lm.id === 'lm_west_east_crosswalk') {
         const isCos = lm.category === 'cosplay';
         const isTft = lm.id === 'lm_tft_changing';
+        const isCross = lm.id === 'lm_west_east_crosswalk';
         const bg = lm.category === 'station'
           ? 'rgba(3, 105, 161, 0.92)'
-          : isCos
-            ? 'rgba(190, 24, 93, 0.90)'
-            : isTft
-              ? 'rgba(71, 85, 105, 0.92)'
-              : 'rgba(30, 41, 59, 0.88)';
+          : isCross
+            ? 'rgba(15, 118, 110, 0.92)'
+            : isCos
+              ? 'rgba(190, 24, 93, 0.90)'
+              : isTft
+                ? 'rgba(71, 85, 105, 0.92)'
+                : 'rgba(30, 41, 59, 0.88)';
         const border = lm.category === 'station'
           ? '#7dd3fc'
-          : isCos || isTft
-            ? '#f472b6'
-            : sphereColors[lm.id] || '#e2e8f0';
+          : isCross
+            ? '#facc15'
+            : isCos || isTft
+              ? '#f472b6'
+              : sphereColors[lm.id] || '#e2e8f0';
         const sp = this._makeLabelSprite(
           [lm.name, lm.jpName],
-          { bg, border, fontSize: 27, subFontSize: 18, width: 500, height: 120 },
-          lm.category === 'station' ? 56 : isTft ? 48 : isCos ? 42 : 36,
-          lm.category === 'station' ? 14 : isTft ? 12 : isCos ? 10.5 : 9.5
+          { bg, border, fontSize: 27, subFontSize: 18, width: 520, height: 120 },
+          lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
+          lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
         );
-        sp.position.set(lm.x, lm.category === 'station' || isTft ? 22 : isCos ? 11 : 14, lm.z);
+        sp.position.set(lm.x, lm.category === 'station' || isTft ? 22 : isCross ? 12.5 : isCos ? 11 : 14, isCross ? lm.z - 16 : lm.z);
         parent.add(sp);
         this.landmarkLabels.push({ sprite: sp, landmark: lm });
       }
@@ -1715,6 +1816,8 @@ export class BigSightScene3D {
       { floor: '2F', x: -100, z: 162, rotY: 0, w: 14, main: '南1・2 社团 (1F ↓)  |  南3・4 企业 (4F ↑)', sub: '南展示棟 2F コンコース大厅' },
       { floor: '4F', x: -98, z: 224, rotY: 0, w: 13, main: '↑ 南3ホール  |  南4ホール (绝区零/holo) ↓', sub: '南展示棟 4F 企業ブース外廊' },
       { floor: '1F', x: 608, z: 0, rotY: Math.PI / 2, w: 14, main: '← 東7ホール (A–W)  |  東8 (Cosplay) →', sub: 'リンクスペース (Link Space 1F)' },
+      { floor: '1F', x: 152, z: 78, rotY: Math.PI / 2, w: 13, main: '🚦 过马路 → 东1–3馆 (横断歩道)', sub: '西1外周 1F → 信号灯斑马线 → 東1西口' },
+      { floor: '1F', x: 192, z: 78, rotY: Math.PI / 2, w: 13, main: '← 西1・西2馆  |  东1西口 →', sub: '1F 室外斑马线 (注意红绿灯与往来车辆)' },
     ];
 
     for (const g of gantries) {
