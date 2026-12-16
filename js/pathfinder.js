@@ -560,45 +560,11 @@ export function findRoute(start, end, gateStates = null) {
 
     let segs;
     if (hall && hall.type === 'corporate') {
-      segs = routeInCorporateHall(hall.id, pStart, pEnd);
+      const booths = CORPORATE_BOOTHS.filter((b) => b.hallId === hall.id);
+      segs = routeInHallWithObstacles(hall.id, pStart, pEnd, booths, 1.5, 0.65);
     } else if (hall && hall.type === 'circle') {
-      const frontAisleHorizontal = ['east1', 'east2', 'east3', 'east7'].includes(hall.id);
-      const entryNode = NAV_NODES[hall.entryNode];
-      const wps = [pStart];
-      if (frontAisleHorizontal) {
-        const ax1 = snapToOpenAisleCoord(hall.id, pStart.x);
-        const ax2 = snapToOpenAisleCoord(hall.id, pEnd.x);
-        const frontZ = entryNode ? entryNode.z : hall.z - hall.d / 2 + 6;
-        if (Math.abs(ax1 - ax2) < 2.2) {
-          wps.push({ id: '__aisle_s__', x: ax1, z: pStart.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-          wps.push({ id: '__aisle_e__', x: ax1, z: pEnd.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-        } else {
-          wps.push({ id: '__aisle_s1__', x: ax1, z: pStart.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-          wps.push({ id: '__aisle_f1__', x: ax1, z: frontZ, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
-          wps.push({ id: '__aisle_f2__', x: ax2, z: frontZ, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
-          wps.push({ id: '__aisle_e1__', x: ax2, z: pEnd.z, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-        }
-      } else {
-        const az1 = snapToOpenAisleCoord(hall.id, pStart.z);
-        const az2 = snapToOpenAisleCoord(hall.id, pEnd.z);
-        const frontX = entryNode ? entryNode.x : hall.x;
-        if (Math.abs(az1 - az2) < 2.2) {
-          wps.push({ id: '__aisle_s__', x: pStart.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-          wps.push({ id: '__aisle_e__', x: pEnd.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-        } else {
-          wps.push({ id: '__aisle_s1__', x: pStart.x, z: az1, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-          wps.push({ id: '__aisle_f1__', x: frontX, z: az1, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
-          wps.push({ id: '__aisle_f2__', x: frontX, z: az2, floor: start.floor, label: `${hall.name} 主通道`, hallId: hall.id });
-          wps.push({ id: '__aisle_e1__', x: pEnd.x, z: az2, floor: start.floor, label: `${hall.name} 摊位过道`, hallId: hall.id });
-        }
-      }
-      wps.push(pEnd);
-      segs = [];
-      for (let i = 0; i < wps.length - 1; i++) {
-        const d = dist3D(wps[i], wps[i + 1]);
-        if (d > 0.3) segs.push({ from: wps[i], to: wps[i + 1], mode: 'walk', dist: d });
-      }
-      if (segs.length === 0) segs = [{ from: pStart, to: pEnd, mode: 'walk', dist: dist3D(pStart, pEnd) }];
+      const blocks = CIRCLE_BLOCKS.filter((b) => b.hallId === hall.id);
+      segs = routeInHallWithObstacles(hall.id, pStart, pEnd, blocks, 1.0, 0.45);
     } else {
       segs = [{ from: pStart, to: pEnd, mode: 'walk', dist: dist3D(pStart, pEnd) }];
     }
