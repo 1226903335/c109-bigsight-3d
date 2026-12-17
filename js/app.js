@@ -769,10 +769,116 @@ class C109App {
   // ==================== SMART C109 BOOTH / CODE PARSER & SEARCH ====================
 
   /**
+   * Parse Comiket Circle block / space queries WITH OR WITHOUT hall number!
+   * Supports all authentic Comiket notations:
+   *  - Without hall number: "東ア", "东ア-05a", "东B", "东b12a", "西あ", "西め-22ab", "南a", "南a40a", "南k-05b"
+   *  - Bare block/space:    "ア-45b", "ユ", "B-12a", "め22a", "d-16b"
+   *  - With hall/day/weekday prefix: "1日目 東ア-05a", "火曜 东B12", "東2 ア-45a", "西1 め-22ab", "南2 d-16b"
+   * Automatically maps wing + letter/kana to the exact hall(s) (and fixes accidental case/kana shifts when wing is given!).
+   */
+  _parseCircleQuery(raw) {
+    const norm = (raw || '')
+      .normalize('NFKC')
+      .replace(/[ー－—―‐−]/g, '-')
+      .trim();
+    if (!norm) return null;
+
+    const re = /^(?:(?:[1-3]\s*日目|[火水木金土日]曜?日?|day\s*[1-3])\s*)?(?:(東|东|西|南)\s*([1-8])?\s*(?:ホール|馆|館|地区)?\s*)?([ア-ユあ-ゆA-Za-z])(?:\s*-?\s*(\d{1,2})\s*(ab|a|b)?)?$/iu;
+    const m = norm.match(re);
+    if (!m) return null;
+
+    const wingRaw = m[1] || '';
+    const hallNum = m[2] || '';
+    let blockChar = m[3];
+    const hasSpaceNum = typeof m[4] === 'string' && m[4].length > 0;
+    const spaceNum = hasSpaceNum ? parseInt(m[4], 10) : null;
+    const ab = (m[5] || '').toLowerCase();
+
+    // Normalize wing character -> canonical wing family ('east' | 'west' | 'south')
+    let wingFamily = null;
+    if (wingRaw === '東' || wingRaw === '东') wingFamily = 'east';
+    else if (wingRaw === '西') wingFamily = 'west';
+    else if (wingRaw === '南') wingFamily = 'south';
+
+    // Smart script/case normalization when the user explicitly gave a wing (e.g. "东b12" -> East7 "B", "南A05" -> South "a", "东あ05" -> East "ア", "西メ22" -> West "め")
+    if (wingFamily === 'east') {
+      if (/^[a-z]$/.test(blockChar)) blockChar = blockChar.toUpperCase();
+      else if (/^[あ-ゆ]$/.test(blockChar)) blockChar = String.fromCharCode(blockChar.charCodeAt(0) + 0x60);
+    } else if (wingFamily === 'west') {
+      if (/^[ア-メ]$/.test(blockChar)) blockChar = String.fromCharCode(blockChar.charCodeAt(0) - 0x60);
+    } else if (wingFamily === 'south') {
+      if (/^[A-Z]$/.test(blockChar)) blockChar = blockChar.toLowerCase();
+    }
+
+    // Match candidate blocks by exact normalized code (ordered by minSpace so wall segments list 01-32 before 33-54!)
+    let candidates = CIRCLE_BLOCKS.filter((b) => b.code === blockChar).sort((a, b) => a.minSpace - b.minSpace);
+    if (candidates.length === 0) return null;
+
+    // Filter by explicit wing family if provided (prevents "西B" or "南ア" from silently matching the wrong wing)
+    if (wingFamily) {
+      const wingFiltered = candidates.filter((b) => {
+        const w = HALL_BY_ID[b.hallId]?.wing || '';
+        return wingFamily === 'east' ? (w === 'east' || w === 'east_new') : w === wingFamily;
+      });
+      if (wingFiltered.length === 0) return null;
+      candidates = wingFiltered;
+    }
+
+    // Filter by explicit hall number if provided (e.g., "東2 ア" -> east2)
+    if (hallNum && wingFamily) {
+      const expectedId = `${wingFamily}${hallNum}`;
+      const exactHall = candidates.filter((b) => b.hallId === expectedId);
+      if (exactHall.length > 0) candidates = exactHall;
+    }
+
+    if (hasSpaceNum) {
+      // Pick the exact hall segment containing this space number (e.g. ア01-39=east1, 40-56=east2, 57-95=east3; a01-32=south2, 33-54=south1!)
+      const chosen =
+        candidates.find((b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace) ||
+        candidates.reduce((best, b) => {
+          const distBest = spaceNum < best.minSpace ? best.minSpace - spaceNum : spaceNum > best.maxSpace ? spaceNum - best.maxSpace : 0;
+          const distCur = spaceNum < b.minSpace ? b.minSpace - spaceNum : spaceNum > b.maxSpace ? spaceNum - b.maxSpace : 0;
+          return distCur < distBest ? b : best;
+        }, candidates[0]);
+      const hall = HALL_BY_ID[chosen.hallId];
+      const pos = getSpacePositionInBlock(chosen, spaceNum, ab);
+      const codeLabel = `${hall.name} ${chosen.code}-${String(spaceNum).padStart(2, '0')}${ab}`;
+      return {
+        kind: 'space',
+        booth: chosen,
+        candidates,
+        spaceNum,
+        ab,
+        x: pos.x,
+        z: pos.z,
+        floor: chosen.floor,
+        hallId: chosen.hallId,
+        label: codeLabel,
+        subtitle: `${hall.jpName} · ${chosen.kind === 'wall' ? '壁摊位' : '岛摊位'} (${chosen.minSpace}–${chosen.maxSpace})`,
+      };
+    }
+
+    // Block-only query (e.g. "東ア", "东B", "西め", "南a", "南k"): return ALL matching segments + primary block!
+    const primary = candidates[0];
+    const pHall = HALL_BY_ID[primary.hallId];
+    return {
+      kind: 'booth',
+      booth: primary,
+      candidates,
+      x: primary.x,
+      z: primary.z,
+      floor: primary.floor,
+      hallId: primary.hallId,
+      label: `${pHall.name} ${primary.code}区`,
+      subtitle: `${pHall.jpName} · 编号 ${primary.minSpace}–${primary.maxSpace}`,
+    };
+  }
+
+  /**
    * Parse arbitrary user queries including Comiket space codes:
-   *  - "東1 ア-05a", "ア45b", "东7 B-12a", "西1 め-22ab", "南2 d-16b", "a-12a"
+   *  - Without hall number: "東ア-05a", "东B-12a", "西め-22ab", "南d-16b", "東ア", "西あ", "南a"
    *  - Corporate numbers/names: "1111", "Yostar", "2221", "ANIPLEX", "绝区零", "明日方舟"
-   *  - Halls & Landmarks: "东3", "西4", "屋上", "红大玉", "国际展示场站", "更衣室"
+   *  - Halls & Landmarks: "东3", "西4", "屋上", "红大玉", "国际展示场站", "救护室"
    */
   resolveQueryToTarget(raw) {
     const q = (raw || '').trim();
@@ -819,65 +925,9 @@ class C109App {
       }
     }
 
-    // 2. Comiket Circle Space Code parser (e.g. "東1 ア-05a", "ア45b", "西1 め-22ab", "南2 d-16b", "東7 B12a")
-    // Normalize full-width alphanumerics & hyphens
-    const norm = q
-      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-      .replace(/[ー－—―‐]/g, '-');
-
-    const spaceRegex = /(?:(?:東|东|西|南)\s*[1-8]?(?:ホール|馆|館|地区)?\s*)?([ア-ユあ-めA-Za-z])\s*-?\s*(\d{1,2})\s*(ab|a|b)?/u;
-    const sm = norm.match(spaceRegex);
-    if (sm) {
-      const blockChar = sm[1];
-      const spaceNum = parseInt(sm[2], 10);
-      const ab = (sm[3] || '').toLowerCase();
-
-      // Find matching circle block(s)
-      const candidates = CIRCLE_BLOCKS.filter((b) => b.code === blockChar);
-      let chosen = null;
-      if (candidates.length === 1) {
-        chosen = candidates[0];
-      } else if (candidates.length > 1) {
-        // Wall blocks split across halls (e.g. ア01-39 in east1, 40-56 in east2, 57-95 in east3; a01-32 in south2, a33-54 in south1!)
-        chosen = candidates.find((b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace) || candidates[0];
-      }
-      if (chosen) {
-        const hall = HALL_BY_ID[chosen.hallId];
-        const pos = getSpacePositionInBlock(chosen, spaceNum, ab);
-        const codeLabel = `${hall.name} ${chosen.code}-${String(spaceNum).padStart(2, '0')}${ab}`;
-        return {
-          kind: 'space',
-          booth: chosen,
-          spaceNum,
-          ab,
-          x: pos.x,
-          z: pos.z,
-          floor: chosen.floor,
-          hallId: chosen.hallId,
-          label: codeLabel,
-          subtitle: `${hall.jpName} · ${chosen.kind === 'wall' ? '壁摊位' : '岛摊位'} (${chosen.minSpace}–${chosen.maxSpace})`,
-        };
-      }
-    }
-
-    // 3. Single block letter match with optional hall prefix (e.g. "東7 B", "西1 め", "南2 d")
-    const blockOnly = norm.match(/^(?:(?:東|东|西|南)\s*[1-8]?\s*)?([ア-ユあ-めA-Wa-t])$/u);
-    if (blockOnly) {
-      const chosen = CIRCLE_BLOCKS.find((b) => b.code === blockOnly[1]);
-      if (chosen) {
-        const hall = HALL_BY_ID[chosen.hallId];
-        return {
-          kind: 'booth',
-          booth: chosen,
-          x: chosen.x,
-          z: chosen.z,
-          floor: chosen.floor,
-          hallId: chosen.hallId,
-          label: `${hall.name} ${chosen.code}区`,
-          subtitle: `${hall.jpName} · 编号 ${chosen.minSpace}–${chosen.maxSpace}`,
-        };
-      }
-    }
+    // 2 & 3. Comiket Circle Space / Block Code parser (works WITH OR WITHOUT hall number!)
+    const circleHit = this._parseCircleQuery(q);
+    if (circleHit) return circleHit;
 
     // 4. Corporate name / IP / desc / area substring search
     const corpHit = CORPORATE_BOOTHS.find(
@@ -959,16 +1009,34 @@ class C109App {
     const qLower = q.toLowerCase();
     const results = [];
 
-    // Check direct space code parse first!
-    const exact = this.resolveQueryToTarget(q);
-    if (exact && exact.kind === 'space') {
+    // Check direct circle space / block code parse first (works WITHOUT typing hall number, e.g. "東ア", "东B-12a", "西め", "南a")!
+    const addedCircleIds = new Set();
+    const circleParsed = this._parseCircleQuery(q);
+    if (circleParsed && circleParsed.kind === 'space') {
+      addedCircleIds.add(circleParsed.booth.id);
       results.push({
-        title: `🎯 精准定位：${exact.label}`,
-        sub: exact.subtitle,
-        tag: exact.floor,
+        title: `🎯 精准定位：${circleParsed.label}`,
+        sub: circleParsed.subtitle,
+        tag: circleParsed.floor,
         color: '#e11d48',
-        onClick: () => this._selectResolvedTarget(exact, true),
+        onClick: () => this._selectResolvedTarget(circleParsed, true),
       });
+    } else if (circleParsed && circleParsed.candidates) {
+      for (const b of circleParsed.candidates) {
+        addedCircleIds.add(b.id);
+        const h = HALL_BY_ID[b.hallId];
+        results.push({
+          title: `${h.name} · ${b.code}区 (${b.minSpace}–${b.maxSpace})`,
+          sub: `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}（自动识别所属展馆）`,
+          tag: '社团',
+          color: h.color,
+          onClick: () => {
+            this._ensureFloorVisible('1F');
+            this.inspectBooth(b);
+            this.scene3d.focusPoint(b.x, b.z, '1F', 52);
+          },
+        });
+      }
     }
 
     // Corporate matches (search code, official JP name, bilingual IP, official pamphlet desc, and Girls Area)
@@ -1054,8 +1122,9 @@ class C109App {
       }
     }
 
-    // Circle block matches
+    // Circle block matches (deduplicated against smart circle parser above)
     for (const b of CIRCLE_BLOCKS) {
+      if (addedCircleIds.has(b.id)) continue;
       if (b.code === q || b.label.includes(q)) {
         const h = HALL_BY_ID[b.hallId];
         results.push({
@@ -1075,7 +1144,7 @@ class C109App {
     const box = this.el.searchResults;
     box.innerHTML = '';
     if (results.length === 0) {
-      box.innerHTML = `<div class="search-item"><div><strong>未找到匹配结果</strong><small>试试输入：東1 ア-05a、Yostar、2221、绝区零、蔚蓝档案</small></div></div>`;
+      box.innerHTML = `<div class="search-item"><div><strong>未找到匹配结果</strong><small>试试输入：東ア-05a、东B、西め、南d-16b、Yostar、原神、救护室</small></div></div>`;
     } else {
       for (const r of results.slice(0, 12)) {
         const item = document.createElement('div');
@@ -1604,15 +1673,40 @@ class C109App {
     const qLower = q.toLowerCase();
     const items = [];
 
-    const exact = this.resolveQueryToTarget(q);
-    if (exact && (exact.kind === 'space' || exact.kind === 'coords')) {
+    const addedNavBlockIds = new Set();
+    const circleParsed = this._parseCircleQuery(q);
+    if (circleParsed && circleParsed.kind === 'space') {
+      addedNavBlockIds.add(circleParsed.booth.id);
       items.push({
-        title: `🎯 ${exact.label}`,
-        sub: exact.subtitle,
-        tag: exact.floor,
+        title: `🎯 ${circleParsed.label}`,
+        sub: circleParsed.subtitle,
+        tag: circleParsed.floor,
         color: '#2563eb',
-        resolved: exact,
+        resolved: circleParsed,
       });
+    } else if (circleParsed && circleParsed.candidates) {
+      for (const b of circleParsed.candidates) {
+        addedNavBlockIds.add(b.id);
+        const h = HALL_BY_ID[b.hallId];
+        items.push({
+          title: `${h.name} · ${b.code}区 (${b.minSpace}–${b.maxSpace})`,
+          sub: `${h.jpName} · 1F ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}`,
+          tag: '1F',
+          color: h.color,
+          resolved: { kind: 'booth', booth: b, x: b.x, z: b.z, floor: b.floor, hallId: b.hallId, label: `${h.name} ${b.code}区`, subtitle: `${h.jpName} · 1F` },
+        });
+      }
+    } else {
+      const exact = this.resolveQueryToTarget(q);
+      if (exact && exact.kind === 'coords') {
+        items.push({
+          title: `🎯 ${exact.label}`,
+          sub: exact.subtitle,
+          tag: exact.floor,
+          color: '#2563eb',
+          resolved: exact,
+        });
+      }
     }
 
     for (const c of CORPORATE_BOOTHS) {
@@ -1660,6 +1754,7 @@ class C109App {
     }
 
     for (const b of CIRCLE_BLOCKS) {
+      if (addedNavBlockIds.has(b.id)) continue;
       const h = HALL_BY_ID[b.hallId];
       if (b.code === q || `${h.name}${b.code}`.includes(q) || `${h.jpName}${b.code}`.includes(q)) {
         items.push({
