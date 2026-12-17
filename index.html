@@ -83,7 +83,7 @@
           id="search-input"
           type="text"
           autocomplete="off"
-          placeholder="搜摊位/企业/题材/设施：ア-05a、Yostar、原神、救护室、寄存"
+          placeholder="搜摊位/企业/题材/设施：東ア-05a、东B、西め、南a、Yostar、救护室"
         />
         <button id="btn-clear-search" class="clear-btn hidden" title="清除">✕</button>
       </div>
@@ -253,7 +253,7 @@
               type="text"
               autocomplete="off"
               value="入口广场 (2F室外)"
-              placeholder="如：東1 ア-05a、西2 あ-12b、1111、35.6312,139.7971"
+              placeholder="如：東ア-05a、西あ-12b、东B12a、南d-16b、1111"
             />
             <button id="btn-set-start" class="btn-secondary compact">定位</button>
           </div>
@@ -264,13 +264,13 @@
         <div class="field">
           <label for="nav-end-input">终点（摊位桌号 / 企业名 / 展馆 / 地标 / 坐标）</label>
           <div class="end-input-row">
-            <input id="nav-end-input" type="text" autocomplete="off" placeholder="如：東1 ア-05a、西3 1111、南4 绝区零" />
+            <input id="nav-end-input" type="text" autocomplete="off" placeholder="如：東ア-05a、西め-22a、南d-16b、1111、绝区零" />
             <button id="btn-go-route" class="btn-primary compact">导航</button>
           </div>
           <div id="end-suggest" class="search-results compact-results hidden"></div>
           <div class="quick-dest-chips">
-            <button class="chip-dest" data-dest="東1 ア-05a">東1 ア-05a</button>
-            <button class="chip-dest" data-dest="東7 B-12a">東7 B-12a</button>
+            <button class="chip-dest" data-dest="東ア-05a">東ア-05a</button>
+            <button class="chip-dest" data-dest="東B-12a">東B-12a</button>
             <button class="chip-dest" data-dest="1111">西3 Yostar</button>
             <button class="chip-dest" data-dest="2411">南4 hololive</button>
             <button class="chip-dest" data-dest="2621">南4 崩铁/绝区零</button>
@@ -312,7 +312,7 @@
     <!-- TAB 3: PERSONAL C109 BOOTH CHECKLIST -->
     <section id="tab-list" class="tab-pane">
       <div class="checklist-add">
-        <input id="chk-code" type="text" placeholder="摊位号（如：東1 ア-05a 或 1111）" />
+        <input id="chk-code" type="text" placeholder="摊位号（如：東ア-05a、西い-12b、南k-05a 或 1111）" />
         <input id="chk-note" type="text" placeholder="社团/备注（选填，如：新刊套装）" />
         <button id="btn-add-chk" class="btn-primary">+ 加入清单</button>
       </div>
