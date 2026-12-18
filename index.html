@@ -83,7 +83,7 @@
           id="search-input"
           type="text"
           autocomplete="off"
-          placeholder="搜摊位/企业/题材/设施：東ア-05a、东B、西め、南a、Yostar、救护室"
+          placeholder="搜摊位/社团/作者/企业/设施：東A-36ab、藤真拓哉、萌姫連合、绝区零、Yostar"
         />
         <button id="btn-clear-search" class="clear-btn hidden" title="清除">✕</button>
       </div>
@@ -109,6 +109,34 @@
           <span class="badge-warn">东4–6 改修闭馆</span>
         </div>
         <div id="hall-cards" class="hall-cards"></div>
+      </div>
+
+      <!-- Imported Verified Doujin Circle Catalog Drawer -->
+      <div class="section-block">
+        <details id="circle-catalog-drawer" class="guide-drawer">
+          <summary class="guide-summary">
+            <span>📚 已收录同人社团目录</span>
+            <small id="circle-catalog-summary">3日目 · 东7 · 55社</small>
+          </summary>
+          <div class="guide-body circle-catalog-body">
+            <div class="circle-catalog-note" id="circle-catalog-note"></div>
+            <div class="circle-catalog-pills" id="circle-catalog-pills">
+              <button data-zone="ALL" class="active">全部</button>
+              <button data-zone="WALL">壁摊 A</button>
+              <button data-zone="BG">B–G</button>
+              <button data-zone="HM">H–M</button>
+              <button data-zone="PW">P–W</button>
+            </div>
+            <input
+              id="circle-catalog-filter"
+              class="circle-filter-input"
+              type="text"
+              autocomplete="off"
+              placeholder="筛选社团名 / 作者 / 作品 / 摊位号…"
+            />
+            <div id="circle-catalog-list" class="circle-catalog-list"></div>
+          </div>
+        </details>
       </div>
 
       <!-- Official C109 Catalog Notes Quick-Reference Accordion (P5, P17–39) -->
@@ -388,6 +416,7 @@
     <span><i style="background:#facc15;border:1px solid #334155"></i>东4–6 改修闭馆</span>
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
+    <span><i style="background:#10b981"></i>已收录社团(3日目)</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
