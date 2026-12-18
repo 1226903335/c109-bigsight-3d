@@ -20,6 +20,7 @@ import {
   NAV_NODES,
   NAV_EDGES,
 } from './venue-data.js';
+import { KNOWN_CIRCLES } from './circle-catalog.js';
 
 export class BigSightScene3D {
   constructor(container, callbacks = {}) {
@@ -96,6 +97,7 @@ export class BigSightScene3D {
     this.groundPickPlanes = [];
     this.hallVisuals = new Map();
     this.boothVisuals = new Map();
+    this.knownCircleVisuals = [];
     this.gateVisuals = new Map();
     this.showAllGates = false;
     this._tmpGatePos = new THREE.Vector3();
@@ -116,6 +118,7 @@ export class BigSightScene3D {
     this._buildConcoursesAndStations();
     this._buildHalls();
     this._buildBooths();
+    this._buildKnownCircles();
     this._buildLandmarks();
     this._buildAccessGates();
     this._buildEyeLevelLandmarks();
@@ -1447,6 +1450,72 @@ export class BigSightScene3D {
   }
 
   /**
+   * Build sleek tabletop 3D markers for verified doujin circles (e.g. Day 3 East 7 catalog).
+   * Visibility auto-syncs per C109 day in applyDay(day) so markers never clutter other days.
+   */
+  _buildKnownCircles() {
+    if (!KNOWN_CIRCLES || KNOWN_CIRCLES.length === 0) return;
+    const plinthGeo = new THREE.CylinderGeometry(0.68, 0.82, 0.24, 12);
+    const stemGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.95, 8);
+    const gemGeo = new THREE.OctahedronGeometry(0.62);
+    const hitGeo = new THREE.SphereGeometry(1.7, 8, 8);
+
+    const wallBaseMat = new THREE.MeshStandardMaterial({ color: '#be123c', roughness: 0.35, metalness: 0.2 });
+    const wallGemMat = new THREE.MeshStandardMaterial({
+      color: '#f43f5e',
+      emissive: '#e11d48',
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
+      metalness: 0.25,
+    });
+    const islandBaseMat = new THREE.MeshStandardMaterial({ color: '#047857', roughness: 0.35, metalness: 0.2 });
+    const islandGemMat = new THREE.MeshStandardMaterial({
+      color: '#10b981',
+      emissive: '#059669',
+      emissiveIntensity: 0.42,
+      roughness: 0.2,
+      metalness: 0.25,
+    });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35, metalness: 0.4 });
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    KNOWN_CIRCLES.forEach((circle, idx) => {
+      const parent = this.floorGroups[circle.floor || '1F'];
+      if (!parent) return;
+      const tableTopY = circle.isWall ? 2.8 : 2.1;
+      const grp = new THREE.Group();
+      grp.position.set(circle.x, tableTopY, circle.z);
+      grp.visible = circle.day === this.currentDay;
+
+      const plinth = new THREE.Mesh(plinthGeo, circle.isWall ? wallBaseMat : islandBaseMat);
+      plinth.position.y = 0.12;
+      grp.add(plinth);
+
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.y = 0.62;
+      grp.add(stem);
+
+      const gem = new THREE.Mesh(gemGeo, circle.isWall ? wallGemMat : islandGemMat);
+      gem.position.y = 1.45;
+      grp.add(gem);
+
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.y = 1.25;
+      hit.userData = { kind: 'circle', circle };
+      grp.add(hit);
+      this.interactableMeshes.push(hit);
+
+      parent.add(grp);
+      this.knownCircleVisuals.push({
+        group: grp,
+        gem,
+        circle,
+        phase: idx * 0.43,
+      });
+    });
+  }
+
+  /**
    * Iconic Big Spheres (赤/灰/青 大玉) and Station/Landmark Markers
    */
   _buildLandmarks() {
@@ -2092,6 +2161,9 @@ export class BigSightScene3D {
       else entry.mesh.visible = !absent;
       if (entry.pill) entry.pill.visible = !absent;
     }
+    for (const entry of this.knownCircleVisuals) {
+      entry.group.visible = entry.circle.day === day;
+    }
   }
 
   setFloorFilter(floor) {
@@ -2591,6 +2663,9 @@ export class BigSightScene3D {
     if (this.activePinGroup) {
       this.activePinGroup.scale.setScalar(isFpv ? 0.55 : 1.0);
     }
+    for (const entry of this.knownCircleVisuals) {
+      entry.group.scale.setScalar(isFpv ? 0.55 : 1.0);
+    }
   }
 
   _applyFPVCameraImmediate() {
@@ -2809,13 +2884,25 @@ export class BigSightScene3D {
       this.raycaster.setFromCamera(this.pointer, this.camera);
 
       if (this.pickLocationMode) {
-        // First check if user clicked directly on a visible 3D booth, landmark, or hall floor!
+        // First check if user clicked directly on a visible 3D circle, booth, landmark, or hall floor!
         const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
         const objHits = this.raycaster.intersectObjects(visibleMeshes, false);
+        const circleHit = objHits.find((h) => h.object.userData.kind === 'circle');
         const boothHit = objHits.find((h) => h.object.userData.kind === 'booth');
         const lmHit = objHits.find((h) => h.object.userData.kind === 'landmark');
         const hallHit = objHits.find((h) => h.object.userData.kind === 'hall' && HALL_BY_ID[h.object.userData.hallId]?.status === 'active');
 
+        if (circleHit && this.callbacks.onPickLocation) {
+          const c = circleHit.object.userData.circle;
+          this.callbacks.onPickLocation({
+            x: c.x,
+            z: c.z,
+            floor: c.floor,
+            circle: c,
+            hallId: c.hallId,
+          });
+          return;
+        }
         if (boothHit && this.callbacks.onPickLocation) {
           const b = boothHit.object.userData.booth;
           this.callbacks.onPickLocation({
@@ -2862,14 +2949,17 @@ export class BigSightScene3D {
       const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
       const hits = this.raycaster.intersectObjects(visibleMeshes, false);
       if (hits.length > 0) {
-        // Prioritize gates, booths & landmarks over hall floor slabs!
+        // Prioritize gates, known circle pins, booths & landmarks over hall floor slabs!
         const gateHit = hits.find((h) => h.object.userData.kind === 'gate');
+        const circleHit = hits.find((h) => h.object.userData.kind === 'circle');
         const boothHit = hits.find((h) => h.object.userData.kind === 'booth');
         const lmHit = hits.find((h) => h.object.userData.kind === 'landmark');
-        const chosen = gateHit || boothHit || lmHit || hits[0];
+        const chosen = gateHit || circleHit || boothHit || lmHit || hits[0];
         const ud = chosen.object.userData;
         if (ud.kind === 'gate' && this.callbacks.onSelectGate) {
           this.callbacks.onSelectGate(ud.gate);
+        } else if (ud.kind === 'circle' && this.callbacks.onSelectCircle) {
+          this.callbacks.onSelectCircle(ud.circle);
         } else if (ud.kind === 'booth' && this.callbacks.onSelectBooth) {
           this.callbacks.onSelectBooth(ud.booth);
         } else if (ud.kind === 'landmark' && this.callbacks.onSelectLandmark) {
@@ -2899,6 +2989,7 @@ export class BigSightScene3D {
 
     if (hits.length > 0) {
       const chosen = hits.find((h) => h.object.userData.kind === 'gate')
+        || hits.find((h) => h.object.userData.kind === 'circle')
         || hits.find((h) => h.object.userData.kind === 'booth')
         || hits.find((h) => h.object.userData.kind === 'landmark')
         || hits[0];
@@ -3014,12 +3105,19 @@ export class BigSightScene3D {
       }
     }
 
-    // 4. Animate Target Pin
+    // 4. Animate Target Pin & Known Circle Tabletop Gems
     if (this.activePinGroup) {
       const d = this.activePinGroup.getObjectByName('pinDiamond');
       if (d) {
         d.rotation.y = t * 2.2;
         d.position.y = 10.8 + Math.sin(t * 3.5) * 1.1;
+      }
+    }
+    if (this.knownCircleVisuals.length > 0) {
+      for (const entry of this.knownCircleVisuals) {
+        if (!entry.group.visible) continue;
+        entry.gem.rotation.y = t * 1.6 + entry.phase;
+        entry.gem.position.y = 1.45 + Math.sin(t * 2.6 + entry.phase) * 0.16;
       }
     }
 

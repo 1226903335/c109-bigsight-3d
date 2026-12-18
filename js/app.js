@@ -24,6 +24,14 @@ import {
 import { findRoute, detectHallAtPosition } from './pathfinder.js';
 import { BigSightScene3D } from './scene3d.js';
 import { IndoorPDREngine, computeCompassAndPitchFromEvent } from './pdr.js';
+import {
+  KNOWN_CIRCLES,
+  CIRCLE_CATALOG_META,
+  getKnownCirclesForDay,
+  getKnownCirclesForBlock,
+  getKnownCirclesAtSpace,
+  searchKnownCircles,
+} from './circle-catalog.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
@@ -77,6 +85,7 @@ class C109App {
     this.gateOverrides = savedTraffic.overrides;
     this.showAllGates = false;
     this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
+    this.circleCatalogZone = 'ALL';
 
     this._cacheDom();
     this._initScene();
@@ -84,6 +93,7 @@ class C109App {
     this._renderOfficialGuide();
     this._bindUI();
     this._applyDayUI(1);
+    this._renderCircleCatalog();
     this._renderChecklist();
     this._refreshTrafficUI();
     this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
@@ -109,6 +119,12 @@ class C109App {
       dayMetaLine: document.getElementById('day-meta-line'),
       hallListDayTag: document.getElementById('hall-list-day-tag'),
       hallCards: document.getElementById('hall-cards'),
+      circleCatalogDrawer: document.getElementById('circle-catalog-drawer'),
+      circleCatalogSummary: document.getElementById('circle-catalog-summary'),
+      circleCatalogNote: document.getElementById('circle-catalog-note'),
+      circleCatalogPills: document.getElementById('circle-catalog-pills'),
+      circleCatalogFilter: document.getElementById('circle-catalog-filter'),
+      circleCatalogList: document.getElementById('circle-catalog-list'),
       officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
@@ -217,6 +233,7 @@ class C109App {
       onHover: (info) => this._handleHover(info),
       onSelectHall: (hall) => this.inspectHall(hall),
       onSelectBooth: (booth) => this.inspectBooth(booth),
+      onSelectCircle: (circle) => this.inspectCircle(circle),
       onSelectLandmark: (lm) => this.inspectLandmark(lm),
       onSelectGate: (gate) => this.inspectGate(gate),
       onPickLocation: (pt) => this._handleManualMapPick(pt),
@@ -266,6 +283,76 @@ class C109App {
     sel.appendChild(groupHalls);
   }
 
+  _escHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  _renderCircleCatalog() {
+    const listEl = this.el.circleCatalogList;
+    if (!listEl) return;
+
+    if (this.el.circleCatalogSummary) {
+      this.el.circleCatalogSummary.textContent = `3日目 · 东7 · ${KNOWN_CIRCLES.length}社`;
+    }
+    if (this.el.circleCatalogNote) {
+      this.el.circleCatalogNote.textContent = `${CIRCLE_CATALOG_META.note}（更新于 ${CIRCLE_CATALOG_META.updatedAt}；点击任意社团自动切至对应日程并在 3D 地图精准定位）`;
+    }
+
+    const q = (this.el.circleCatalogFilter?.value || '').trim();
+    let rows = q ? searchKnownCircles(q, this.currentDay) : [...KNOWN_CIRCLES];
+
+    if (this.circleCatalogZone === 'WALL') {
+      rows = rows.filter((c) => c.block === 'A');
+    } else if (this.circleCatalogZone === 'BG') {
+      rows = rows.filter((c) => c.block >= 'B' && c.block <= 'G');
+    } else if (this.circleCatalogZone === 'HM') {
+      rows = rows.filter((c) => c.block >= 'H' && c.block <= 'M');
+    } else if (this.circleCatalogZone === 'PW') {
+      rows = rows.filter((c) => c.block >= 'P' && c.block <= 'W');
+    }
+
+    listEl.innerHTML = '';
+    if (rows.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:11.5px;padding:12px 0">当前筛选下暂无已收录社团</div>`;
+      return;
+    }
+
+    for (const c of rows) {
+      const row = document.createElement('div');
+      row.className = 'circle-row';
+      const titleText = c.circleName && c.author
+        ? `${c.circleName} · ${c.author}`
+        : c.displayName;
+      row.innerHTML = `
+        <span class="circle-space-pill ${c.isWall ? 'wall' : ''}">${this._escHtml(c.spaceCode)}</span>
+        <div class="circle-row-main">
+          <strong>${this._escHtml(titleText)}</strong>
+          <small>${this._escHtml(c.desc || `${c.day}日目 ${c.fullCode}`)}</small>
+        </div>
+        <button class="circle-star-btn" title="加入巡礼清单">⭐</button>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.circle-star-btn')) return;
+        this.inspectCircle(c);
+        this.scene3d.focusPoint(c.x, c.z, c.floor, 44);
+        this.el.sidebar.classList.remove('open');
+      });
+      row.querySelector('.circle-star-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const note = `${c.displayName}${c.desc ? ` · ${c.desc}` : ''}`;
+        this._addChecklistItem(c.fullCode, note);
+        const btn = e.currentTarget;
+        btn.textContent = '✓';
+        setTimeout(() => { btn.textContent = '⭐'; }, 900);
+      });
+      listEl.appendChild(row);
+    }
+  }
+
   _renderOfficialGuide() {
     const container = this.el.officialGuideBody;
     if (!container) return;
@@ -290,6 +377,22 @@ class C109App {
         this._applyDayUI(day);
       });
     });
+
+    // Imported Circle Catalog Drawer Filters
+    if (this.el.circleCatalogPills) {
+      this.el.circleCatalogPills.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.circleCatalogZone = btn.dataset.zone || 'ALL';
+          this.el.circleCatalogPills.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this._renderCircleCatalog();
+        });
+      });
+    }
+    if (this.el.circleCatalogFilter) {
+      this.el.circleCatalogFilter.addEventListener('input', () => this._renderCircleCatalog());
+    }
 
     // Top View Controls
     document.getElementById('btn-overview').addEventListener('click', () => this.scene3d.resetOverview(true));
@@ -597,6 +700,8 @@ class C109App {
       const pos = getSpacePositionInBlock(block, num, ab);
       const hall = HALL_BY_ID[block.hallId];
       const codeStr = `${hall.name} ${block.code}-${String(num).padStart(2, '0')}${ab}`;
+      const matchedCircles = getKnownCirclesAtSpace(block.hallId, block.code, num, ab, this.currentDay);
+      const circleHint = matchedCircles.length > 0 ? matchedCircles.map((c) => c.displayName).join(' / ') : '';
       this.inspectedItem.exactTarget = {
         x: pos.x,
         z: pos.z,
@@ -604,11 +709,14 @@ class C109App {
         hallId: block.hallId,
         label: codeStr,
       };
+      if (circleHint) {
+        this.inspectedItem.saveNote = circleHint;
+      }
       this.scene3d.showTargetPin({
         x: pos.x,
         z: pos.z,
         floor: block.floor,
-        title: codeStr,
+        title: circleHint ? `${codeStr} · ${circleHint}` : codeStr,
         subtitle: `${hall.jpName} · 1F 社团桌位`,
       });
       this.scene3d.focusPoint(pos.x, pos.z, block.floor, 42);
@@ -706,6 +814,8 @@ class C109App {
         const num = this.inspectedItem.data.boothType === 'circle' ? parseInt(this.el.inspSpaceNum.value, 10) : null;
         const ab = this.el.inspSpaceAb.value;
         this.inspectBooth(this.inspectedItem.data, num, ab);
+      } else if (this.inspectedItem.kind === 'circle' && this.inspectedItem.data.day !== day) {
+        this.el.inspector.classList.add('hidden');
       }
     }
   }
@@ -927,7 +1037,44 @@ class C109App {
 
     // 2 & 3. Comiket Circle Space / Block Code parser (works WITH OR WITHOUT hall number!)
     const circleHit = this._parseCircleQuery(q);
-    if (circleHit) return circleHit;
+    if (circleHit) {
+      if (circleHit.kind === 'space') {
+        const matched =
+          getKnownCirclesAtSpace(circleHit.hallId, circleHit.booth.code, circleHit.spaceNum, circleHit.ab, this.currentDay)[0] ||
+          getKnownCirclesAtSpace(circleHit.hallId, circleHit.booth.code, circleHit.spaceNum, circleHit.ab, null)[0];
+        if (matched) {
+          return {
+            kind: 'circle',
+            circle: matched,
+            booth: circleHit.booth,
+            x: matched.x,
+            z: matched.z,
+            floor: matched.floor,
+            hallId: matched.hallId,
+            label: matched.fullCode,
+            subtitle: `${matched.day}日目 · ${matched.displayName}${matched.desc ? ` · ${matched.desc}` : ''}`,
+          };
+        }
+      }
+      return circleHit;
+    }
+
+    // 3b. Imported Verified Doujin Circle name / author / tag / desc match
+    const knownCircleHits = searchKnownCircles(q, this.currentDay);
+    if (knownCircleHits.length > 0) {
+      const c = knownCircleHits[0];
+      return {
+        kind: 'circle',
+        circle: c,
+        booth: c.blockObj,
+        x: c.x,
+        z: c.z,
+        floor: c.floor,
+        hallId: c.hallId,
+        label: c.fullCode,
+        subtitle: `${c.day}日目 · ${c.displayName}${c.desc ? ` · ${c.desc}` : ''}`,
+      };
+    }
 
     // 4. Corporate name / IP / desc / area substring search
     const corpHit = CORPORATE_BOOTHS.find(
@@ -1011,9 +1158,24 @@ class C109App {
 
     // Check direct circle space / block code parse first (works WITHOUT typing hall number, e.g. "東ア", "东B-12a", "西め", "南a")!
     const addedCircleIds = new Set();
+    const addedKnownCircleIds = new Set();
     const circleParsed = this._parseCircleQuery(q);
     if (circleParsed && circleParsed.kind === 'space') {
       addedCircleIds.add(circleParsed.booth.id);
+      const exactKnown = getKnownCirclesAtSpace(circleParsed.hallId, circleParsed.booth.code, circleParsed.spaceNum, circleParsed.ab, null);
+      for (const kc of exactKnown) {
+        addedKnownCircleIds.add(kc.id);
+        results.push({
+          title: `⭐ ${kc.fullCode} · ${this._escHtml(kc.displayName)}`,
+          sub: `${kc.day}日目 · ${this._escHtml(kc.desc || kc.author || '已收录同人社团')}`,
+          tag: `${kc.day}日目`,
+          color: kc.isWall ? '#e11d48' : '#059669',
+          onClick: () => {
+            this.inspectCircle(kc);
+            this.scene3d.focusPoint(kc.x, kc.z, kc.floor, 44);
+          },
+        });
+      }
       results.push({
         title: `🎯 精准定位：${circleParsed.label}`,
         sub: circleParsed.subtitle,
@@ -1025,9 +1187,10 @@ class C109App {
       for (const b of circleParsed.candidates) {
         addedCircleIds.add(b.id);
         const h = HALL_BY_ID[b.hallId];
+        const kcCount = getKnownCirclesForBlock(b.hallId, b.code, null).length;
         results.push({
           title: `${h.name} · ${b.code}区 (${b.minSpace}–${b.maxSpace})`,
-          sub: `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}（自动识别所属展馆）`,
+          sub: `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'}${kcCount ? ` · 已收录 ${kcCount} 社` : '（自动识别所属展馆）'}`,
           tag: '社团',
           color: h.color,
           onClick: () => {
@@ -1037,6 +1200,23 @@ class C109App {
           },
         });
       }
+    }
+
+    // Imported Verified Doujin Circle matches (circle name, author, @handle, work/tag, space code)
+    for (const kc of searchKnownCircles(q, this.currentDay)) {
+      if (addedKnownCircleIds.has(kc.id)) continue;
+      addedKnownCircleIds.add(kc.id);
+      const titleLine = kc.circleName && kc.author ? `${kc.circleName} (${kc.author})` : kc.displayName;
+      results.push({
+        title: `${kc.fullCode} · ${this._escHtml(titleLine)}`,
+        sub: `${kc.day}日目 · ${this._escHtml(kc.desc || (kc.tags || []).join(' / '))}`,
+        tag: kc.isWall ? `${kc.day}日壁` : `${kc.day}日社`,
+        color: kc.isWall ? '#e11d48' : '#059669',
+        onClick: () => {
+          this.inspectCircle(kc);
+          this.scene3d.focusPoint(kc.x, kc.z, kc.floor, 44);
+        },
+      });
     }
 
     // Corporate matches (search code, official JP name, bilingual IP, official pamphlet desc, and Girls Area)
@@ -1169,7 +1349,10 @@ class C109App {
 
   _selectResolvedTarget(resolved, dropPin = true) {
     this._ensureFloorVisible(resolved.floor);
-    if (resolved.kind === 'space') {
+    if (resolved.kind === 'circle' && resolved.circle) {
+      this.inspectCircle(resolved.circle);
+      this.scene3d.focusPoint(resolved.x, resolved.z, resolved.floor, 46);
+    } else if (resolved.kind === 'space') {
       this.inspectBooth(resolved.booth, resolved.spaceNum, resolved.ab);
       if (dropPin) {
         this.scene3d.showTargetPin({
@@ -1201,7 +1384,11 @@ class C109App {
       return;
     }
     let html = '';
-    if (info.kind === 'booth') {
+    if (info.kind === 'circle') {
+      const c = info.circle;
+      const titleLine = c.circleName && c.author ? `${c.circleName} / ${c.author}` : c.displayName;
+      html = `<strong>${this._escHtml(c.fullCode)} · ${this._escHtml(titleLine)}</strong><br/>${c.day}日目 · ${this._escHtml(c.desc || '点击查看品书与路线导航')}`;
+    } else if (info.kind === 'booth') {
       const b = info.booth;
       const h = HALL_BY_ID[b.hallId];
       if (b.boothType === 'corporate') {
@@ -1247,12 +1434,70 @@ class C109App {
     this.el.inspBadge.style.background = hall.color;
     this.el.inspTitle.textContent = `${hall.name} (${hall.jpName})`;
     this.el.inspSub.textContent = `面积约 ${hall.area.toLocaleString()}㎡ · 区段：${hall.blockRange}`;
+    const hallCirclesDay = getKnownCirclesForDay(this.currentDay, hall.id);
+    const hallCirclesAll = KNOWN_CIRCLES.filter((c) => c.hallId === hall.id);
+    let circleExtraHtml = '';
+    if (hallCirclesDay.length > 0) {
+      const featured = hallCirclesDay.slice(0, 12);
+      circleExtraHtml = `
+        <div class="insp-circle-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong>📚 ${this.currentDay}日目 已收录同人社团 (${hallCirclesDay.length}社)</strong>
+            <button class="link-btn" id="btn-open-circle-drawer">展开全部 ↗</button>
+          </div>
+          <div class="insp-circle-chips">
+            ${featured
+              .map(
+                (c) =>
+                  `<button class="insp-circle-chip ${c.isWall ? 'wall' : ''}" data-cid="${c.id}">${this._escHtml(c.spaceCode)} ${this._escHtml(c.displayName)}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    } else if (hallCirclesAll.length > 0) {
+      const targetDay = hallCirclesAll[0].day;
+      circleExtraHtml = `
+        <div class="insp-circle-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px">
+            <span>📚 本馆已收录 <strong>${targetDay}日目</strong> ${hallCirclesAll.length} 个同人社团</span>
+            <button class="link-btn" id="btn-switch-circle-day" data-day="${targetDay}">切至 ${targetDay}日目查看</button>
+          </div>
+        </div>
+      `;
+    }
+
     this.el.inspBody.innerHTML = `
       <div><strong>${this.currentDay}日目 (${C109_DAYS[this.currentDay].date}) 题材：</strong><br/>
         ${dayGenres.map((g) => `<span class="insp-genre-pill">${g}</span>`).join('')}
       </div>
       <div style="color:var(--text-muted)">${hall.notes}</div>
+      ${circleExtraHtml}
     `;
+    this.el.inspBody.querySelectorAll('.insp-circle-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = KNOWN_CIRCLES.find((x) => x.id === btn.dataset.cid);
+        if (c) {
+          this.inspectCircle(c);
+          this.scene3d.focusPoint(c.x, c.z, c.floor, 44);
+        }
+      });
+    });
+    const openDrawerBtn = this.el.inspBody.querySelector('#btn-open-circle-drawer');
+    if (openDrawerBtn && this.el.circleCatalogDrawer) {
+      openDrawerBtn.addEventListener('click', () => {
+        this._switchTab('explore');
+        this.el.circleCatalogDrawer.open = true;
+        this.el.sidebar.classList.add('open');
+        this.el.circleCatalogDrawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+    const switchDayBtn = this.el.inspBody.querySelector('#btn-switch-circle-day');
+    if (switchDayBtn) {
+      switchDayBtn.addEventListener('click', () => {
+        this._applyDayUI(Number(switchDayBtn.dataset.day));
+      });
+    }
     this.el.inspSpacePicker.classList.add('hidden');
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
@@ -1305,11 +1550,41 @@ class C109App {
       this.el.inspTitle.textContent = `${hall.name} · 「${booth.code}」区`;
       this.el.inspSub.textContent = `${hall.jpName} · ${booth.kind === 'wall' ? '壁摊位 (大手区)' : '岛摊位'} · 编号 ${booth.minSpace}–${booth.maxSpace}`;
       const genres = (hall.genres[this.currentDay] || []).map((g) => `<span class="insp-genre-pill">${g}</span>`).join('');
+      const blockCirclesDay = getKnownCirclesForBlock(booth.hallId, booth.code, this.currentDay);
+      const blockCirclesAny = blockCirclesDay.length > 0 ? blockCirclesDay : getKnownCirclesForBlock(booth.hallId, booth.code, null);
+      let blockCirclesHtml = '';
+      if (blockCirclesAny.length > 0) {
+        const isOtherDay = blockCirclesDay.length === 0;
+        const labelDay = blockCirclesAny[0].day;
+        blockCirclesHtml = `
+          <div class="insp-circle-section">
+            <div><strong>📚 本区已收录社团 (${isOtherDay ? `${labelDay}日目 · ` : ''}${blockCirclesAny.length}社)：</strong></div>
+            <div class="insp-circle-chips">
+              ${blockCirclesAny
+                .map(
+                  (c) =>
+                    `<button class="insp-circle-chip ${c.isWall ? 'wall' : ''}" data-cid="${c.id}">${this._escHtml(c.spaceCode)} ${this._escHtml(c.displayName)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      }
       this.el.inspBody.innerHTML = `
         ${absent ? `<div style="color:#dc2626;font-weight:700">⚠️ 注意：官方配置图显示 ${this.currentDay}日目 不设「${booth.code}」区！</div>` : ''}
         ${booth.emptySpaces ? `<div style="color:#b45309">空位提示：${booth.emptySpaces}</div>` : ''}
         <div><strong>${this.currentDay}日目 所属馆题材：</strong><br/>${genres}</div>
+        ${blockCirclesHtml}
       `;
+      this.el.inspBody.querySelectorAll('.insp-circle-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const c = KNOWN_CIRCLES.find((x) => x.id === btn.dataset.cid);
+          if (c) {
+            this.inspectCircle(c);
+            this.scene3d.focusPoint(c.x, c.z, c.floor, 44);
+          }
+        });
+      });
       this.el.inspSpacePicker.classList.remove('hidden');
       this.el.inspSpaceNum.min = booth.minSpace;
       this.el.inspSpaceNum.max = booth.maxSpace;
@@ -1328,6 +1603,69 @@ class C109App {
       }
     }
 
+    this.el.inspGateControls.classList.add('hidden');
+    this.el.inspActions.classList.remove('hidden');
+    this.el.inspector.classList.remove('hidden');
+  }
+
+  inspectCircle(circle) {
+    if (!circle) return;
+    if (this.currentDay !== circle.day) {
+      this._applyDayUI(circle.day);
+    }
+    this._ensureFloorVisible(circle.floor || '1F');
+
+    const hall = HALL_BY_ID[circle.hallId];
+    this.scene3d.highlightBooth(circle.blockObj ? circle.blockObj.id : null);
+
+    const exactTarget = {
+      x: circle.x,
+      z: circle.z,
+      floor: circle.floor || '1F',
+      hallId: circle.hallId,
+      label: circle.fullCode,
+    };
+
+    this.inspectedItem = {
+      kind: 'circle',
+      data: circle,
+      navTarget: exactTarget,
+      exactTarget,
+      saveNote: `${circle.displayName}${circle.desc ? ` · ${circle.desc}` : ''}`,
+    };
+
+    this.scene3d.showTargetPin({
+      x: circle.x,
+      z: circle.z,
+      floor: circle.floor || '1F',
+      title: `${circle.spaceCode} ${circle.displayName}`,
+      subtitle: `${hall.name} · ${circle.day}日目 (${circle.isWall ? '壁摊' : '岛摊'})`,
+    });
+
+    this.el.inspBadge.textContent = `${circle.day}日目 · 1F ${hall.name} · ${circle.isWall ? '壁摊' : '岛摊'}`;
+    this.el.inspBadge.style.background = circle.isWall ? '#e11d48' : '#059669';
+    this.el.inspTitle.textContent = `${circle.spaceCode} · ${circle.displayName}`;
+    this.el.inspSub.textContent = `${hall.jpName} · ${C109_DAYS[circle.day].date}${circle.circleName && circle.author ? ` · 作者：${circle.author}` : ''}`;
+
+    const tagsHtml = (circle.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
+    const links = [];
+    if (circle.profileUrl) {
+      links.push(`<a class="insp-ext-link" href="${this._escHtml(circle.profileUrl)}" target="_blank" rel="noopener noreferrer">👤 作者主页 ↗</a>`);
+    }
+    if (circle.sourceUrl) {
+      links.push(`<a class="insp-ext-link" href="${this._escHtml(circle.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 ${this._escHtml(circle.sourceLabel || '来源原帖')} ↗</a>`);
+    }
+
+    this.el.inspBody.innerHTML = `
+      ${circle.circleName ? `<div><strong>社团名：</strong>${this._escHtml(circle.circleName)}</div>` : ''}
+      ${circle.author ? `<div><strong>作者：</strong>${this._escHtml(circle.author)}</div>` : ''}
+      ${circle.desc ? `<div><strong>新刊 / 品书信息：</strong>${this._escHtml(circle.desc)}</div>` : ''}
+      ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
+      ${links.length > 0 ? `<div class="insp-link-row">${links.join('')}</div>` : ''}
+      <div style="color:var(--text-muted);font-size:10.5px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
+    `;
+
+    this.el.inspSpacePicker.classList.add('hidden');
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
@@ -1674,9 +2012,31 @@ class C109App {
     const items = [];
 
     const addedNavBlockIds = new Set();
+    const addedNavCircleIds = new Set();
     const circleParsed = this._parseCircleQuery(q);
     if (circleParsed && circleParsed.kind === 'space') {
       addedNavBlockIds.add(circleParsed.booth.id);
+      const exactKnown = getKnownCirclesAtSpace(circleParsed.hallId, circleParsed.booth.code, circleParsed.spaceNum, circleParsed.ab, null);
+      for (const kc of exactKnown) {
+        addedNavCircleIds.add(kc.id);
+        items.push({
+          title: `⭐ ${kc.fullCode} · ${this._escHtml(kc.displayName)}`,
+          sub: `${kc.day}日目 · ${this._escHtml(kc.desc || kc.author || '已收录社团')}`,
+          tag: `${kc.day}日`,
+          color: kc.isWall ? '#e11d48' : '#059669',
+          resolved: {
+            kind: 'circle',
+            circle: kc,
+            booth: kc.blockObj,
+            x: kc.x,
+            z: kc.z,
+            floor: kc.floor,
+            hallId: kc.hallId,
+            label: kc.fullCode,
+            subtitle: `${kc.day}日目 · ${kc.displayName}`,
+          },
+        });
+      }
       items.push({
         title: `🎯 ${circleParsed.label}`,
         sub: circleParsed.subtitle,
@@ -1707,6 +2067,28 @@ class C109App {
           resolved: exact,
         });
       }
+    }
+
+    for (const kc of searchKnownCircles(q, this.currentDay)) {
+      if (addedNavCircleIds.has(kc.id)) continue;
+      addedNavCircleIds.add(kc.id);
+      items.push({
+        title: `${kc.fullCode} · ${this._escHtml(kc.displayName)}`,
+        sub: `${kc.day}日目 · ${this._escHtml(kc.desc || kc.author || '')}`,
+        tag: `${kc.day}日`,
+        color: kc.isWall ? '#e11d48' : '#059669',
+        resolved: {
+          kind: 'circle',
+          circle: kc,
+          booth: kc.blockObj,
+          x: kc.x,
+          z: kc.z,
+          floor: kc.floor,
+          hallId: kc.hallId,
+          label: kc.fullCode,
+          subtitle: `${kc.day}日目 · ${kc.displayName}`,
+        },
+      });
     }
 
     for (const c of CORPORATE_BOOTHS) {
@@ -1800,13 +2182,16 @@ class C109App {
     this.el.pickBanner.classList.add('hidden');
   }
 
-  _handleManualMapPick({ x, z, floor, booth = null, landmark = null, hallId = null }) {
+  _handleManualMapPick({ x, z, floor, booth = null, circle = null, landmark = null, hallId = null }) {
     this._stopPickLocationMode();
     let label = '';
     let resolvedHallId = hallId;
     let resolvedNodeId = null;
 
-    if (booth) {
+    if (circle) {
+      resolvedHallId = circle.hallId;
+      label = `${circle.fullCode} (${circle.displayName})`;
+    } else if (booth) {
       const h = HALL_BY_ID[booth.hallId];
       resolvedHallId = booth.hallId;
       if (booth.boothType === 'corporate') {
