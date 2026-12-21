@@ -2645,6 +2645,26 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   background: rgba(245, 158, 11, 0.12);
 }
 
+.circle-star-btn.saved {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  color: #d97706;
+  font-size: 14px;
+}
+body.dark .circle-star-btn.saved {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.26);
+}
+
+#btn-insp-save.saved {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+body.dark #btn-insp-save.saved {
+  color: #fbbf24;
+}
+
 .insp-circle-section {
   margin-top: 6px;
   padding-top: 6px;
