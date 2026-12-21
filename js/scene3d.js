@@ -1146,7 +1146,7 @@ export class BigSightScene3D {
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.repeat.set(Math.max(2, Math.round(longLen / 13)), 1);
+      tex.repeat.set(Math.max(1, Math.round(longLen / 13)), 1);
       tex.anisotropy = 4;
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
@@ -1222,14 +1222,11 @@ export class BigSightScene3D {
       const meterSize = Math.min(isWall ? 5.0 : Math.min(block.w, block.d) * 0.92, 5.2);
       const badgeW = Math.max(24, Math.min(cw - 6, Math.round((meterSize / block.w) * cw)));
       const badgeH = Math.max(24, Math.min(ch - 6, Math.round((meterSize / block.d) * ch)));
+      const badgeFracs = longLen < 18 ? [0.5] : longLen < 32 ? [0.28, 0.72] : [0.14, 0.5, 0.86];
       if (isLongAlongZ) {
-        drawTopBadge(cw / 2, ch * 0.14, badgeW, badgeH);
-        drawTopBadge(cw / 2, ch * 0.50, badgeW, badgeH);
-        drawTopBadge(cw / 2, ch * 0.86, badgeW, badgeH);
+        for (const f of badgeFracs) drawTopBadge(cw / 2, ch * f, badgeW, badgeH);
       } else {
-        drawTopBadge(cw * 0.14, ch / 2, badgeW, badgeH);
-        drawTopBadge(cw * 0.50, ch / 2, badgeW, badgeH);
-        drawTopBadge(cw * 0.86, ch / 2, badgeW, badgeH);
+        for (const f of badgeFracs) drawTopBadge(cw * f, ch / 2, badgeW, badgeH);
       }
 
       const topTex = new THREE.CanvasTexture(topCanvas);
@@ -1293,13 +1290,13 @@ export class BigSightScene3D {
         }
       } else {
         // Wall blocks: mount flush tabletop stand signs spaced cleanly along the booth top
-        const count = Math.max(2, Math.round(longLen / 34));
+        const count = longLen < 22 ? 1 : Math.max(2, Math.round(longLen / 34));
         for (let i = 0; i < count; i++) {
-          const frac = (i + 0.5) / count - 0.5;
+          const frac = count === 1 ? 0 : (i + 0.5) / count - 0.5;
           if (isLongAlongZ) {
-            mountStand(block.x, block.z + frac * (block.d - 8), Math.PI / 2);
+            mountStand(block.x, block.z + frac * Math.max(0, block.d - 8), Math.PI / 2);
           } else {
-            mountStand(block.x + frac * (block.w - 8), block.z, 0);
+            mountStand(block.x + frac * Math.max(0, block.w - 8), block.z, 0);
           }
         }
       }

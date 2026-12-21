@@ -137,14 +137,41 @@ function routeInHallWithObstacles(hallId, fromPt, toPt, obstacles, step = 1.5, p
   });
   const toWorld = (c, r) => ({ x: minX + c * step, z: minZ + r * step });
 
+  // Precompute expanded obstacle bounding boxes:
+  // For exterior perimeter wall booths (`wallSide`), seal ALL cells behind the wall booth to the hall outer edge
+  // so routes NEVER wrap behind exhibitors' backs! Also seal interior toilet cutouts (`blockBehind`).
+  const obstacleBoxes = [];
+  for (const b of obstacles) {
+    let x0 = b.x - b.w / 2 - pad;
+    let x1 = b.x + b.w / 2 + pad;
+    let z0 = b.z - b.d / 2 - pad;
+    let z1 = b.z + b.d / 2 + pad;
+    if (b.kind === 'wall' && b.wallSide) {
+      if (b.wallSide === 'E') x1 = Infinity;
+      else if (b.wallSide === 'W') x0 = -Infinity;
+      else if (b.wallSide === 'S') z1 = Infinity;
+      else if (b.wallSide === 'N') z0 = -Infinity;
+    }
+    obstacleBoxes.push({ x0, x1, z0, z1, block: b });
+    if (b.blockBehind) {
+      obstacleBoxes.push({
+        x0: b.blockBehind.minX - pad,
+        x1: b.blockBehind.maxX + pad,
+        z0: b.blockBehind.minZ - pad,
+        z1: b.blockBehind.maxZ + pad,
+        block: null,
+      });
+    }
+  }
+
   // Build obstacle grid with clearance around every table/booth box
   const blocked = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) {
     const wz = minZ + r * step;
     for (let c = 0; c < cols; c++) {
       const wx = minX + c * step;
-      for (const b of obstacles) {
-        if (Math.abs(wx - b.x) <= b.w / 2 + pad && Math.abs(wz - b.z) <= b.d / 2 + pad) {
+      for (const box of obstacleBoxes) {
+        if (wx >= box.x0 && wx <= box.x1 && wz >= box.z0 && wz <= box.z1) {
           blocked[r * cols + c] = 1;
           break;
         }
@@ -152,9 +179,28 @@ function routeInHallWithObstacles(hallId, fromPt, toPt, obstacles, step = 1.5, p
     }
   }
 
+  // If a point sits on a wall booth table, project it directly onto its inward-facing hall aisle
+  // so even corner spaces (e.g. め-40, め-57, A-01, A-48) ALWAYS approach from the front aisle!
+  const projectWallFront = (pt) => {
+    for (const b of obstacles) {
+      if (b.kind !== 'wall') continue;
+      if (Math.abs(pt.x - b.x) <= b.w / 2 + pad && Math.abs(pt.z - b.z) <= b.d / 2 + pad) {
+        const face =
+          b.faceSide ||
+          (b.wallSide === 'S' ? 'N' : b.wallSide === 'N' ? 'S' : b.wallSide === 'E' ? 'W' : b.wallSide === 'W' ? 'E' : null);
+        if (face === 'N') return { x: pt.x, z: b.z - b.d / 2 - pad - step * 0.8 };
+        if (face === 'S') return { x: pt.x, z: b.z + b.d / 2 + pad + step * 0.8 };
+        if (face === 'W') return { x: b.x - b.w / 2 - pad - step * 0.8, z: pt.z };
+        if (face === 'E') return { x: b.x + b.w / 2 + pad + step * 0.8, z: pt.z };
+      }
+    }
+    return pt;
+  };
+
   // Snap a point (which may sit inside a booth/table center) to the nearest open aisle cell!
   const snapFree = (pt) => {
-    const g = toGrid(pt.x, pt.z);
+    const anchor = projectWallFront(pt);
+    const g = toGrid(anchor.x, anchor.z);
     if (!blocked[g.r * cols + g.c]) return g;
     let best = g;
     let bestD = Infinity;
@@ -167,7 +213,7 @@ function routeInHallWithObstacles(hallId, fromPt, toPt, obstacles, step = 1.5, p
           if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
           if (blocked[nr * cols + nc]) continue;
           const w = toWorld(nc, nr);
-          const d = Math.hypot(w.x - pt.x, w.z - pt.z);
+          const d = Math.hypot(w.x - anchor.x, w.z - anchor.z);
           if (d < bestD) {
             bestD = d;
             best = { c: nc, r: nr };

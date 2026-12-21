@@ -373,7 +373,7 @@ export const HALLS = [
       2: ['コスプレ (Cosplay写真集/服装纸型/摄影器材)', 'VTuber (バーチャルYouTuber)'],
       3: ['創作(少女)', '創作(少年)', '学漫 (高校/大学漫研)'],
     },
-    notes: '西展示栋1F东侧，官方平面为南北双排纵列（前排 へ–む、后排 つ–ふ、东侧壁摊 め，20/62–65空位）。馆外东侧坡道设佐川急便搬出点，中庭侧设 CELSYS 画材与饮料贩售。',
+    notes: '西展示栋1F东侧，官方平面为南北双排纵列（前排 へ–む、后排 つ–ふ）及外周壁摊 め01–73（前墙01–15 / 东外墙16–39 / 后墙40–57 / 中庭侧58–61·66–73；20与62–65空位）。馆外东侧坡道设佐川急便搬出点，中庭侧设 CELSYS 画材与饮料贩售。',
   },
   {
     id: 'west2',
@@ -399,7 +399,7 @@ export const HALLS = [
       2: ['VTuber (Hololive / 彩虹社 / 虚拟主播)', 'コスプレ (Cosplay写真/同人)'],
       3: ['ギャルゲー (美少女游戏: Leaf/Key/âge/柚子社/八月社/A社/ケロQ/对魔忍/BanG Dream!/D4DJ/IDOLY PRIDE/电音部)', '学漫', '創作(少年)'],
     },
-    notes: '西展示栋1F西侧，官方平面为南北双排纵列（前排 い–か、后排 き–ち、西侧壁摊 あ；2日目无「き」区，あ16–21/35/62–65空位）。前西角设黑猫ヤマト快递收件点。',
+    notes: '西展示栋1F西侧，官方平面为南北双排纵列（前排 い–か、后排 き–ち）及外周壁摊 あ01–73（前墙01–15 / 西外墙16–39 / 后墙40–57 / 中庭侧58–61·66–73；2日目无「き」区，あ16–21/35/62–65空位）。前西角设黑猫ヤマト快递收件点。',
   },
 
   // ======================== WEST 3-4 + ROOFTOP (CORPORATE / COSPLAY, 4F) ========================
@@ -899,12 +899,16 @@ function buildC109CircleBlocks() {
 
   // Helper to push an island or wall block
   const addBlock = (opts) => {
+    const kind = opts.kind || 'island';
     blocks.push({
-      id: `${opts.hallId}_${opts.code}`,
+      id: kind === 'wall' ? `${opts.hallId}_${opts.code}_${opts.minSpace}_${opts.maxSpace}` : `${opts.hallId}_${opts.code}`,
       hallId: opts.hallId,
       code: opts.code,
       label: opts.label || opts.code,
-      kind: opts.kind || 'island', // 'wall' | 'island' | 'shutter'
+      kind, // 'wall' | 'island' | 'shutter'
+      wallSide: opts.wallSide || null, // Exterior hall wall behind this wall block: 'N' | 'S' | 'E' | 'W'
+      faceSide: opts.faceSide || null, // Explicit inward aisle face for interior wall dividers: 'N' | 'S' | 'E' | 'W'
+      blockBehind: opts.blockBehind || null, // Optional { minX, maxX, minZ, maxZ } interior cutout blocked behind wall
       floor: '1F',
       x: opts.x,
       z: opts.z,
@@ -926,20 +930,40 @@ function buildC109CircleBlocks() {
     });
   };
 
-  // ==================== 1. EAST 1, 2, 3 (Katakana ア + イ〜ユ) ====================
-  // East 1 (X: 235..325, Z: 20..110): Wall ア01-39 along South bay wall (Z ≈ 105), Islands イ〜シ (11 cols)
+  // ==================== 1. EAST 1, 2, 3 (Katakana ア + イ〜ユ · Official Perimeter Walls from C109AppealEnclosure.pdf P3!) ====================
+  // East 1 (X: 235..325, Z: 20..110):
+  //  - Outer West Wall ア01-22 (01 near Galleria -Z -> 22 near Bay +Z)
+  //  - South/Bay Wall ア23-39 (23 at West -X -> 39 at East +X)
+  //  - Islands イ〜シ (11 cols)
   addBlock({
     hallId: 'east1',
     code: 'ア',
-    label: 'ア (01–39 壁)',
+    label: 'ア (01–22 西壁)',
     kind: 'wall',
-    x: 280,
-    z: 104,
-    w: 82,
-    d: 5.5,
+    wallSide: 'W',
+    x: 237.5,
+    z: 64,
+    w: 4.0,
+    d: 68,
     minSpace: 1,
+    maxSpace: 22,
+    spaceAxis: 'z',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'east1',
+    code: 'ア',
+    label: 'ア (23–39 南壁)',
+    kind: 'wall',
+    wallSide: 'S',
+    x: 282,
+    z: 105.5,
+    w: 76,
+    d: 4.5,
+    minSpace: 23,
     maxSpace: 39,
     spaceAxis: 'x',
+    reverseNumbers: false,
   });
   const e1Islands = [
     { c: 'イ', max: 52, absent: [3] }, // Day 3 has no イ block!
@@ -955,15 +979,15 @@ function buildC109CircleBlocks() {
     { c: 'シ', max: 60 },
   ];
   e1Islands.forEach((b, idx) => {
-    const x = 243 + idx * 7.4;
+    const x = 246.5 + idx * 7.2;
     addBlock({
       hallId: 'east1',
       code: b.c,
       kind: 'island',
       x,
-      z: 60,
-      w: 4.0,
-      d: 64,
+      z: 62,
+      w: 3.8,
+      d: 62,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
@@ -971,19 +995,21 @@ function buildC109CircleBlocks() {
     });
   });
 
-  // East 2 (X: 335..425, Z: 20..110): Wall ア40-56, Islands ス〜ハ (14 cols)
+  // East 2 (X: 335..425, Z: 20..110): South/Bay Wall ア40-56, Islands ス〜ハ (14 cols)
   addBlock({
     hallId: 'east2',
     code: 'ア',
-    label: 'ア (40–56 壁)',
+    label: 'ア (40–56 南壁)',
     kind: 'wall',
+    wallSide: 'S',
     x: 380,
-    z: 104,
-    w: 82,
-    d: 5.5,
+    z: 105.5,
+    w: 80,
+    d: 4.5,
     minSpace: 40,
     maxSpace: 56,
     spaceAxis: 'x',
+    reverseNumbers: false,
   });
   const e2Islands = [
     { c: 'ス', max: 48 },
@@ -1008,28 +1034,48 @@ function buildC109CircleBlocks() {
       code: b.c,
       kind: 'island',
       x,
-      z: 60,
+      z: 62,
       w: 3.4,
-      d: b.max === 48 ? 54 : 64,
+      d: b.max === 48 ? 52 : 62,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
     });
   });
 
-  // East 3 (X: 435..525, Z: 20..110): Wall ア57-95 (89-92 empty), Islands ヒ〜ユ (11 cols)
+  // East 3 (X: 435..525, Z: 20..110):
+  //  - South/Bay Wall ア57-73 (57 at West -X -> 73 at East +X)
+  //  - Outer East Wall ア74-95 (74 at Bay +Z -> 95 near Galleria -Z; 89-92 empty)
+  //  - Islands ヒ〜ユ (11 cols)
   addBlock({
     hallId: 'east3',
     code: 'ア',
-    label: 'ア (57–95 壁)',
+    label: 'ア (57–73 南壁)',
     kind: 'wall',
-    x: 480,
-    z: 104,
-    w: 82,
-    d: 5.5,
+    wallSide: 'S',
+    x: 478,
+    z: 105.5,
+    w: 76,
+    d: 4.5,
     minSpace: 57,
-    maxSpace: 95,
+    maxSpace: 73,
     spaceAxis: 'x',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'east3',
+    code: 'ア',
+    label: 'ア (74–95 东壁)',
+    kind: 'wall',
+    wallSide: 'E',
+    x: 522.5,
+    z: 64,
+    w: 4.0,
+    d: 68,
+    minSpace: 74,
+    maxSpace: 95,
+    spaceAxis: 'z',
+    reverseNumbers: true,
     emptySpaces: '89–92空位',
   });
   const e3Islands = [
@@ -1046,47 +1092,81 @@ function buildC109CircleBlocks() {
     { c: 'ユ', max: 52 },
   ];
   e3Islands.forEach((b, idx) => {
-    const x = 443 + idx * 7.4;
+    const x = 441.5 + idx * 7.2;
     addBlock({
       hallId: 'east3',
       code: b.c,
       kind: 'island',
       x,
-      z: 60,
-      w: 4.0,
-      d: 64,
+      z: 62,
+      w: 3.8,
+      d: 62,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
     });
   });
 
-  // ==================== 2. EAST 7 (Uppercase A–W — Official 2-Tier Layout from C109CtlgNotes.pdf P12!) ====================
+  // ==================== 2. EAST 7 (Uppercase A–W · Official 3-Wall Perimeter + 2-Tier Layout from C109AppealEnclosure.pdf P4!) ====================
   // East 7 (X: 575..693, Z: -114..-16):
-  //  - Outer Wall A (01–48) along North/Bay edge
-  //  - South Tier (near Link Space, Z ≈ -37): W V U T S R Q P O N (10 cols from -X to +X, N shortest at diagonal corner!)
-  //  - North Tier (deeper inside, Z ≈ -81): M L K J I H G F E D C B (12 cols from -X to +X)
+  //  - East Wall A01–18 (01 near Link Space +Z -> 18 near B/North -Z)
+  //  - North Wall A19–34 (19 above F at +X -> 34 above M at -X)
+  //  - West Wall A35–48 (35 beside upper W at -Z -> 48 near Link Space +Z, clear of e7_entry_w at x=585, z=-20)
+  //  - South Tier (near Link Space): W V U T S R Q P O N
+  //  - North Tier (deeper north): M L K J I H G F E D C B
   addBlock({
     hallId: 'east7',
     code: 'A',
-    label: 'A (01–48 壁)',
+    label: 'A (01–18 东壁)',
     kind: 'wall',
-    x: 634,
-    z: -109,
-    w: 104,
-    d: 5.0,
+    wallSide: 'E',
+    x: 688.5,
+    z: -42,
+    w: 4.5,
+    d: 44,
     minSpace: 1,
-    maxSpace: 48,
+    maxSpace: 18,
+    spaceAxis: 'z',
+    reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'east7',
+    code: 'A',
+    label: 'A (19–34 北壁)',
+    kind: 'wall',
+    wallSide: 'N',
+    x: 618,
+    z: -110.0,
+    w: 68,
+    d: 4.5,
+    minSpace: 19,
+    maxSpace: 34,
     spaceAxis: 'x',
+    reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'east7',
+    code: 'A',
+    label: 'A (35–48 西壁)',
+    kind: 'wall',
+    wallSide: 'W',
+    x: 578.5,
+    z: -38,
+    w: 4.2,
+    d: 30,
+    minSpace: 35,
+    maxSpace: 48,
+    spaceAxis: 'z',
+    reverseNumbers: false,
   });
   const e7SouthTier = [
-    { c: 'W', max: 48, d: 28 }, { c: 'V', max: 48, d: 28 }, { c: 'U', max: 48, d: 28 },
-    { c: 'T', max: 48, d: 28 }, { c: 'S', max: 46, d: 28 }, { c: 'R', max: 46, d: 28 },
-    { c: 'Q', max: 46, d: 28 }, { c: 'P', max: 24, d: 24 },
-    { c: 'O', max: 24, d: 22, absent: [3] }, { c: 'N', max: 12, d: 14, absent: [3] },
+    { c: 'W', max: 48, d: 26 }, { c: 'V', max: 48, d: 26 }, { c: 'U', max: 48, d: 26 },
+    { c: 'T', max: 48, d: 26 }, { c: 'S', max: 46, d: 26 }, { c: 'R', max: 46, d: 26 },
+    { c: 'Q', max: 46, d: 26 }, { c: 'P', max: 24, d: 22 },
+    { c: 'O', max: 24, d: 20, absent: [3] }, { c: 'N', max: 12, d: 12, absent: [3] },
   ];
   e7SouthTier.forEach((b, idx) => {
-    const x = 584 + idx * 9.5;
+    const x = 587.5 + idx * 8.6;
     const zCenter = -51 + b.d / 2; // Flush with central cross-aisle at Z = -55!
     addBlock({
       hallId: 'east7',
@@ -1094,7 +1174,7 @@ function buildC109CircleBlocks() {
       kind: 'island',
       x,
       z: zCenter,
-      w: 4.2,
+      w: 4.0,
       d: b.d,
       minSpace: 1,
       maxSpace: b.max,
@@ -1108,53 +1188,120 @@ function buildC109CircleBlocks() {
     { c: 'E', max: 48 }, { c: 'D', max: 48 }, { c: 'C', max: 48 }, { c: 'B', max: 48 },
   ];
   e7NorthTier.forEach((b, idx) => {
-    const x = 583.5 + idx * 9.1;
+    const x = 587 + idx * 8.5;
     addBlock({
       hallId: 'east7',
       code: b.c,
       kind: 'island',
       x,
       z: -80,
-      w: 4.2,
-      d: 36,
+      w: 4.0,
+      d: 35,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
     });
   });
 
-  // ==================== 3. WEST 1 (Hiragana つ〜め — Official 2-Tier Vertical Columns from C109CtlgNotes.pdf P14!) ====================
+  // ==================== 3. WEST 1 (Hiragana つ〜め · Official 5-Segment Perimeter Wall from C109AppealEnclosure.pdf P5!) ====================
   // West 1 (X: 38..106, Z: 90..220):
-  //  - Wall め01-73 along outer East wall (X ≈ 101.5)
-  //  - Front Tier (near Atrium/Entrance, Z ≈ 119): へ ほ ま み む (5 vertical cols)
-  //  - Back Tier (deeper toward Bay, Z ≈ 187): つ て と な に ぬ (short behind Atrium) + ね の は ひ ふ (full depth)
+  //  - Front/North Wall め01–15 (01 near へ at -X -> 15 near む at +X)
+  //  - Outer East Wall め16–39 (16 near front -Z -> 39 near back +Z; 20 empty)
+  //  - Back/South/Bay Wall め40–57 (40 behind ふ at +X -> 57 behind つ at -X)
+  //  - Mid-Atrium Toilet Divider め58–61 (58 at -X -> 61 at +X, facing +Z toward つ–と)
+  //  - Front Atrium/West Wall め66–73 (66 near entrance +Z -> 73 near front -Z; 62–65 empty; clear of w1_entry at z=145!)
   addBlock({
     hallId: 'west1',
     code: 'め',
-    label: 'め (01–73 壁)',
+    label: 'め (01–15 前壁)',
     kind: 'wall',
-    x: 101.5,
-    z: 155,
-    w: 5.0,
-    d: 118,
+    wallSide: 'N',
+    x: 70,
+    z: 93.5,
+    w: 46,
+    d: 4.0,
     minSpace: 1,
+    maxSpace: 15,
+    spaceAxis: 'x',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'west1',
+    code: 'め',
+    label: 'め (16–39 东壁)',
+    kind: 'wall',
+    wallSide: 'E',
+    x: 102.5,
+    z: 154,
+    w: 4.2,
+    d: 104,
+    minSpace: 16,
+    maxSpace: 39,
+    spaceAxis: 'z',
+    reverseNumbers: false,
+    emptySpaces: '20空位',
+  });
+  addBlock({
+    hallId: 'west1',
+    code: 'め',
+    label: 'め (40–57 后壁)',
+    kind: 'wall',
+    wallSide: 'S',
+    x: 72,
+    z: 216.5,
+    w: 56,
+    d: 4.2,
+    minSpace: 40,
+    maxSpace: 57,
+    spaceAxis: 'x',
+    reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'west1',
+    code: 'め',
+    label: 'め (58–61 中庭壁)',
+    kind: 'wall',
+    faceSide: 'S',
+    blockBehind: { minX: 38, maxX: 62, minZ: 153, maxZ: 167.3 },
+    x: 52,
+    z: 165.5,
+    w: 15,
+    d: 3.6,
+    minSpace: 58,
+    maxSpace: 61,
+    spaceAxis: 'x',
+    reverseNumbers: false,
+    emptySpaces: '62–65空位',
+  });
+  addBlock({
+    hallId: 'west1',
+    code: 'め',
+    label: 'め (66–73 西壁)',
+    kind: 'wall',
+    wallSide: 'W',
+    x: 40.5,
+    z: 118,
+    w: 3.8,
+    d: 34,
+    minSpace: 66,
     maxSpace: 73,
     spaceAxis: 'z',
-    emptySpaces: '20 / 62–65空位',
+    reverseNumbers: true,
+    emptySpaces: '62–65空位',
   });
   const w1FrontTier = [
     { c: 'へ', max: 52 }, { c: 'ほ', max: 52 }, { c: 'ま', max: 52 }, { c: 'み', max: 52 }, { c: 'む', max: 52 },
   ];
   w1FrontTier.forEach((b, idx) => {
-    const x = 47.5 + idx * 11.2;
+    const x = 49.5 + idx * 10.2;
     addBlock({
       hallId: 'west1',
       code: b.c,
       kind: 'island',
       x,
-      z: 119,
-      w: 4.6,
-      d: 44,
+      z: 123,
+      w: 4.2,
+      d: 38,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
@@ -1166,17 +1313,17 @@ function buildC109CircleBlocks() {
     { c: 'ね', max: 52 }, { c: 'の', max: 52 }, { c: 'は', max: 52 }, { c: 'ひ', max: 52 }, { c: 'ふ', max: 52 },
   ];
   w1BackTier.forEach((b, idx) => {
-    const x = 43.2 + idx * 5.2;
+    const x = 45.5 + idx * 4.8;
     const isShort = b.max <= 28;
-    const depth = isShort ? 36 : 52;
-    const zCenter = isShort ? 194 : 186;
+    const depth = isShort ? 30 : 46;
+    const zCenter = isShort ? 190 : 182;
     addBlock({
       hallId: 'west1',
       code: b.c,
       kind: 'island',
       x,
       z: zCenter,
-      w: 2.8,
+      w: 2.6,
       d: depth,
       minSpace: 1,
       maxSpace: b.max,
@@ -1184,38 +1331,105 @@ function buildC109CircleBlocks() {
     });
   });
 
-  // ==================== 4. WEST 2 (Hiragana あ〜ち — Official 2-Tier Vertical Columns from C109CtlgNotes.pdf P14!) ====================
-  // West 2 (X: -90..-22, Z: 90..220):
-  //  - Wall あ01-73 along outer West wall (X ≈ -85.5)
-  //  - Front Tier (near Atrium/Entrance, Z ≈ 119): い う え お か (5 vertical cols)
-  //  - Back Tier (deeper toward Bay/South, Z ≈ 187): き く け こ さ (full depth) + し す せ そ た ち (short behind Atrium)
+  // ==================== 4. WEST 2 (Hiragana あ〜ち · Official 5-Segment Perimeter Wall from C109AppealEnclosure.pdf P5!) ====================
+  // West 2 (X: -90..-22, Z: 90..220 — mirror of West 1):
+  //  - Front/North Wall あ01–15 (01 near か at +X -> 15 near い at -X)
+  //  - Outer West Wall あ16–39 (16 near front -Z -> 39 near back +Z; 16–21 & 35 empty)
+  //  - Back/South/Bay Wall あ40–57 (40 behind き at -X -> 57 behind ち at +X)
+  //  - Mid-Atrium Toilet Divider あ58–61 (58 at +X -> 61 at -X, facing +Z toward そ–ち)
+  //  - Front Atrium/East Wall あ66–73 (66 near entrance +Z -> 73 near front -Z; 62–65 empty; clear of w2_entry at z=145!)
   addBlock({
     hallId: 'west2',
     code: 'あ',
-    label: 'あ (01–73 壁)',
+    label: 'あ (01–15 前壁)',
     kind: 'wall',
-    x: -85.5,
-    z: 155,
-    w: 5.0,
-    d: 118,
+    wallSide: 'N',
+    x: -56,
+    z: 93.5,
+    w: 46,
+    d: 4.0,
     minSpace: 1,
+    maxSpace: 15,
+    spaceAxis: 'x',
+    reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'west2',
+    code: 'あ',
+    label: 'あ (16–39 西壁)',
+    kind: 'wall',
+    wallSide: 'W',
+    x: -86.5,
+    z: 154,
+    w: 4.2,
+    d: 104,
+    minSpace: 16,
+    maxSpace: 39,
+    spaceAxis: 'z',
+    reverseNumbers: false,
+    emptySpaces: '16–21 / 35空位',
+  });
+  addBlock({
+    hallId: 'west2',
+    code: 'あ',
+    label: 'あ (40–57 后壁)',
+    kind: 'wall',
+    wallSide: 'S',
+    x: -56,
+    z: 216.5,
+    w: 56,
+    d: 4.2,
+    minSpace: 40,
+    maxSpace: 57,
+    spaceAxis: 'x',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'west2',
+    code: 'あ',
+    label: 'あ (58–61 中庭壁)',
+    kind: 'wall',
+    faceSide: 'S',
+    blockBehind: { minX: -46, maxX: -22, minZ: 153, maxZ: 167.3 },
+    x: -36,
+    z: 165.5,
+    w: 15,
+    d: 3.6,
+    minSpace: 58,
+    maxSpace: 61,
+    spaceAxis: 'x',
+    reverseNumbers: true,
+    emptySpaces: '62–65空位',
+  });
+  addBlock({
+    hallId: 'west2',
+    code: 'あ',
+    label: 'あ (66–73 东壁)',
+    kind: 'wall',
+    wallSide: 'E',
+    x: -24.5,
+    z: 118,
+    w: 3.8,
+    d: 34,
+    minSpace: 66,
     maxSpace: 73,
     spaceAxis: 'z',
-    emptySpaces: '16–21 / 35 / 62–65空位',
+    reverseNumbers: true,
+    emptySpaces: '62–65空位',
   });
   const w2FrontTier = [
     { c: 'い', max: 52 }, { c: 'う', max: 52 }, { c: 'え', max: 52 }, { c: 'お', max: 52 }, { c: 'か', max: 52 },
   ];
   w2FrontTier.forEach((b, idx) => {
-    const x = -76.3 + idx * 11.2;
+    const x = -76.3 + idx * 10.2;
     addBlock({
       hallId: 'west2',
       code: b.c,
       kind: 'island',
       x,
-      z: 119,
-      w: 4.6,
-      d: 44,
+      z: 123,
+      w: 4.2,
+      d: 38,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'z',
@@ -1228,17 +1442,17 @@ function buildC109CircleBlocks() {
     { c: 'せ', max: 28 }, { c: 'そ', max: 28 }, { c: 'た', max: 28 }, { c: 'ち', max: 28 },
   ];
   w2BackTier.forEach((b, idx) => {
-    const x = -79.2 + idx * 5.2;
+    const x = -77.5 + idx * 4.8;
     const isShort = b.max <= 28;
-    const depth = isShort ? 36 : 52;
-    const zCenter = isShort ? 194 : 186;
+    const depth = isShort ? 30 : 46;
+    const zCenter = isShort ? 190 : 182;
     addBlock({
       hallId: 'west2',
       code: b.c,
       kind: 'island',
       x,
       z: zCenter,
-      w: 2.8,
+      w: 2.6,
       d: depth,
       minSpace: 1,
       maxSpace: b.max,
@@ -1247,21 +1461,55 @@ function buildC109CircleBlocks() {
     });
   });
 
-  // ==================== 5. SOUTH 1 (Lowercase a33–54, k–t — Monotonic South->North from C109CtlgNotes.pdf P14!) ====================
-  // South 1 (X: -176..-104, Z: 162..234): Wall a33–54 along West outer wall (X ≈ -171), Islands k(south) -> t(north)
+  // ==================== 5. SOUTH 1 (Lowercase a33–54, k–t · Official 3-Wall Perimeter from C109AppealEnclosure.pdf P5!) ====================
+  // South 1 (X: -176..-104, Z: 162..234):
+  //  - Outer West Wall a33–44 (33 at South +Z -> 44 at North -Z)
+  //  - North Wall a45–50 (45 at West -X -> 50 at East +X)
+  //  - East Wall a51–54 (51 at North -Z near escalator -> 54 at South +Z near l; clear of s1_entry at z=202!)
   addBlock({
     hallId: 'south1',
     code: 'a',
-    label: 'a (33–54 壁)',
+    label: 'a (33–44 西壁)',
     kind: 'wall',
-    x: -171,
-    z: 198,
-    w: 5.5,
-    d: 64,
+    wallSide: 'W',
+    x: -172.5,
+    z: 199,
+    w: 4.2,
+    d: 58,
     minSpace: 33,
-    maxSpace: 54,
+    maxSpace: 44,
     spaceAxis: 'z',
     reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'south1',
+    code: 'a',
+    label: 'a (45–50 北壁)',
+    kind: 'wall',
+    wallSide: 'N',
+    x: -124,
+    z: 165.5,
+    w: 24,
+    d: 4.0,
+    minSpace: 45,
+    maxSpace: 50,
+    spaceAxis: 'x',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'south1',
+    code: 'a',
+    label: 'a (51–54 东壁)',
+    kind: 'wall',
+    wallSide: 'E',
+    x: -107.5,
+    z: 218,
+    w: 4.0,
+    d: 14,
+    minSpace: 51,
+    maxSpace: 54,
+    spaceAxis: 'z',
+    reverseNumbers: false,
   });
   const s1Islands = [
     { c: 'k', max: 46 }, { c: 'l', max: 46 }, { c: 'm', max: 46 }, { c: 'n', max: 46 },
@@ -1269,33 +1517,67 @@ function buildC109CircleBlocks() {
     { c: 's', max: 44 }, { c: 't', max: 44 },
   ];
   s1Islands.forEach((b, idx) => {
-    const z = 227 - idx * 6.4; // k at Z=227 (adjacent to South 2 j!), t at Z=169.4 (north end near West 2!)
+    const z = 228 - idx * 5.8; // k at Z=228 (adjacent to South 2 j!), t at Z=175.8 (north end clear of a45-50!)
     addBlock({
       hallId: 'south1',
       code: b.c,
       kind: 'island',
-      x: -136,
+      x: -139,
       z,
-      w: 50,
-      d: 3.6,
+      w: 44,
+      d: 3.3,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'x',
     });
   });
 
-  // ==================== 6. SOUTH 2 (Lowercase a01–32, b–j — Monotonic South->North from C109CtlgNotes.pdf P14!) ====================
-  // South 2 (X: -176..-104, Z: 238..310): Wall a01–32 along West outer wall (X ≈ -171), Islands b(far south) -> j(north)
+  // ==================== 6. SOUTH 2 (Lowercase a01–32, b–j · Official 3-Wall Perimeter from C109AppealEnclosure.pdf P5!) ====================
+  // South 2 (X: -176..-104, Z: 238..310):
+  //  - East Wall a01–04 (01 at North -Z near escalator -> 04 at South +Z near b; clear of s2_entry at z=268!)
+  //  - South Wall a05–20 (05 at East +X -> 20 at West -X)
+  //  - Outer West Wall a21–32 (21 at South +Z -> 32 at North -Z)
   addBlock({
     hallId: 'south2',
     code: 'a',
-    label: 'a (01–32 壁)',
+    label: 'a (01–04 东壁)',
     kind: 'wall',
-    x: -171,
-    z: 274,
-    w: 5.5,
-    d: 64,
+    wallSide: 'E',
+    x: -107.5,
+    z: 292,
+    w: 4.0,
+    d: 16,
     minSpace: 1,
+    maxSpace: 4,
+    spaceAxis: 'z',
+    reverseNumbers: false,
+  });
+  addBlock({
+    hallId: 'south2',
+    code: 'a',
+    label: 'a (05–20 南壁)',
+    kind: 'wall',
+    wallSide: 'S',
+    x: -140,
+    z: 306.5,
+    w: 56,
+    d: 4.2,
+    minSpace: 5,
+    maxSpace: 20,
+    spaceAxis: 'x',
+    reverseNumbers: true,
+  });
+  addBlock({
+    hallId: 'south2',
+    code: 'a',
+    label: 'a (21–32 西壁)',
+    kind: 'wall',
+    wallSide: 'W',
+    x: -172.5,
+    z: 271,
+    w: 4.2,
+    d: 58,
+    minSpace: 21,
     maxSpace: 32,
     spaceAxis: 'z',
     reverseNumbers: true,
@@ -1306,15 +1588,15 @@ function buildC109CircleBlocks() {
     { c: 'h', max: 44 }, { c: 'i', max: 44 }, { c: 'j', max: 44 },
   ];
   s2Islands.forEach((b, idx) => {
-    const z = 302 - idx * 7.0; // b at Z=302 (south parking end), j at Z=246 (adjacent to South 1 k!)
+    const z = 297 - idx * 6.5; // b at Z=297 (clear of a05-20!), j at Z=245 (adjacent to South 1 k!)
     addBlock({
       hallId: 'south2',
       code: b.c,
       kind: 'island',
-      x: -136,
+      x: -139,
       z,
-      w: 50,
-      d: 3.8,
+      w: 44,
+      d: 3.5,
       minSpace: 1,
       maxSpace: b.max,
       spaceAxis: 'x',
@@ -1532,17 +1814,39 @@ export function getSpacePositionInBlock(block, spaceNum, abSide = '') {
   const span = Math.max(1, block.maxSpace - block.minSpace);
   const t = (clamped - block.minSpace) / span; // 0..1
   const norm = block.reverseNumbers ? 1 - t : t;
-  const sideOffset = abSide === 'a' ? -0.9 : abSide === 'b' ? 0.9 : 0;
+  const isWall = block.kind === 'wall';
 
   if (block.spaceAxis === 'x') {
+    const margin = Math.min(2, block.w * 0.14);
+    const usable = Math.max(1, block.w - margin * 2);
+    if (isWall) {
+      // On wall booths, a/b sit side-by-side ALONG the table (never perpendicular into the back wall!)
+      const halfOffset = (abSide === 'a' ? -0.35 : abSide === 'b' ? 0.35 : 0) * (block.reverseNumbers ? -1 : 1);
+      return {
+        x: block.x - block.w / 2 + margin + norm * usable + halfOffset,
+        z: block.z,
+      };
+    }
+    const sideOffset = abSide === 'a' ? -0.9 : abSide === 'b' ? 0.9 : 0;
     return {
-      x: block.x - block.w / 2 + 2 + norm * (block.w - 4),
+      x: block.x - block.w / 2 + margin + norm * usable,
       z: block.z + sideOffset,
     };
   }
+
+  const margin = Math.min(2, block.d * 0.14);
+  const usable = Math.max(1, block.d - margin * 2);
+  if (isWall) {
+    const halfOffset = (abSide === 'a' ? -0.35 : abSide === 'b' ? 0.35 : 0) * (block.reverseNumbers ? -1 : 1);
+    return {
+      x: block.x,
+      z: block.z - block.d / 2 + margin + norm * usable + halfOffset,
+    };
+  }
+  const sideOffset = abSide === 'a' ? -0.9 : abSide === 'b' ? 0.9 : 0;
   return {
     x: block.x + sideOffset,
-    z: block.z - block.d / 2 + 2 + norm * (block.d - 4),
+    z: block.z - block.d / 2 + margin + norm * usable,
   };
 }
 
@@ -1554,11 +1858,15 @@ export function inferSpaceAtPointInBlock(block, x, z) {
   let norm = 0.5;
   let side = 'a';
   if (block.spaceAxis === 'x') {
-    norm = (x - (block.x - block.w / 2 + 2)) / Math.max(1, block.w - 4);
-    side = z <= block.z ? 'a' : 'b';
+    const margin = Math.min(2, block.w * 0.14);
+    const usable = Math.max(1, block.w - margin * 2);
+    norm = (x - (block.x - block.w / 2 + margin)) / usable;
+    side = block.kind === 'wall' ? 'ab' : (z <= block.z ? 'a' : 'b');
   } else {
-    norm = (z - (block.z - block.d / 2 + 2)) / Math.max(1, block.d - 4);
-    side = x <= block.x ? 'a' : 'b';
+    const margin = Math.min(2, block.d * 0.14);
+    const usable = Math.max(1, block.d - margin * 2);
+    norm = (z - (block.z - block.d / 2 + margin)) / usable;
+    side = block.kind === 'wall' ? 'ab' : (x <= block.x ? 'a' : 'b');
   }
   norm = Math.max(0, Math.min(1, norm));
   const t = block.reverseNumbers ? 1 - norm : norm;

@@ -694,9 +694,20 @@ class C109App {
     });
     document.getElementById('btn-pin-space').addEventListener('click', () => {
       if (!this.inspectedItem || this.inspectedItem.kind !== 'booth') return;
-      const block = this.inspectedItem.data;
+      let block = this.inspectedItem.data;
       const num = parseInt(this.el.inspSpaceNum.value, 10);
       const ab = this.el.inspSpaceAb.value;
+      // If user enters a wall space number belonging to another wall segment of the same block/hall, switch cleanly!
+      if (Number.isFinite(num) && (num < block.minSpace || num > block.maxSpace)) {
+        const sibling = CIRCLE_BLOCKS.find(
+          (b) => b.hallId === block.hallId && b.code === block.code && num >= b.minSpace && num <= b.maxSpace
+        );
+        if (sibling) {
+          block = sibling;
+          this.inspectedItem.data = sibling;
+          this.scene3d.highlightBooth(sibling.id);
+        }
+      }
       const pos = getSpacePositionInBlock(block, num, ab);
       const hall = HALL_BY_ID[block.hallId];
       const codeStr = `${hall.name} ${block.code}-${String(num).padStart(2, '0')}${ab}`;
@@ -1550,8 +1561,11 @@ class C109App {
       this.el.inspTitle.textContent = `${hall.name} · 「${booth.code}」区`;
       this.el.inspSub.textContent = `${hall.jpName} · ${booth.kind === 'wall' ? '壁摊位 (大手区)' : '岛摊位'} · 编号 ${booth.minSpace}–${booth.maxSpace}`;
       const genres = (hall.genres[this.currentDay] || []).map((g) => `<span class="insp-genre-pill">${g}</span>`).join('');
-      const blockCirclesDay = getKnownCirclesForBlock(booth.hallId, booth.code, this.currentDay);
-      const blockCirclesAny = blockCirclesDay.length > 0 ? blockCirclesDay : getKnownCirclesForBlock(booth.hallId, booth.code, null);
+      const inSegment = (c) => c.spaceNum >= booth.minSpace && c.spaceNum <= booth.maxSpace;
+      const blockCirclesDay = getKnownCirclesForBlock(booth.hallId, booth.code, this.currentDay).filter(inSegment);
+      const blockCirclesAny = blockCirclesDay.length > 0
+        ? blockCirclesDay
+        : getKnownCirclesForBlock(booth.hallId, booth.code, null).filter(inSegment);
       let blockCirclesHtml = '';
       if (blockCirclesAny.length > 0) {
         const isOtherDay = blockCirclesDay.length === 0;
