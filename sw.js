@@ -3,7 +3,7 @@
  * Pre-caches all app assets (including bundled Three.js) so the app works
  * smoothly inside Tokyo Big Sight even when mobile networks are congested!
  */
-const CACHE_NAME = 'c109-bigsight-3d-v24';
+const CACHE_NAME = 'c109-bigsight-3d-v25';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './vendor/OrbitControls.js',
   './js/venue-data.js',
   './js/circle-catalog.js',
+  './js/corp-freebies.js',
   './js/pathfinder.js',
   './js/pdr.js',
   './js/scene3d.js',

@@ -83,7 +83,7 @@
           id="search-input"
           type="text"
           autocomplete="off"
-          placeholder="搜摊位/社团/作者/企业/设施：東A-36ab、藤真拓哉、萌姫連合、绝区零、Yostar"
+          placeholder="搜摊位/免费无料/社团/企业/设施：暖宝宝、购物袋、東A-36ab、Yostar"
         />
         <button id="btn-clear-search" class="clear-btn hidden" title="清除">✕</button>
       </div>
@@ -109,6 +109,43 @@
           <span class="badge-warn">东4–6 改修闭馆</span>
         </div>
         <div id="hall-cards" class="hall-cards"></div>
+      </div>
+
+      <!-- Corporate Booth Freebies (No-Purchase Giveaways) Drawer -->
+      <div class="section-block">
+        <details id="corp-freebies-drawer" class="guide-drawer freebie-drawer">
+          <summary class="guide-summary">
+            <span>🎁 企业摊免费无料速查</span>
+            <small id="freebie-drawer-summary">4F · 42社 · 零消费</small>
+          </summary>
+          <div class="guide-body freebie-drawer-body">
+            <div class="freebie-note" id="freebie-drawer-note"></div>
+            <div class="freebie-toolbar">
+              <button id="btn-freebie-highlight" class="freebie-hl-btn" title="在 3D 地图 4F 仅高亮显示免费无料展位">✨ 3D 地图高亮免费摊</button>
+            </div>
+            <div class="freebie-pills" id="freebie-hall-pills">
+              <button data-hall="ALL" class="active">全4F (42)</button>
+              <button data-hall="west3">西3 (11)</button>
+              <button data-hall="west4">西4 (11)</button>
+              <button data-hall="south3">南3 (9)</button>
+              <button data-hall="south4">南4 (11)</button>
+            </div>
+            <div class="freebie-pills tier-pills" id="freebie-tier-pills">
+              <button data-tier="ALL" class="active">全部条件</button>
+              <button data-tier="easy">🟢 直接领</button>
+              <button data-tier="task">🔵 关注/互动</button>
+              <button data-tier="tba">⚪ 待公布</button>
+            </div>
+            <input
+              id="freebie-filter-input"
+              class="circle-filter-input freebie-filter-input"
+              type="text"
+              autocomplete="off"
+              placeholder="搜物品/摊位/条件：暖宝宝、购物袋、贴纸、抽奖、关注X…"
+            />
+            <div id="freebie-list" class="freebie-list"></div>
+          </div>
+        </details>
       </div>
 
       <!-- Imported Verified Doujin Circle Catalog Drawer -->
@@ -417,6 +454,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(3日目)</span>
+    <span><i style="background:#f59e0b;border:1px solid #fef08a"></i>4F企业免费无料</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
