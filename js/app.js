@@ -32,6 +32,13 @@ import {
   getKnownCirclesAtSpace,
   searchKnownCircles,
 } from './circle-catalog.js';
+import {
+  CORP_FREEBIES,
+  CORP_FREEBIES_META,
+  getCorpFreebieByCode,
+  getCorpFreebiesByHall,
+  searchCorpFreebies,
+} from './corp-freebies.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
@@ -86,6 +93,9 @@ class C109App {
     this.showAllGates = false;
     this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
     this.circleCatalogZone = 'ALL';
+    this.freebieHall = 'ALL';
+    this.freebieTier = 'ALL';
+    this.freebieHighlight = false;
 
     this._cacheDom();
     this._initScene();
@@ -93,6 +103,7 @@ class C109App {
     this._renderOfficialGuide();
     this._bindUI();
     this._applyDayUI(1);
+    this._renderCorpFreebies();
     this._renderCircleCatalog();
     this._renderChecklist();
     this._refreshTrafficUI();
@@ -119,6 +130,14 @@ class C109App {
       dayMetaLine: document.getElementById('day-meta-line'),
       hallListDayTag: document.getElementById('hall-list-day-tag'),
       hallCards: document.getElementById('hall-cards'),
+      corpFreebiesDrawer: document.getElementById('corp-freebies-drawer'),
+      freebieDrawerSummary: document.getElementById('freebie-drawer-summary'),
+      freebieDrawerNote: document.getElementById('freebie-drawer-note'),
+      btnFreebieHighlight: document.getElementById('btn-freebie-highlight'),
+      freebieHallPills: document.getElementById('freebie-hall-pills'),
+      freebieTierPills: document.getElementById('freebie-tier-pills'),
+      freebieFilterInput: document.getElementById('freebie-filter-input'),
+      freebieList: document.getElementById('freebie-list'),
       circleCatalogDrawer: document.getElementById('circle-catalog-drawer'),
       circleCatalogSummary: document.getElementById('circle-catalog-summary'),
       circleCatalogNote: document.getElementById('circle-catalog-note'),
@@ -291,6 +310,94 @@ class C109App {
       .replace(/"/g, '&quot;');
   }
 
+  _syncFreebie3DHighlight() {
+    if (!this.scene3d) return;
+    const mode = !this.freebieHighlight
+      ? 'off'
+      : this.freebieTier === 'ALL'
+        ? 'all'
+        : this.freebieTier;
+    this.scene3d.setFreebieHighlightMode(mode);
+    if (this.el.btnFreebieHighlight) {
+      this.el.btnFreebieHighlight.classList.toggle('active', this.freebieHighlight);
+      const tierTxt =
+        this.freebieTier === 'easy'
+          ? '直接领'
+          : this.freebieTier === 'task'
+            ? '关注/互动'
+            : this.freebieTier === 'tba'
+              ? '待公布'
+              : '全部免费摊';
+      this.el.btnFreebieHighlight.textContent = this.freebieHighlight
+        ? `✨ 已在 3D 地图高亮：${tierTxt}（点此恢复）`
+        : '✨ 3D 地图高亮免费摊';
+    }
+  }
+
+  _renderCorpFreebies() {
+    const listEl = this.el.freebieList;
+    if (!listEl) return;
+
+    const easyCount = CORP_FREEBIES.filter((f) => f.tier === 'easy').length;
+    if (this.el.freebieDrawerSummary) {
+      this.el.freebieDrawerSummary.textContent = `4F · ${CORP_FREEBIES.length}社 · 直接领${easyCount}`;
+    }
+    if (this.el.freebieDrawerNote) {
+      this.el.freebieDrawerNote.innerHTML = `${this._escHtml(CORP_FREEBIES_META.note)}（汇总截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
+    }
+
+    const q = (this.el.freebieFilterInput?.value || '').trim();
+    let rows = q ? searchCorpFreebies(q) : [...CORP_FREEBIES];
+    if (this.freebieHall !== 'ALL') {
+      rows = rows.filter((f) => f.hallId === this.freebieHall);
+    }
+    if (this.freebieTier !== 'ALL') {
+      rows = rows.filter((f) => f.tier === this.freebieTier);
+    }
+
+    listEl.innerHTML = '';
+    if (rows.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:11.5px;padding:12px 0">当前筛选下暂无免费无料展位</div>`;
+      return;
+    }
+
+    for (const fb of rows) {
+      const shortHall = fb.hallName.replace(/\s*\(.*\)/g, '');
+      const row = document.createElement('div');
+      row.className = 'freebie-row';
+      const firstCond = fb.items[0]?.condition || '';
+      const condSummary = fb.preAction || (firstCond.length > 36 ? `${firstCond.slice(0, 35)}…` : firstCond);
+      row.innerHTML = `
+        <span class="freebie-code-pill ${fb.tier}">${this._escHtml(shortHall)}<br/>${this._escHtml(fb.code)}</span>
+        <div class="freebie-row-main">
+          <div class="freebie-row-head">
+            <strong>${this._escHtml(fb.name)}</strong>
+            <span class="freebie-tier-tag" style="background:${fb.tierColor}">${this._escHtml(fb.tierLabel)}</span>
+          </div>
+          <div class="freebie-row-items">🎁 ${this._escHtml(fb.summary)}</div>
+          <div class="freebie-row-cond">${this._escHtml(condSummary)}</div>
+        </div>
+        <button class="circle-star-btn" title="加入巡礼清单">⭐</button>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.circle-star-btn')) return;
+        this._ensureFloorVisible('4F');
+        this.inspectBooth(fb.corpObj);
+        this.scene3d.focusPoint(fb.x, fb.z, '4F', 48);
+        this.el.sidebar.classList.remove('open');
+      });
+      row.querySelector('.circle-star-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const note = `🎁 免费无料：${fb.summary}${fb.preAction ? `（${fb.preAction}）` : ''}`;
+        this._addChecklistItem(`${shortHall} No.${fb.code} ${fb.name}`, note);
+        const btn = e.currentTarget;
+        btn.textContent = '✓';
+        setTimeout(() => { btn.textContent = '⭐'; }, 900);
+      });
+      listEl.appendChild(row);
+    }
+  }
+
   _renderCircleCatalog() {
     const listEl = this.el.circleCatalogList;
     if (!listEl) return;
@@ -377,6 +484,47 @@ class C109App {
         this._applyDayUI(day);
       });
     });
+
+    // Corporate Freebies (No-Purchase Giveaways) Drawer Filters & 3D Highlight Toggle
+    if (this.el.btnFreebieHighlight) {
+      this.el.btnFreebieHighlight.addEventListener('click', () => {
+        this.freebieHighlight = !this.freebieHighlight;
+        if (this.freebieHighlight) {
+          this._setFloorView('4F');
+        }
+        this._syncFreebie3DHighlight();
+      });
+    }
+    if (this.el.freebieHallPills) {
+      this.el.freebieHallPills.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.freebieHall = btn.dataset.hall || 'ALL';
+          this.el.freebieHallPills.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this._renderCorpFreebies();
+          if (this.freebieHall !== 'ALL') {
+            this._ensureFloorVisible('4F');
+            this.scene3d.focusHall(this.freebieHall);
+          }
+        });
+      });
+    }
+    if (this.el.freebieTierPills) {
+      this.el.freebieTierPills.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.freebieTier = btn.dataset.tier || 'ALL';
+          this.el.freebieTierPills.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this._renderCorpFreebies();
+          if (this.freebieHighlight) this._syncFreebie3DHighlight();
+        });
+      });
+    }
+    if (this.el.freebieFilterInput) {
+      this.el.freebieFilterInput.addEventListener('input', () => this._renderCorpFreebies());
+    }
 
     // Imported Circle Catalog Drawer Filters
     if (this.el.circleCatalogPills) {
@@ -1087,16 +1235,20 @@ class C109App {
       };
     }
 
-    // 4. Corporate name / IP / desc / area substring search
-    const corpHit = CORPORATE_BOOTHS.find(
-      (c) =>
+    // 4. Corporate name / IP / desc / area / freebie item substring search
+    const corpHit = CORPORATE_BOOTHS.find((c) => {
+      const fb = getCorpFreebieByCode(c.code);
+      return (
         c.name.toLowerCase().includes(qLower) ||
         c.ip.toLowerCase().includes(qLower) ||
         (c.desc && c.desc.toLowerCase().includes(qLower)) ||
-        (c.area && c.area.toLowerCase().includes(qLower))
-    );
+        (c.area && c.area.toLowerCase().includes(qLower)) ||
+        (fb && fb._searchBlob.includes(qLower))
+      );
+    });
     if (corpHit) {
       const hall = HALL_BY_ID[corpHit.hallId];
+      const fb = getCorpFreebieByCode(corpHit.code);
       return {
         kind: 'booth',
         booth: { ...corpHit, boothType: 'corporate' },
@@ -1105,7 +1257,7 @@ class C109App {
         floor: corpHit.floor,
         hallId: corpHit.hallId,
         label: `${hall.name} No.${corpHit.code} ${corpHit.name}`,
-        subtitle: corpHit.ip,
+        subtitle: fb ? `🎁 ${fb.summary}` : corpHit.ip,
       };
     }
 
@@ -1230,21 +1382,23 @@ class C109App {
       });
     }
 
-    // Corporate matches (search code, official JP name, bilingual IP, official pamphlet desc, and Girls Area)
+    // Corporate matches (search code, official JP name, bilingual IP, official pamphlet desc, Girls Area, and freebie items!)
     for (const c of CORPORATE_BOOTHS) {
+      const fb = getCorpFreebieByCode(c.code);
       if (
         c.code.includes(q) ||
         c.name.toLowerCase().includes(qLower) ||
         c.ip.toLowerCase().includes(qLower) ||
         (c.desc && c.desc.toLowerCase().includes(qLower)) ||
-        (c.area && (c.area.toLowerCase().includes(qLower) || qLower.includes('女性')))
+        (c.area && (c.area.toLowerCase().includes(qLower) || qLower.includes('女性'))) ||
+        (fb && fb._searchBlob.includes(qLower))
       ) {
         const h = HALL_BY_ID[c.hallId];
         results.push({
-          title: `No.${c.code} ${c.name}`,
-          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F) · ${c.ip}`,
-          tag: c.area ? 'Girls' : '企业',
-          color: c.area ? '#db2777' : '#d97706',
+          title: `${fb ? '🎁 ' : ''}No.${c.code} ${c.name}`,
+          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F)${fb ? ` · 免费：${fb.summary}` : ` · ${c.ip}`}`,
+          tag: fb ? `无料·${fb.tierLabel}` : c.area ? 'Girls' : '企业',
+          color: fb ? fb.tierColor : c.area ? '#db2777' : '#d97706',
           onClick: () => {
             this._ensureFloorVisible('4F');
             this.inspectBooth({ ...c, boothType: 'corporate' });
@@ -1403,7 +1557,8 @@ class C109App {
       const b = info.booth;
       const h = HALL_BY_ID[b.hallId];
       if (b.boothType === 'corporate') {
-        html = `<strong>No.${b.code} ${b.name}</strong><br/>${h.name} (4F) · ${b.ip}`;
+        const fb = getCorpFreebieByCode(b.code);
+        html = `<strong>${fb ? '🎁 ' : ''}No.${b.code} ${b.name}</strong><br/>${h.name} (4F) · ${b.ip}${fb ? `<br/><span style="color:#fde047">🎁 免费无料(${fb.tierLabel})：${this._escHtml(fb.summary)}</span>` : ''}`;
       } else {
         html = `<strong>${h.name} · ${b.code}区</strong> (${b.kind === 'wall' ? '壁摊' : '岛摊'})<br/>桌号：${b.minSpace}–${b.maxSpace} · 点击查看/导航`;
       }
@@ -1447,8 +1602,26 @@ class C109App {
     this.el.inspSub.textContent = `面积约 ${hall.area.toLocaleString()}㎡ · 区段：${hall.blockRange}`;
     const hallCirclesDay = getKnownCirclesForDay(this.currentDay, hall.id);
     const hallCirclesAll = KNOWN_CIRCLES.filter((c) => c.hallId === hall.id);
+    const hallFreebies = hall.type === 'corporate' ? getCorpFreebiesByHall(hall.id) : [];
     let circleExtraHtml = '';
-    if (hallCirclesDay.length > 0) {
+    if (hallFreebies.length > 0) {
+      circleExtraHtml = `
+        <div class="insp-circle-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong>🎁 本馆免费无料 (${hallFreebies.length}社 · 无需消费)</strong>
+            <button class="link-btn" id="btn-open-freebie-drawer" data-hall="${hall.id}">展开速查 ↗</button>
+          </div>
+          <div class="insp-circle-chips">
+            ${hallFreebies
+              .map(
+                (f) =>
+                  `<button class="insp-freebie-chip ${f.tier === 'easy' ? 'easy' : ''}" data-fcode="${f.code}">No.${f.code} ${this._escHtml(f.name.slice(0, 12))}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    } else if (hallCirclesDay.length > 0) {
       const featured = hallCirclesDay.slice(0, 12);
       circleExtraHtml = `
         <div class="insp-circle-section">
@@ -1494,6 +1667,33 @@ class C109App {
         }
       });
     });
+    const openFreebieBtn = this.el.inspBody.querySelector('#btn-open-freebie-drawer');
+    if (openFreebieBtn && this.el.corpFreebiesDrawer) {
+      openFreebieBtn.addEventListener('click', () => {
+        const hId = openFreebieBtn.dataset.hall || 'ALL';
+        this.freebieHall = hId;
+        if (this.el.freebieHallPills) {
+          this.el.freebieHallPills.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.hall === hId);
+          });
+        }
+        this._renderCorpFreebies();
+        this._switchTab('explore');
+        this.el.corpFreebiesDrawer.open = true;
+        this.el.sidebar.classList.add('open');
+        this.el.corpFreebiesDrawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+    this.el.inspBody.querySelectorAll('.insp-freebie-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fb = getCorpFreebieByCode(btn.dataset.fcode);
+        if (fb && fb.corpObj) {
+          this._ensureFloorVisible('4F');
+          this.inspectBooth(fb.corpObj);
+          this.scene3d.focusPoint(fb.x, fb.z, '4F', 48);
+        }
+      });
+    });
     const openDrawerBtn = this.el.inspBody.querySelector('#btn-open-circle-drawer');
     if (openDrawerBtn && this.el.circleCatalogDrawer) {
       openDrawerBtn.addEventListener('click', () => {
@@ -1520,6 +1720,7 @@ class C109App {
     this.scene3d.highlightBooth(booth.id);
 
     const isCorp = booth.boothType === 'corporate';
+    const corpFreebie = isCorp ? getCorpFreebieByCode(booth.code) : null;
     const baseTarget = {
       x: booth.x,
       z: booth.z,
@@ -1532,29 +1733,51 @@ class C109App {
       kind: 'booth',
       data: booth,
       navTarget: baseTarget,
-      saveNote: isCorp ? booth.ip : (hall.genres[this.currentDay] || [])[0] || '',
+      saveNote: isCorp
+        ? (corpFreebie ? `🎁 免费无料：${corpFreebie.summary}` : booth.ip)
+        : (hall.genres[this.currentDay] || [])[0] || '',
     };
 
     this.el.inspBadge.textContent = isCorp
-      ? `4F ${booth.area ? `${booth.area} · ` : '企业摊 · '}${hall.name}`
+      ? `4F ${corpFreebie ? `🎁 免费无料(${corpFreebie.tierLabel}) · ` : booth.area ? `${booth.area} · ` : '企业摊 · '}${hall.name}`
       : `1F 社团区 · ${hall.name}`;
-    this.el.inspBadge.style.background = isCorp ? (booth.area ? '#db2777' : '#d97706') : hall.color;
+    this.el.inspBadge.style.background = isCorp
+      ? (corpFreebie ? corpFreebie.tierColor : booth.area ? '#db2777' : '#d97706')
+      : hall.color;
 
     if (isCorp) {
       this.el.inspTitle.textContent = `No.${booth.code} · ${booth.name}`;
       this.el.inspSub.textContent = `${hall.jpName}${booth.area ? ` · ${booth.area}` : ''} (4F) · 1–2日目至17:00 / 3日目至16:00`;
+      const freebieHtml = corpFreebie
+        ? `
+          <div class="insp-freebie-box">
+            <div class="insp-freebie-head">
+              <span>🎁 免费无料（无需消费 · ${this._escHtml(corpFreebie.tierLabel)}）</span>
+              <a class="insp-ext-link" href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px;padding:1px 6px">来源 ↗</a>
+            </div>
+            <ul class="insp-freebie-list">
+              ${corpFreebie.items
+                .map(
+                  (it) => `<li><strong>${it.easy ? '🟢 ' : '🔵 '}${this._escHtml(it.item)}</strong><small>条件：${this._escHtml(it.condition)}</small></li>`
+                )
+                .join('')}
+            </ul>
+          </div>
+        `
+        : '';
       this.el.inspBody.innerHTML = `
+        ${freebieHtml}
         <div><strong>主要出展作品 / 关键词：</strong>${booth.ip}</div>
         ${booth.desc ? `<div><strong>官方册子参展说明：</strong>${booth.desc}</div>` : ''}
-        <div style="color:var(--text-muted);font-size:11px">数据依据 C109 官方企业摊位册子（11月20日時点 · 共127社），4F 展位可点「分层展开」或「4F」查看。</div>
+        <div style="color:var(--text-muted);font-size:11px">数据依据 C109 官方企业摊位册子${corpFreebie ? ` 及免费无料汇总（截至 ${CORP_FREEBIES_META.updatedAt}）` : '（11月20日時点 · 共127社）'}，限量发完即止。</div>
       `;
       this.el.inspSpacePicker.classList.add('hidden');
       this.scene3d.showTargetPin({
         x: booth.x,
         z: booth.z,
         floor: booth.floor,
-        title: `No.${booth.code} ${booth.name}`,
-        subtitle: `${hall.name}${booth.area ? ` · ${booth.area}` : ''} (4F)`,
+        title: `${corpFreebie ? '🎁 ' : ''}No.${booth.code} ${booth.name}`,
+        subtitle: corpFreebie ? `免费：${corpFreebie.summary}` : `${hall.name}${booth.area ? ` · ${booth.area}` : ''} (4F)`,
       });
     } else {
       const absent = booth.absentDays && booth.absentDays.includes(this.currentDay);
@@ -2106,19 +2329,21 @@ class C109App {
     }
 
     for (const c of CORPORATE_BOOTHS) {
+      const fb = getCorpFreebieByCode(c.code);
       if (
         c.code.includes(q) ||
         c.name.toLowerCase().includes(qLower) ||
         c.ip.toLowerCase().includes(qLower) ||
         (c.desc && c.desc.toLowerCase().includes(qLower)) ||
-        (c.area && c.area.toLowerCase().includes(qLower))
+        (c.area && c.area.toLowerCase().includes(qLower)) ||
+        (fb && fb._searchBlob.includes(qLower))
       ) {
         const h = HALL_BY_ID[c.hallId];
         items.push({
-          title: `No.${c.code} ${c.name}`,
-          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F) · ${c.ip}`,
-          tag: '4F',
-          color: c.area ? '#db2777' : '#d97706',
+          title: `${fb ? '🎁 ' : ''}No.${c.code} ${c.name}`,
+          sub: `${h.name}${c.area ? ` · ${c.area}` : ''} (4F)${fb ? ` · 免费：${fb.summary}` : ` · ${c.ip}`}`,
+          tag: fb ? '🎁4F' : '4F',
+          color: fb ? fb.tierColor : c.area ? '#db2777' : '#d97706',
           resolved: {
             kind: 'booth',
             booth: { ...c, boothType: 'corporate' },
@@ -2127,7 +2352,7 @@ class C109App {
             floor: c.floor,
             hallId: c.hallId,
             label: `${h.name} No.${c.code} ${c.name}`,
-            subtitle: c.ip,
+            subtitle: fb ? `🎁 ${fb.summary}` : c.ip,
           },
         });
       }
@@ -2364,9 +2589,10 @@ class C109App {
           const tiles = document.createElement('div');
           tiles.className = 'loc-tiles wide';
           for (const c of list) {
+            const fb = getCorpFreebieByCode(c.code);
             const btn = document.createElement('button');
             btn.className = 'loc-tile wide-card';
-            btn.innerHTML = `<strong>No.${c.code} ${c.name}</strong><small>${c.area ? '🌸 Girls Area · ' : ''}${c.ip.slice(0, 26)}</small>`;
+            btn.innerHTML = `<strong>${fb ? '🎁 ' : ''}No.${c.code} ${c.name}</strong><small>${fb ? `免费(${fb.tierLabel}) · ${fb.summary.slice(0, 20)}` : `${c.area ? '🌸 Girls Area · ' : ''}${c.ip.slice(0, 26)}`}</small>`;
             btn.addEventListener('click', () => {
               grid.querySelectorAll('.loc-tile').forEach((t) => t.classList.remove('selected'));
               btn.classList.add('selected');

@@ -21,6 +21,7 @@ import {
   NAV_EDGES,
 } from './venue-data.js';
 import { KNOWN_CIRCLES } from './circle-catalog.js';
+import { CORP_FREEBIES, CORP_FREEBIE_BY_CODE } from './corp-freebies.js';
 
 export class BigSightScene3D {
   constructor(container, callbacks = {}) {
@@ -98,6 +99,8 @@ export class BigSightScene3D {
     this.hallVisuals = new Map();
     this.boothVisuals = new Map();
     this.knownCircleVisuals = [];
+    this.corpFreebieVisuals = [];
+    this.freebieHighlightMode = 'off'; // 'off' | 'all' | 'easy' | 'task' | 'tba'
     this.gateVisuals = new Map();
     this.showAllGates = false;
     this._tmpGatePos = new THREE.Vector3();
@@ -119,6 +122,7 @@ export class BigSightScene3D {
     this._buildHalls();
     this._buildBooths();
     this._buildKnownCircles();
+    this._buildCorpFreebieMarkers();
     this._buildLandmarks();
     this._buildAccessGates();
     this._buildEyeLevelLandmarks();
@@ -1513,6 +1517,136 @@ export class BigSightScene3D {
   }
 
   /**
+   * Build 3D Gift-Box roof beacons on every 4F Corporate Booth offering FREE (no-purchase) giveaways.
+   * Color-coded by tier: emerald = direct pickup, sky = follow/SNS/minigame, slate = TBA.
+   */
+  _buildCorpFreebieMarkers() {
+    if (!CORP_FREEBIES || CORP_FREEBIES.length === 0) return;
+    const baseGeo = new THREE.CylinderGeometry(0.85, 1.05, 0.24, 12);
+    const boxGeo = new THREE.BoxGeometry(1.45, 1.32, 1.45);
+    const ribAGeo = new THREE.BoxGeometry(1.52, 1.38, 0.28);
+    const ribBGeo = new THREE.BoxGeometry(0.28, 1.38, 1.52);
+    const bowGeo = new THREE.OctahedronGeometry(0.42);
+    const hitGeo = new THREE.SphereGeometry(2.3, 8, 8);
+
+    const tierMats = {
+      easy: {
+        base: new THREE.MeshStandardMaterial({ color: '#047857', roughness: 0.35 }),
+        box: new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.45, roughness: 0.25 }),
+        ribbon: new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.4, roughness: 0.2 }),
+      },
+      task: {
+        base: new THREE.MeshStandardMaterial({ color: '#0369a1', roughness: 0.35 }),
+        box: new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.25 }),
+        ribbon: new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#d97706', emissiveIntensity: 0.35, roughness: 0.2 }),
+      },
+      tba: {
+        base: new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.4 }),
+        box: new THREE.MeshStandardMaterial({ color: '#94a3b8', emissive: '#64748b', emissiveIntensity: 0.28, roughness: 0.3 }),
+        ribbon: new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#d97706', emissiveIntensity: 0.25, roughness: 0.25 }),
+      },
+    };
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    CORP_FREEBIES.forEach((fb, idx) => {
+      const corp = fb.corpObj;
+      if (!corp) return;
+      const parent = this.floorGroups[corp.floor || '4F'];
+      if (!parent) return;
+
+      const footprint = corp.w * corp.d;
+      const isCompact = footprint < 24;
+      const roofY = footprint >= 110 ? 5.2 : isCompact ? 3.2 : 4.2;
+      const tm = tierMats[fb.tier] || tierMats.tba;
+
+      const grp = new THREE.Group();
+      grp.position.set(corp.x, roofY, corp.z);
+
+      const base = new THREE.Mesh(baseGeo, tm.base);
+      base.position.y = 0.12;
+      grp.add(base);
+
+      const gift = new THREE.Group();
+      gift.position.y = 1.45;
+      const box = new THREE.Mesh(boxGeo, tm.box);
+      gift.add(box);
+      gift.add(new THREE.Mesh(ribAGeo, tm.ribbon));
+      gift.add(new THREE.Mesh(ribBGeo, tm.ribbon));
+      const bow = new THREE.Mesh(bowGeo, tm.ribbon);
+      bow.position.y = 0.88;
+      gift.add(bow);
+      grp.add(gift);
+
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.y = 1.45;
+      hit.userData = { kind: 'booth', boothId: corp.id, booth: corp };
+      grp.add(hit);
+      this.interactableMeshes.push(hit);
+
+      parent.add(grp);
+      this.corpFreebieVisuals.push({
+        group: grp,
+        gift,
+        freebie: fb,
+        phase: idx * 0.37,
+      });
+    });
+  }
+
+  /**
+   * Toggle 3D 4F Corporate Freebie Highlight Filter ('off' | 'all' | 'easy' | 'task' | 'tba')
+   */
+  setFreebieHighlightMode(mode = 'off') {
+    this.freebieHighlightMode = mode || 'off';
+    const active = this.freebieHighlightMode !== 'off';
+
+    for (const [id, entry] of this.boothVisuals.entries()) {
+      if (!entry.booth || entry.booth.boothType !== 'corporate') continue;
+      const fb = CORP_FREEBIE_BY_CODE[entry.booth.code];
+      const matched = !!fb && (this.freebieHighlightMode === 'all' || fb.tier === this.freebieHighlightMode);
+      const isSelected = id === this.selectedBoothId;
+
+      for (const m of entry.highlightMats || []) {
+        if (!active) {
+          m.transparent = false;
+          m.opacity = 1.0;
+          if (!isSelected) {
+            m.emissive.set('#000000');
+            m.emissiveIntensity = 0;
+          }
+        } else if (matched) {
+          m.transparent = false;
+          m.opacity = 1.0;
+          if (!isSelected) {
+            m.emissive.set(fb.tier === 'easy' ? '#10b981' : '#f59e0b');
+            m.emissiveIntensity = 0.24;
+          }
+        } else {
+          m.transparent = true;
+          m.opacity = 0.22;
+          if (!isSelected) {
+            m.emissive.set('#000000');
+            m.emissiveIntensity = 0;
+          }
+        }
+        m.needsUpdate = true;
+      }
+    }
+
+    for (const entry of this.corpFreebieVisuals) {
+      if (!active) {
+        entry.group.visible = true;
+        entry.group.scale.setScalar(1);
+      } else {
+        const matched =
+          this.freebieHighlightMode === 'all' || entry.freebie.tier === this.freebieHighlightMode;
+        entry.group.visible = matched;
+        entry.group.scale.setScalar(matched ? 1.32 : 1);
+      }
+    }
+  }
+
+  /**
    * Iconic Big Spheres (赤/灰/青 大玉) and Station/Landmark Markers
    */
   _buildLandmarks() {
@@ -2328,9 +2462,19 @@ export class BigSightScene3D {
     // Restore previous
     if (this.selectedBoothId && this.boothVisuals.has(this.selectedBoothId)) {
       const prev = this.boothVisuals.get(this.selectedBoothId);
+      const fb = prev.booth?.boothType === 'corporate' ? CORP_FREEBIE_BY_CODE[prev.booth.code] : null;
+      const keepFreebieGlow =
+        this.freebieHighlightMode !== 'off' &&
+        !!fb &&
+        (this.freebieHighlightMode === 'all' || fb.tier === this.freebieHighlightMode);
       for (const m of prev.highlightMats || []) {
-        m.emissive.set('#000000');
-        m.emissiveIntensity = 0;
+        if (keepFreebieGlow) {
+          m.emissive.set(fb.tier === 'easy' ? '#10b981' : '#f59e0b');
+          m.emissiveIntensity = 0.24;
+        } else {
+          m.emissive.set('#000000');
+          m.emissiveIntensity = 0;
+        }
       }
     }
     this.selectedBoothId = boothId;
@@ -3115,6 +3259,13 @@ export class BigSightScene3D {
         if (!entry.group.visible) continue;
         entry.gem.rotation.y = t * 1.6 + entry.phase;
         entry.gem.position.y = 1.45 + Math.sin(t * 2.6 + entry.phase) * 0.16;
+      }
+    }
+    if (this.corpFreebieVisuals.length > 0) {
+      for (const entry of this.corpFreebieVisuals) {
+        if (!entry.group.visible) continue;
+        entry.gift.rotation.y = t * 1.35 + entry.phase;
+        entry.gift.position.y = 1.45 + Math.sin(t * 2.4 + entry.phase) * 0.22;
       }
     }
 
