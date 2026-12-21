@@ -367,6 +367,8 @@ class C109App {
       row.className = 'freebie-row';
       const firstCond = fb.items[0]?.condition || '';
       const condSummary = fb.preAction || (firstCond.length > 36 ? `${firstCond.slice(0, 35)}…` : firstCond);
+      const itemCode = `${shortHall} No.${fb.code} ${fb.name}`;
+      const isSaved = this._isInChecklist(itemCode);
       row.innerHTML = `
         <span class="freebie-code-pill ${fb.tier}">${this._escHtml(shortHall)}<br/>${this._escHtml(fb.code)}</span>
         <div class="freebie-row-main">
@@ -377,7 +379,7 @@ class C109App {
           <div class="freebie-row-items">🎁 ${this._escHtml(fb.summary)}</div>
           <div class="freebie-row-cond">${this._escHtml(condSummary)}</div>
         </div>
-        <button class="circle-star-btn" title="加入巡礼清单">⭐</button>
+        <button class="circle-star-btn ${isSaved ? 'saved' : ''}" data-chk-code="${this._escHtml(itemCode)}" title="${isSaved ? '已在巡礼清单（点击取消收藏）' : '加入巡礼清单'}">${isSaved ? '★' : '☆'}</button>
       `;
       row.addEventListener('click', (e) => {
         if (e.target.closest('.circle-star-btn')) return;
@@ -389,10 +391,7 @@ class C109App {
       row.querySelector('.circle-star-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         const note = `🎁 免费无料：${fb.summary}${fb.preAction ? `（${fb.preAction}）` : ''}`;
-        this._addChecklistItem(`${shortHall} No.${fb.code} ${fb.name}`, note);
-        const btn = e.currentTarget;
-        btn.textContent = '✓';
-        setTimeout(() => { btn.textContent = '⭐'; }, 900);
+        this._toggleChecklistItem(itemCode, note);
       });
       listEl.appendChild(row);
     }
@@ -434,13 +433,14 @@ class C109App {
       const titleText = c.circleName && c.author
         ? `${c.circleName} · ${c.author}`
         : c.displayName;
+      const isSaved = this._isInChecklist(c.fullCode);
       row.innerHTML = `
         <span class="circle-space-pill ${c.isWall ? 'wall' : ''}">${this._escHtml(c.spaceCode)}</span>
         <div class="circle-row-main">
           <strong>${this._escHtml(titleText)}</strong>
           <small>${this._escHtml(c.desc || `${c.day}日目 ${c.fullCode}`)}</small>
         </div>
-        <button class="circle-star-btn" title="加入巡礼清单">⭐</button>
+        <button class="circle-star-btn ${isSaved ? 'saved' : ''}" data-chk-code="${this._escHtml(c.fullCode)}" title="${isSaved ? '已在巡礼清单（点击取消收藏）' : '加入巡礼清单'}">${isSaved ? '★' : '☆'}</button>
       `;
       row.addEventListener('click', (e) => {
         if (e.target.closest('.circle-star-btn')) return;
@@ -451,10 +451,7 @@ class C109App {
       row.querySelector('.circle-star-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         const note = `${c.displayName}${c.desc ? ` · ${c.desc}` : ''}`;
-        this._addChecklistItem(c.fullCode, note);
-        const btn = e.currentTarget;
-        btn.textContent = '✓';
-        setTimeout(() => { btn.textContent = '⭐'; }, 900);
+        this._toggleChecklistItem(c.fullCode, note);
       });
       listEl.appendChild(row);
     }
@@ -879,6 +876,7 @@ class C109App {
         subtitle: `${hall.jpName} · 1F 社团桌位`,
       });
       this.scene3d.focusPoint(pos.x, pos.z, block.floor, 42);
+      this._syncInspectorSaveBtn();
     });
 
     document.getElementById('btn-insp-nav').addEventListener('click', () => {
@@ -900,8 +898,8 @@ class C109App {
     document.getElementById('btn-insp-save').addEventListener('click', () => {
       if (!this.inspectedItem) return;
       const t = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
-      this._addChecklistItem(t.label, this.inspectedItem.saveNote || '');
-      this._switchTab('list');
+      if (!t) return;
+      this._toggleChecklistItem(t.label, this.inspectedItem.saveNote || '');
     });
 
     // Comiket Traffic / Access Gate Restrictions Controls
@@ -1713,6 +1711,7 @@ class C109App {
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
+    this._syncInspectorSaveBtn();
   }
 
   inspectBooth(booth, presetSpace = null, presetAb = 'a') {
@@ -1843,6 +1842,7 @@ class C109App {
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
+    this._syncInspectorSaveBtn();
   }
 
   inspectCircle(circle) {
@@ -1906,6 +1906,7 @@ class C109App {
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
+    this._syncInspectorSaveBtn();
   }
 
   inspectLandmark(lm) {
@@ -1940,6 +1941,7 @@ class C109App {
     this.el.inspGateControls.classList.add('hidden');
     this.el.inspActions.classList.remove('hidden');
     this.el.inspector.classList.remove('hidden');
+    this._syncInspectorSaveBtn();
   }
 
   // ==================== COMIKET ACCESS GATES & TRAFFIC CONTROL ====================
@@ -4283,10 +4285,79 @@ class C109App {
 
   // ==================== PERSONAL BOOTH CHECKLIST ====================
 
+  _normalizeChecklistKey(rawCode) {
+    const clean = String(rawCode || '').normalize('NFKC').trim();
+    if (!clean) return '';
+    // 1. Circle space canonical key (e.g. "東1 ア-05a" === "东1馆 ア-05a")
+    const circleParsed = this._parseCircleQuery(clean);
+    if (circleParsed) {
+      if (circleParsed.kind === 'space') {
+        return `space:${circleParsed.hallId}:${circleParsed.booth.code}:${circleParsed.spaceNum}:${circleParsed.ab || ''}`;
+      }
+      if (circleParsed.booth) {
+        return `block:${circleParsed.hallId}:${circleParsed.booth.code}`;
+      }
+    }
+    // 2. Corporate booth canonical key (e.g. "1111" === "西3馆 No.1111 Yostar")
+    const corpMatch = clean.match(/(?:^|[^\d])(\d{3,4})(?:[^\d]|$)/);
+    if (corpMatch) {
+      const corp = CORPORATE_BOOTHS.find((c) => c.code === corpMatch[1]);
+      if (corp) return `corp:${corp.code}`;
+    }
+    return clean.toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  _findChecklistIndex(code) {
+    const key = this._normalizeChecklistKey(code);
+    if (!key) return -1;
+    return this.checklist.findIndex((item) => this._normalizeChecklistKey(item.code) === key);
+  }
+
+  _isInChecklist(code) {
+    return this._findChecklistIndex(code) !== -1;
+  }
+
+  _syncAllStarButtons() {
+    document.querySelectorAll('.circle-star-btn[data-chk-code]').forEach((btn) => {
+      const saved = this._isInChecklist(btn.dataset.chkCode);
+      btn.classList.toggle('saved', saved);
+      btn.textContent = saved ? '★' : '☆';
+      btn.title = saved ? '已在巡礼清单（点击取消收藏）' : '加入巡礼清单';
+    });
+    this._syncInspectorSaveBtn();
+  }
+
+  _syncInspectorSaveBtn() {
+    const btn = document.getElementById('btn-insp-save');
+    if (!btn) return;
+    const t = this.inspectedItem ? (this.inspectedItem.exactTarget || this.inspectedItem.navTarget) : null;
+    const saved = t ? this._isInChecklist(t.label) : false;
+    btn.classList.toggle('saved', saved);
+    btn.textContent = saved ? '★ 已收藏' : '☆ 收藏';
+    btn.title = saved ? '已在巡礼清单（再次点击取消收藏）' : '加入巡礼清单';
+  }
+
   _loadChecklist() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          // Auto-deduplicate any previously saved duplicate items cleanly
+          const seen = new Set();
+          const deduped = [];
+          for (const it of parsed) {
+            const k = this._normalizeChecklistKey(it?.code);
+            if (!k || seen.has(k)) continue;
+            seen.add(k);
+            deduped.push(it);
+          }
+          if (deduped.length !== parsed.length) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(deduped)); } catch (_) {}
+          }
+          return deduped;
+        }
+      }
     } catch (_) {}
     // Default helpful sample items for C109
     return [
@@ -4303,19 +4374,42 @@ class C109App {
   }
 
   _addChecklistItem(code, note = '') {
+    const idx = this._findChecklistIndex(code);
+    if (idx !== -1) {
+      // Already exists: never create a duplicate; enrich note if newly provided
+      if (note && !this.checklist[idx].note) {
+        this.checklist[idx].note = note;
+      }
+      this._saveChecklist();
+      this._renderChecklist();
+      return false;
+    }
     this.checklist.unshift({
-      id: `c_${Date.now()}`,
+      id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       code,
       note,
       done: false,
     });
     this._saveChecklist();
     this._renderChecklist();
+    return true;
+  }
+
+  _toggleChecklistItem(code, note = '') {
+    const idx = this._findChecklistIndex(code);
+    if (idx !== -1) {
+      this.checklist.splice(idx, 1);
+      this._saveChecklist();
+      this._renderChecklist();
+      return false;
+    }
+    return this._addChecklistItem(code, note);
   }
 
   _renderChecklist() {
     const remaining = this.checklist.filter((c) => !c.done).length;
     this.el.checklistCount.textContent = remaining;
+    this._syncAllStarButtons();
     const box = this.el.checklistItems;
     box.innerHTML = '';
 
