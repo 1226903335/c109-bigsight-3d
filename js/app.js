@@ -342,6 +342,14 @@ class C109App {
     if (this.el.freebieDrawerSummary) {
       this.el.freebieDrawerSummary.textContent = `4F · ${CORP_FREEBIES.length}社 · 直接领${easyCount}`;
     }
+    if (this.el.freebieHallPills) {
+      const hallLabels = { ALL: '全4F', west3: '西3', west4: '西4', south3: '南3', south4: '南4' };
+      this.el.freebieHallPills.querySelectorAll('button').forEach((btn) => {
+        const hId = btn.dataset.hall || 'ALL';
+        const cnt = hId === 'ALL' ? CORP_FREEBIES.length : CORP_FREEBIES.filter((f) => f.hallId === hId).length;
+        btn.textContent = `${hallLabels[hId] || hId} (${cnt})`;
+      });
+    }
     if (this.el.freebieDrawerNote) {
       this.el.freebieDrawerNote.innerHTML = `${this._escHtml(CORP_FREEBIES_META.note)}（汇总截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
     }

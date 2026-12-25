@@ -1,13 +1,13 @@
 /**
- * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (42 Booths)
+ * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (43 Booths)
  * Strictly filtered to FREE items requiring NO purchase (excludes paid-only purchase bonuses).
- * Source: https://akihabara-bc.jp/comiket-novelty-guide (as of 2026-12-20),
+ * Source: https://akihabara-bc.jp/comiket-novelty-guide (as of 2026-12-25 09:28 JST),
  * aligned to official C109_Kigyou_Booth_Pamphlet.pdf 4F hall assignments (West 3/4, South 3/4).
  */
 import { CORPORATE_BOOTHS, HALL_BY_ID } from './venue-data.js';
 
 export const CORP_FREEBIES_META = {
-  updatedAt: '2026-12-20',
+  updatedAt: '2026-12-25',
   sourceUrl: 'https://akihabara-bc.jp/comiket-novelty-guide',
   sourceLabel: 'AKIHABARA BASECAMP 无料汇总',
   note: '仅收录无需消费的免费配布/无料（已剔除消费满赠），均需持入场券/手环进场且限量发完即止；企业馆 12/29–30 至 17:00、12/31 至 16:00。',
@@ -52,18 +52,19 @@ const RAW_CORP_FREEBIES = [
     code: '1141',
     tier: 'easy',
     preAction: '',
-    summary: '《FX战士久留美》特制门挂牌',
+    summary: '《FX战士久留美》门挂牌 + 《世界顶尖的暗杀者》明信片',
     items: [
-      { item: '《FX战士久留美》「希望 or 绝望」特制门挂牌（多作品合发）', condition: '展位免费配布（具体时段待公布，发完即止）', easy: true },
+      { item: '《FX战士久留美》「希望 or 绝望」特制门挂牌（多作品合发）', condition: '展位免费配布（配布时段未公布，发完即止）', easy: true },
+      { item: 'TV 动画《世界顶尖的暗杀者转生为异世界贵族》明信片（多作品合发）', condition: '展位免费配布（配布时段未公布，发完即止，视现场情况可能变更/中止）', easy: true },
     ],
   },
   {
     code: '1151',
-    tier: 'tba',
-    preAction: '',
-    summary: '《明日方舟：终末地》限定无料（待公布）',
+    tier: 'task',
+    preAction: '带指定标签发帖领围巾',
+    summary: '《明日方舟：终末地》会场限定「暖暖围巾」',
     items: [
-      { item: '《明日方舟：终末地》无料ノベルティ（品目未公布）', condition: '官方已预告配布，具体品目与领取条件待后续公布', easy: false },
+      { item: '《明日方舟：终末地》会场限定「暖暖围巾（ポカポカマフラー）」', condition: '参加展位「ポカポカ企画」（12/29–30 10:30–16:40，12/31 10:30–15:40），带指定话题标签发帖即可领取（限量发完即止）', easy: false },
     ],
   },
   {
@@ -181,11 +182,15 @@ const RAW_CORP_FREEBIES = [
   },
   {
     code: '1361',
-    tier: 'tba',
-    preAction: '',
-    summary: '《白银之城》限定无料（待公布）',
+    tier: 'easy',
+    preAction: '直领刊物 · 关注发帖/UID/解谜领全套',
+    summary: '免费刊物 + 欢迎套装(纸袋/暖宝宝等) + 亚克力色纸/小册子 + 2027年历',
     items: [
-      { item: '限定无料ノベルティ（具体品目未公布）', condition: '官方已预告配布，详情待后续公布', easy: false },
+      { item: '「シルバニアオブザーバー」免费刊物', condition: '展位直接免费配布（发完即止）', easy: true },
+      { item: '「シルバニアへようこそ！」欢迎周边套装（纸袋 / 文件夹 / 贴式暖宝宝 / 角色资料 / 随机杯垫）', condition: '关注官方 X 并带 #白銀の城コミケ109 发帖（发完即止）', easy: false },
+      { item: '亚克力色纸 + Fami通《白银之城》上线纪念小册子', condition: '向工作人员出示游戏 UID 或现场下载游戏（发完即止）', easy: false },
+      { item: '冬 CM 限定「2027 年历」', condition: '参加展位解谜活动（发完即止）', easy: false },
+      { item: '【手渡会限定】亲笔签名杯垫（随机）', condition: '12/29（东云海）・12/31（えなこ）13:20–13:35 手渡会限定；当日 10:30 起在舞台区前领参加整理券（发完即止）', easy: false },
     ],
   },
   {
@@ -325,7 +330,7 @@ const RAW_CORP_FREEBIES = [
     ],
   },
 
-  // ==================== SOUTH 4 HALL (4F · 11 Booths) ====================
+  // ==================== SOUTH 4 HALL (4F · 12 Booths) ====================
   {
     code: '2411',
     tier: 'easy',
@@ -362,6 +367,16 @@ const RAW_CORP_FREEBIES = [
     summary: 'Phase Connect 无料（待公布）',
     items: [
       { item: '无料ノベルティ（具体品目未公布）', condition: '官方企业册子已公布配布，详情待公布', easy: false },
+    ],
+  },
+  {
+    code: '2432',
+    tier: 'easy',
+    preAction: '',
+    summary: '超大购物袋 + 成员手绘 NEXUS 非公认卡',
+    items: [
+      { item: '超大购物袋（デカショッパー）', condition: '展位到场观众全员直接免费配布（发完即止）', easy: true },
+      { item: '成员手绘 NEXUS 非公认卡（タレントの手描きのNEXUS非公認カード）', condition: '展位到场观众全员直接免费配布（发完即止）', easy: true },
     ],
   },
   {
@@ -424,12 +439,13 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2621',
     tier: 'easy',
-    preAction: '到舞台区直领邦布袋 · 发帖领明信片',
-    summary: '邦布手提袋 + 绝区零明信片 + 崩铁限定特典',
+    preAction: '直领帕姆大背包&邦布袋 · 拍展位发帖再领2款',
+    summary: '帕姆大背包 + 邦布手提袋 + 崩铁星轨车票卡 + 绝区零明信片',
     items: [
-      { item: '绝区零 邦布手提袋（ボンプバッグ）', condition: '到访舞台区即可免费领取（每人限 1 次，发完即止）', easy: true },
+      { item: '崩坏：星穹铁道「帕姆大背包（パムじゃぞ！BIGリュック）」', condition: '到访展位即可直接免费领取（每人限 1 件，发完即止）', easy: true },
+      { item: '崩坏：星穹铁道「可撕式星轨车票风卡片（引き剥がし式星軌チケット風カード）」', condition: '拍摄崩铁展示展位照，带 #スターレイルコミケ109 #群星と歩む軌跡 发 X（每人限 1 件，发完即止）', easy: false },
+      { item: '绝区零 邦布手提袋（ボンプバッグ）', condition: '到访舞台区即可直接免费领取（每人限 1 次，发完即止）', easy: true },
       { item: '绝区零 明信片', condition: '带指定话题标签 +「绝区零展位」照片发 SNS（每人限 1 次，发完即止）', easy: false },
-      { item: '崩坏：星穹铁道 会场限定特典', condition: '官方已公布有会场限定特典，具体内容与领取方式待后续公布', easy: false },
     ],
   },
 ];
