@@ -89,6 +89,22 @@
       </div>
       <div id="search-results" class="search-results hidden"></div>
 
+      <!-- Imported Personal Day Route Quick Launch Card -->
+      <div id="day-plan-quick-card" class="day-plan-quick-card hidden">
+        <div class="dpq-top">
+          <div>
+            <strong id="dpq-title">🗺️ 1日目（12/29 火）实战路径</strong>
+            <small id="dpq-sub">4F企业优先 · 14:15 えなこ · 17主摊+1备选</small>
+          </div>
+          <span id="dpq-progress" class="dpq-pill">0/21</span>
+        </div>
+        <div class="dpq-actions">
+          <button id="btn-dpq-toggle-3d" class="btn-primary compact">👁️ 3D全线已开</button>
+          <button id="btn-dpq-next" class="btn-secondary compact">🧭 去下一站</button>
+          <button id="btn-dpq-open-list" class="btn-secondary compact">📋 逐站路径</button>
+        </div>
+      </div>
+
       <!-- Quick Wing Camera Jumps -->
       <div class="section-block">
         <div class="section-head">快速视角定位</div>
@@ -159,10 +175,9 @@
             <div class="circle-catalog-note" id="circle-catalog-note"></div>
             <div class="circle-catalog-pills" id="circle-catalog-pills">
               <button data-zone="ALL" class="active">全部</button>
-              <button data-zone="WALL">壁摊 A</button>
-              <button data-zone="BG">B–G</button>
-              <button data-zone="HM">H–M</button>
-              <button data-zone="PW">P–W</button>
+              <button data-zone="DAY1">1日目路线</button>
+              <button data-zone="DAY3">3日目东7</button>
+              <button data-zone="WALL">壁摊</button>
             </div>
             <input
               id="circle-catalog-filter"
@@ -374,8 +389,42 @@
       </div>
     </section>
 
-    <!-- TAB 3: PERSONAL C109 BOOTH CHECKLIST -->
+    <!-- TAB 3: PERSONAL C109 BOOTH CHECKLIST & IMPORTED DAY ROUTE -->
     <section id="tab-list" class="tab-pane">
+      <!-- Imported Day Battle Route Plan -->
+      <div id="day-plan-panel" class="day-plan-panel hidden">
+        <div class="dp-header">
+          <div>
+            <strong id="dp-title">🗺️ 1日目（12/29 火）实战路径</strong>
+            <small id="dp-meta">4F企业 · 14:15 えなこ · 17主摊+1备选</small>
+          </div>
+          <span id="dp-progress-pill" class="dp-progress-pill">0/21</span>
+        </div>
+
+        <div class="dp-metrics">
+          <span>🚶 当前路段约 <strong id="dp-total-dist">0 m</strong></span>
+          <span>⏱️ 步行约 <strong id="dp-walk-time">0 分</strong></span>
+        </div>
+
+        <div class="dp-toolbar">
+          <button id="btn-dp-toggle-3d" class="btn-primary compact">🗺️ 隐藏3D路线</button>
+          <button id="btn-dp-nav-next" class="btn-secondary compact">🧭 导航去下一站</button>
+          <button id="btn-dp-import-chk" class="btn-ghost compact" title="将全部主摊一键加入下方自定义收藏清单">📥 同步收藏</button>
+        </div>
+
+        <div id="dp-phase-pills" class="dp-phase-pills"></div>
+
+        <details class="dp-reminders">
+          <summary>📋 1日目出发前必查（截屏/留货/现金/闹钟）</summary>
+          <ul id="dp-reminder-list"></ul>
+        </details>
+
+        <div id="dp-stops-container" class="dp-stops-container"></div>
+      </div>
+
+      <div class="section-head" style="margin-top:4px">
+        <span>⭐ 我的自定义收藏清单</span>
+      </div>
       <div class="checklist-add">
         <input id="chk-code" type="text" placeholder="摊位号（如：東ア-05a、西い-12b、南k-05a 或 1111）" />
         <input id="chk-note" type="text" placeholder="社团/备注（选填，如：新刊套装）" />
@@ -453,7 +502,7 @@
     <span><i style="background:#facc15;border:1px solid #334155"></i>东4–6 改修闭馆</span>
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
-    <span><i style="background:#10b981"></i>已收录社团(3日目)</span>
+    <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
