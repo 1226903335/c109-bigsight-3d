@@ -90,11 +90,16 @@ export class BigSightScene3D {
     this.explodeGuideGroup = new THREE.Group();
     this.escalatorGroup = new THREE.Group();
     this.routeGroup = new THREE.Group();
+    this.planGroup = new THREE.Group();
     this.pinGroup = new THREE.Group();
     this.userGroup = new THREE.Group();
 
     // Lookup registries for raycasting & state updates
     this.interactableMeshes = [];
+    this.planHitMeshes = [];
+    this.planData = null;
+    this.planOverlayVisible = false;
+    this.planXRayTexList = [];
     this.groundPickPlanes = [];
     this.hallVisuals = new Map();
     this.boothVisuals = new Map();
@@ -183,6 +188,7 @@ export class BigSightScene3D {
     this.scene.add(this.floorGroups['4F']);
     this.scene.add(this.explodeGuideGroup);
     this.scene.add(this.escalatorGroup);
+    this.scene.add(this.planGroup);
     this.scene.add(this.routeGroup);
     this.scene.add(this.pinGroup);
     this.scene.add(this.userGroup);
@@ -2228,6 +2234,9 @@ export class BigSightScene3D {
     for (const item of this.hallLabels) {
       item.sprite.visible = showAll || item.hall.floor === floor;
     }
+    if (this.planData && this.planOverlayVisible) {
+      this._rebuildPlanMeshes();
+    }
   }
 
   setExploded(enabled) {
@@ -2598,6 +2607,247 @@ export class BigSightScene3D {
     while (this.routeGroup.children.length > 0) {
       this.routeGroup.remove(this.routeGroup.children[0]);
     }
+  }
+
+  // ==================== MULTI-STAGE DAY PLAN 3D OVERLAY ====================
+
+  renderPlanOverlay(planRenderData) {
+    this.planData = planRenderData;
+    this.planOverlayVisible = !!planRenderData;
+    this._rebuildPlanMeshes();
+  }
+
+  clearPlanOverlay() {
+    this.planData = null;
+    this.planOverlayVisible = false;
+    this._disposePlanGroup();
+  }
+
+  _disposePlanGroup() {
+    this.planHitMeshes = [];
+    for (const tx of this.planXRayTexList) {
+      if (tx) tx.dispose();
+    }
+    this.planXRayTexList = [];
+    while (this.planGroup.children.length > 0) {
+      const child = this.planGroup.children[0];
+      child.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      });
+      this.planGroup.remove(child);
+    }
+  }
+
+  _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false) {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    // Drop shadow pill
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = isDone ? '#10b981' : isOptional ? '#64748b' : bgColor;
+    this._roundRect(ctx, 14, 12, 132, 68, 34);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = isDone ? '#d1fae5' : isOptional ? '#cbd5e1' : '#ffffff';
+    if (isOptional && !isDone) ctx.setLineDash([10, 6]);
+    this._roundRect(ctx, 14, 12, 132, 68, 34);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = isDone ? `✓${badgeText}` : `${badgeText}`;
+    ctx.font = `900 ${label.length >= 3 ? 34 : 40}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+    ctx.fillText(label, 80, 47);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _rebuildPlanMeshes() {
+    this._disposePlanGroup();
+    if (!this.planData || !this.planOverlayVisible) {
+      this.planGroup.visible = false;
+      return;
+    }
+
+    const { stops = [], legs = [], completedIds = new Set(), activePhaseId = 'ALL', phaseColorMap = new Map() } = this.planData;
+    const floorFilter = this.floorFilter;
+    const pathLift = 1.9;
+
+    // 1. Render obstacle-avoiding multi-leg phase ribbons
+    for (const leg of legs) {
+      if (!leg.points || leg.points.length < 2) continue;
+      if (floorFilter !== 'ALL') {
+        const touchesFloor = leg.points.some((p) => p.floor === floorFilter);
+        if (!touchesFloor) continue;
+      }
+
+      const vecs = leg.points.map((p) => new THREE.Vector3(p.x, this._getCurrentFloorY(p.floor) + pathLift, p.z));
+      const curvePath = new THREE.CurvePath();
+      for (let i = 0; i < vecs.length - 1; i++) {
+        if (vecs[i].distanceTo(vecs[i + 1]) > 0.1) {
+          curvePath.add(new THREE.LineCurve3(vecs[i], vecs[i + 1]));
+        }
+      }
+      if (curvePath.curves.length === 0) continue;
+
+      const totalLen = curvePath.getLength();
+      const segs = Math.max(16, Math.min(180, Math.round(totalLen * 0.5)));
+      const color = leg.color || '#2563eb';
+
+      const tubeGeo = new THREE.TubeGeometry(curvePath, segs, 1.0, 8, false);
+      const tubeMat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.5,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.92,
+      });
+      this.planGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      // Subtle translucent glow halo
+      const haloGeo = new THREE.TubeGeometry(curvePath, segs, 1.85, 6, false);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+      });
+      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      haloMesh.renderOrder = 3;
+      this.planGroup.add(haloMesh);
+
+      // GreaterDepth X-Ray ghost pass so path remains readable beneath 4F slabs
+      const xTex = this._makeRouteXRayTexture(Math.max(4, Math.round(totalLen / 11)));
+      this.planXRayTexList.push(xTex);
+      const xrayGeo = new THREE.TubeGeometry(curvePath, segs, 1.05, 8, false);
+      const xrayMat = new THREE.MeshBasicMaterial({
+        map: xTex,
+        color,
+        transparent: true,
+        opacity: 0.58,
+        depthTest: true,
+        depthFunc: THREE.GreaterDepth,
+        depthWrite: false,
+      });
+      const xrayMesh = new THREE.Mesh(xrayGeo, xrayMat);
+      xrayMesh.renderOrder = 19;
+      this.planGroup.add(xrayMesh);
+
+      // Midpoint directional cone(s) along each leg so travel direction is unmistakable
+      const coneCount = totalLen > 120 ? 3 : totalLen > 32 ? 2 : totalLen > 14 ? 1 : 0;
+      for (let ci = 1; ci <= coneCount; ci++) {
+        const u = ci / (coneCount + 1);
+        const u2 = Math.min(0.995, u + 0.015);
+        const p1 = curvePath.getPointAt(u);
+        const p2 = curvePath.getPointAt(u2);
+        const coneGeo = new THREE.ConeGeometry(1.75, 4.2, 8);
+        coneGeo.rotateX(Math.PI / 2);
+        const coneMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.copy(p1).add(new THREE.Vector3(0, 0.35, 0));
+        cone.lookAt(p2.x, p2.y + 0.35, p2.z);
+        cone.renderOrder = 11;
+        this.planGroup.add(cone);
+      }
+    }
+
+    // 2. Render compact numbered 3D waypoint markers on each stop
+    const coordCount = new Map();
+    for (const stop of stops) {
+      if (activePhaseId !== 'ALL' && stop.phaseId !== activePhaseId) continue;
+      if (floorFilter !== 'ALL' && stop.floor !== floorFilter) continue;
+      if (typeof stop.x !== 'number' || typeof stop.z !== 'number') continue;
+
+      const isDone = completedIds.has(stop.id);
+      const baseColor = phaseColorMap.get(stop.phaseId) || '#2563eb';
+      const floorY = this._getCurrentFloorY(stop.floor);
+
+      // Disambiguate stacked stops at the exact same booth (e.g. MIRESI scout vs 14:15 Enako)
+      const coordKey = `${stop.floor}_${Math.round(stop.x)}_${Math.round(stop.z)}`;
+      const dupIdx = coordCount.get(coordKey) || 0;
+      coordCount.set(coordKey, dupIdx + 1);
+      const offX = dupIdx === 0 ? 0 : dupIdx * 6.5;
+      const offZ = dupIdx === 0 ? 0 : -dupIdx * 4.5;
+
+      const gx = stop.x + offX;
+      const gz = stop.z + offZ;
+      const anchorY = stop.floor === '4F' ? 4.4 : stop.isWall ? 3.0 : 2.3;
+      const badgeY = anchorY + (stop.kind === 'event' ? 9.5 : 7.2);
+
+      const grp = new THREE.Group();
+      grp.position.set(gx, floorY, gz);
+
+      // Glowing base ring on the booth/table
+      const ringGeo = new THREE.RingGeometry(1.4, 2.5, 20);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: isDone ? '#10b981' : stop.optional ? '#94a3b8' : baseColor,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: isDone ? 0.55 : 0.9,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = anchorY;
+      grp.add(ring);
+
+      // Slender pin stem
+      const stemH = badgeY - anchorY - 1.6;
+      const stemGeo = new THREE.CylinderGeometry(0.18, 0.18, Math.max(1, stemH), 8);
+      const stemMat = new THREE.MeshBasicMaterial({
+        color: isDone ? '#6ee7b7' : '#f8fafc',
+        transparent: true,
+        opacity: isDone ? 0.65 : 0.95,
+      });
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.y = anchorY + stemH / 2;
+      grp.add(stem);
+
+      // Crisp numbered badge sprite (depth-tested so no ugly z-fight)
+      const tex = this._makePlanBadgeTexture(stop.badge, baseColor, isDone, !!stop.optional);
+      const spMat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: isDone ? 0.72 : 1.0,
+        depthTest: true,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(spMat);
+      sp.scale.set(11.5, 6.9, 1);
+      sp.position.y = badgeY;
+      sp.renderOrder = 16;
+      grp.add(sp);
+
+      // Click/hover hit sphere
+      const hitGeo = new THREE.SphereGeometry(4.8, 8, 8);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.y = badgeY;
+      hit.userData = { kind: 'plan_stop', stop };
+      grp.add(hit);
+      this.planHitMeshes.push(hit);
+
+      this.planGroup.add(grp);
+    }
+
+    this.planGroup.visible = this.planOverlayVisible && !this.fpv.active;
   }
 
   // ==================== FIRST-PERSON VIEW (FPV) GUIDANCE ====================
@@ -2996,17 +3246,23 @@ export class BigSightScene3D {
         return;
       }
 
-      const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
+      const visibleMeshes = [
+        ...(this.planGroup.visible ? this.planHitMeshes : []),
+        ...this.interactableMeshes,
+      ].filter((m) => this._isObjectVisibleInTree(m));
       const hits = this.raycaster.intersectObjects(visibleMeshes, false);
       if (hits.length > 0) {
-        // Prioritize gates, known circle pins, booths & landmarks over hall floor slabs!
+        // Prioritize plan waypoints, gates, known circle pins, booths & landmarks over hall floor slabs!
+        const planHit = hits.find((h) => h.object.userData.kind === 'plan_stop');
         const gateHit = hits.find((h) => h.object.userData.kind === 'gate');
         const circleHit = hits.find((h) => h.object.userData.kind === 'circle');
         const boothHit = hits.find((h) => h.object.userData.kind === 'booth');
         const lmHit = hits.find((h) => h.object.userData.kind === 'landmark');
-        const chosen = gateHit || circleHit || boothHit || lmHit || hits[0];
+        const chosen = planHit || gateHit || circleHit || boothHit || lmHit || hits[0];
         const ud = chosen.object.userData;
-        if (ud.kind === 'gate' && this.callbacks.onSelectGate) {
+        if (ud.kind === 'plan_stop' && this.callbacks.onSelectPlanStop) {
+          this.callbacks.onSelectPlanStop(ud.stop);
+        } else if (ud.kind === 'gate' && this.callbacks.onSelectGate) {
           this.callbacks.onSelectGate(ud.gate);
         } else if (ud.kind === 'circle' && this.callbacks.onSelectCircle) {
           this.callbacks.onSelectCircle(ud.circle);
@@ -3034,11 +3290,15 @@ export class BigSightScene3D {
 
   _handleHover(clientX, clientY) {
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
+    const visibleMeshes = [
+      ...(this.planGroup.visible ? this.planHitMeshes : []),
+      ...this.interactableMeshes,
+    ].filter((m) => this._isObjectVisibleInTree(m));
     const hits = this.raycaster.intersectObjects(visibleMeshes, false);
 
     if (hits.length > 0) {
-      const chosen = hits.find((h) => h.object.userData.kind === 'gate')
+      const chosen = hits.find((h) => h.object.userData.kind === 'plan_stop')
+        || hits.find((h) => h.object.userData.kind === 'gate')
         || hits.find((h) => h.object.userData.kind === 'circle')
         || hits.find((h) => h.object.userData.kind === 'booth')
         || hits.find((h) => h.object.userData.kind === 'landmark')
@@ -3085,7 +3345,11 @@ export class BigSightScene3D {
       if (this.activeRoute) {
         this._rebuildRouteMeshes();
       }
+      if (this.planData && this.planOverlayVisible) {
+        this._rebuildPlanMeshes();
+      }
     }
+    this.planGroup.visible = this.planOverlayVisible && !this.fpv.active;
 
     // 2. Camera update: First-Person Mode vs OrbitControls Fly-To
     if (this.fpv.active) {

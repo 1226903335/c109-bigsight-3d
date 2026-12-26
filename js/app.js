@@ -39,9 +39,11 @@ import {
   getCorpFreebiesByHall,
   searchCorpFreebies,
 } from './corp-freebies.js';
+import { getDayPlan, buildDayPlanRouteLegs } from './day-plans.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
+const DAY_PLAN_DONE_STORAGE_KEY = 'c109_bigsight_dayplan_done_v1';
 
 class C109App {
   constructor() {
@@ -96,6 +98,10 @@ class C109App {
     this.freebieHall = 'ALL';
     this.freebieTier = 'ALL';
     this.freebieHighlight = false;
+    this.planDoneIds = this._loadPlanDoneIds();
+    this.planOverlayVisible = true;
+    this.planPhaseFilter = 'ALL';
+    this.lastPlanRouteStats = { totalDist: 0, normalMin: 0, crowdMin: 0 };
 
     this._cacheDom();
     this._initScene();
@@ -144,6 +150,25 @@ class C109App {
       circleCatalogPills: document.getElementById('circle-catalog-pills'),
       circleCatalogFilter: document.getElementById('circle-catalog-filter'),
       circleCatalogList: document.getElementById('circle-catalog-list'),
+      dayPlanQuickCard: document.getElementById('day-plan-quick-card'),
+      dpqTitle: document.getElementById('dpq-title'),
+      dpqSub: document.getElementById('dpq-sub'),
+      dpqProgress: document.getElementById('dpq-progress'),
+      btnDpqToggle3d: document.getElementById('btn-dpq-toggle-3d'),
+      btnDpqNext: document.getElementById('btn-dpq-next'),
+      btnDpqOpenList: document.getElementById('btn-dpq-open-list'),
+      dayPlanPanel: document.getElementById('day-plan-panel'),
+      dpTitle: document.getElementById('dp-title'),
+      dpMeta: document.getElementById('dp-meta'),
+      dpProgressPill: document.getElementById('dp-progress-pill'),
+      dpTotalDist: document.getElementById('dp-total-dist'),
+      dpWalkTime: document.getElementById('dp-walk-time'),
+      btnDpToggle3d: document.getElementById('btn-dp-toggle-3d'),
+      btnDpNavNext: document.getElementById('btn-dp-nav-next'),
+      btnDpImportChk: document.getElementById('btn-dp-import-chk'),
+      dpPhasePills: document.getElementById('dp-phase-pills'),
+      dpReminderList: document.getElementById('dp-reminder-list'),
+      dpStopsContainer: document.getElementById('dp-stops-container'),
       officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
@@ -253,6 +278,7 @@ class C109App {
       onSelectHall: (hall) => this.inspectHall(hall),
       onSelectBooth: (booth) => this.inspectBooth(booth),
       onSelectCircle: (circle) => this.inspectCircle(circle),
+      onSelectPlanStop: (stop) => this.inspectPlanStop(stop),
       onSelectLandmark: (lm) => this.inspectLandmark(lm),
       onSelectGate: (gate) => this.inspectGate(gate),
       onPickLocation: (pt) => this._handleManualMapPick(pt),
@@ -410,7 +436,9 @@ class C109App {
     if (!listEl) return;
 
     if (this.el.circleCatalogSummary) {
-      this.el.circleCatalogSummary.textContent = `3日目 · 东7 · ${KNOWN_CIRCLES.length}社`;
+      const d1Cnt = KNOWN_CIRCLES.filter((c) => c.day === 1).length;
+      const d3Cnt = KNOWN_CIRCLES.filter((c) => c.day === 3).length;
+      this.el.circleCatalogSummary.textContent = `1日目 ${d1Cnt}社 · 3日目东7 ${d3Cnt}社`;
     }
     if (this.el.circleCatalogNote) {
       this.el.circleCatalogNote.textContent = `${CIRCLE_CATALOG_META.note}（更新于 ${CIRCLE_CATALOG_META.updatedAt}；点击任意社团自动切至对应日程并在 3D 地图精准定位）`;
@@ -419,8 +447,12 @@ class C109App {
     const q = (this.el.circleCatalogFilter?.value || '').trim();
     let rows = q ? searchKnownCircles(q, this.currentDay) : [...KNOWN_CIRCLES];
 
-    if (this.circleCatalogZone === 'WALL') {
-      rows = rows.filter((c) => c.block === 'A');
+    if (this.circleCatalogZone === 'DAY1') {
+      rows = rows.filter((c) => c.day === 1);
+    } else if (this.circleCatalogZone === 'DAY3') {
+      rows = rows.filter((c) => c.day === 3);
+    } else if (this.circleCatalogZone === 'WALL') {
+      rows = rows.filter((c) => c.isWall);
     } else if (this.circleCatalogZone === 'BG') {
       rows = rows.filter((c) => c.block >= 'B' && c.block <= 'G');
     } else if (this.circleCatalogZone === 'HM') {
@@ -928,6 +960,25 @@ class C109App {
       this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
     });
 
+    // Day Plan Quick Card & Panel Actions
+    const togglePlan3D = () => {
+      this.planOverlayVisible = !this.planOverlayVisible;
+      this._syncDayPlan3D();
+      this._renderDayPlan();
+    };
+    if (this.el.btnDpqToggle3d) this.el.btnDpqToggle3d.addEventListener('click', togglePlan3D);
+    if (this.el.btnDpToggle3d) this.el.btnDpToggle3d.addEventListener('click', togglePlan3D);
+    if (this.el.btnDpqNext) this.el.btnDpqNext.addEventListener('click', () => this.navigateToNextPlanStop());
+    if (this.el.btnDpNavNext) this.el.btnDpNavNext.addEventListener('click', () => this.navigateToNextPlanStop());
+    if (this.el.btnDpqOpenList) {
+      this.el.btnDpqOpenList.addEventListener('click', () => {
+        this._switchTab('list');
+      });
+    }
+    if (this.el.btnDpImportChk) {
+      this.el.btnDpImportChk.addEventListener('click', () => this._importDayPlanToChecklist());
+    }
+
     // Checklist Actions
     document.getElementById('btn-add-chk').addEventListener('click', () => {
       const code = this.el.chkCode.value.trim();
@@ -970,6 +1021,8 @@ class C109App {
     this.el.hallListDayTag.textContent = `${info.label} (${info.date})`;
     this.scene3d.applyDay(day);
     this._renderHallCards();
+    this._syncDayPlan3D();
+    this._renderDayPlan();
 
     // Keep open inspector card live-synced with selected day!
     if (this.inspectedItem && !this.el.inspector.classList.contains('hidden')) {
@@ -1555,7 +1608,11 @@ class C109App {
       return;
     }
     let html = '';
-    if (info.kind === 'circle') {
+    if (info.kind === 'plan_stop') {
+      const s = info.stop;
+      const doneTag = this.planDoneIds.has(s.id) ? ' ✅已完成' : s.optional ? '（备选）' : '';
+      html = `<strong>[${this._escHtml(s.badge)}] ${this._escHtml(s.code)} · ${this._escHtml(s.shortTitle)}${doneTag}</strong><br/>${this._escHtml(s.timeSlot || '')}${s.price ? ` · ${this._escHtml(s.price)}` : ''}`;
+    } else if (info.kind === 'circle') {
       const c = info.circle;
       const titleLine = c.circleName && c.author ? `${c.circleName} / ${c.author}` : c.displayName;
       html = `<strong>${this._escHtml(c.fullCode)} · ${this._escHtml(titleLine)}</strong><br/>${c.day}日目 · ${this._escHtml(c.desc || '点击查看品书与路线导航')}`;
@@ -2016,6 +2073,7 @@ class C109App {
     if (this.activeTarget) {
       this.navigateToTarget(this.activeTarget, false);
     }
+    this._syncDayPlan3D();
   }
 
   _refreshTrafficUI() {
@@ -4475,6 +4533,392 @@ class C109App {
 
       box.appendChild(row);
     }
+  }
+
+  // ==================== IMPORTED MULTI-STAGE DAY ROUTE CONTROLLER ====================
+
+  _loadPlanDoneIds() {
+    try {
+      const raw = localStorage.getItem(DAY_PLAN_DONE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  _savePlanDoneIds() {
+    try {
+      localStorage.setItem(DAY_PLAN_DONE_STORAGE_KEY, JSON.stringify([...this.planDoneIds]));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  _togglePlanStopDone(stopId, isDone) {
+    if (isDone) this.planDoneIds.add(stopId);
+    else this.planDoneIds.delete(stopId);
+    this._savePlanDoneIds();
+    this._syncDayPlan3D();
+    this._renderDayPlan();
+  }
+
+  _syncDayPlan3D() {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) {
+      this.lastPlanRouteStats = { totalDist: 0, normalMin: 0, crowdMin: 0 };
+      this.scene3d.clearPlanOverlay();
+      return;
+    }
+    const routePack = buildDayPlanRouteLegs(plan, this.planPhaseFilter, this.gateStates);
+    this.lastPlanRouteStats = {
+      totalDist: routePack.totalDist,
+      normalMin: routePack.normalMin,
+      crowdMin: routePack.crowdMin,
+    };
+    if (!this.planOverlayVisible) {
+      this.scene3d.clearPlanOverlay();
+      return;
+    }
+    const phaseColorMap = new Map(plan.phases.map((p) => [p.id, p.color]));
+    this.scene3d.renderPlanOverlay({
+      stops: plan.stops,
+      legs: routePack.legs,
+      completedIds: this.planDoneIds,
+      activePhaseId: this.planPhaseFilter,
+      phaseColorMap,
+    });
+  }
+
+  _renderDayPlan() {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) {
+      if (this.el.dayPlanQuickCard) this.el.dayPlanQuickCard.classList.add('hidden');
+      if (this.el.dayPlanPanel) this.el.dayPlanPanel.classList.add('hidden');
+      return;
+    }
+
+    if (this.el.dayPlanQuickCard) this.el.dayPlanQuickCard.classList.remove('hidden');
+    if (this.el.dayPlanPanel) this.el.dayPlanPanel.classList.remove('hidden');
+
+    const mainStops = plan.stops.filter((s) => !s.optional);
+    const doneCount = mainStops.filter((s) => this.planDoneIds.has(s.id)).length;
+    const progressText = `${doneCount}/${mainStops.length}`;
+
+    if (this.el.dpqTitle) this.el.dpqTitle.textContent = `🗺️ ${plan.title}`;
+    if (this.el.dpqSub) this.el.dpqSub.textContent = plan.subtitle;
+    if (this.el.dpqProgress) this.el.dpqProgress.textContent = progressText;
+    if (this.el.btnDpqToggle3d) {
+      this.el.btnDpqToggle3d.textContent = this.planOverlayVisible ? '👁️ 3D全线已开' : '👁️ 显示3D全线';
+      this.el.btnDpqToggle3d.className = this.planOverlayVisible ? 'btn-primary compact' : 'btn-secondary compact';
+    }
+
+    if (this.el.dpTitle) this.el.dpTitle.textContent = `🗺️ ${plan.title}`;
+    if (this.el.dpMeta) this.el.dpMeta.textContent = plan.subtitle;
+    if (this.el.dpProgressPill) this.el.dpProgressPill.textContent = `${progressText} 完成`;
+    if (this.el.dpTotalDist) this.el.dpTotalDist.textContent = `${this.lastPlanRouteStats.totalDist} m`;
+    if (this.el.dpWalkTime) {
+      this.el.dpWalkTime.textContent = `${this.lastPlanRouteStats.normalMin}–${this.lastPlanRouteStats.crowdMin} 分`;
+    }
+    if (this.el.btnDpToggle3d) {
+      this.el.btnDpToggle3d.textContent = this.planOverlayVisible ? '🗺️ 隐藏3D路线' : '🗺️ 显示3D路线';
+      this.el.btnDpToggle3d.className = this.planOverlayVisible ? 'btn-primary compact' : 'btn-secondary compact';
+    }
+
+    // Reminders
+    if (this.el.dpReminderList) {
+      this.el.dpReminderList.innerHTML = (plan.reminders || [])
+        .map((r) => `<li>${this._escHtml(r)}</li>`)
+        .join('');
+    }
+
+    // Phase filter pills
+    if (this.el.dpPhasePills) {
+      this.el.dpPhasePills.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.className = `dp-phase-pill ${this.planPhaseFilter === 'ALL' ? 'active' : ''}`;
+      allBtn.textContent = '全天总览';
+      allBtn.addEventListener('click', () => {
+        this.planPhaseFilter = 'ALL';
+        this.planOverlayVisible = true;
+        this._setFloorView('ALL');
+        this._syncDayPlan3D();
+        this._renderDayPlan();
+        this.scene3d.resetOverview(true);
+      });
+      this.el.dpPhasePills.appendChild(allBtn);
+
+      for (const ph of plan.phases) {
+        const b = document.createElement('button');
+        b.className = `dp-phase-pill ${this.planPhaseFilter === ph.id ? 'active' : ''}`;
+        b.innerHTML = `<span class="dp-dot" style="background:${ph.color}"></span>${this._escHtml(ph.shortLabel)}`;
+        b.addEventListener('click', () => {
+          this.planPhaseFilter = ph.id;
+          this.planOverlayVisible = true;
+          this._setFloorView(ph.floorHint || 'ALL');
+          this._syncDayPlan3D();
+          this._renderDayPlan();
+          if (ph.focusWing) this.scene3d.focusWing(ph.focusWing);
+        });
+        this.el.dpPhasePills.appendChild(b);
+      }
+    }
+
+    // Stops grouped by phase
+    const container = this.el.dpStopsContainer;
+    if (!container) return;
+    container.innerHTML = '';
+
+    const visiblePhases =
+      this.planPhaseFilter === 'ALL'
+        ? plan.phases
+        : plan.phases.filter((p) => p.id === this.planPhaseFilter);
+
+    for (const ph of visiblePhases) {
+      const phStops = plan.stops.filter((s) => s.phaseId === ph.id);
+      if (phStops.length === 0) continue;
+
+      const groupEl = document.createElement('div');
+      groupEl.className = 'dp-phase-group';
+
+      const banner = document.createElement('div');
+      banner.className = 'dp-phase-banner';
+      banner.style.borderLeftColor = ph.color;
+      banner.innerHTML = `
+        <div class="dp-phase-banner-top">
+          <strong>${this._escHtml(ph.title)}</strong>
+          <span>${this._escHtml(ph.time)}</span>
+        </div>
+        ${ph.alarm ? `<div class="dp-phase-alarm">${this._escHtml(ph.alarm)}</div>` : ''}
+      `;
+      groupEl.appendChild(banner);
+
+      for (const s of phStops) {
+        const isDone = this.planDoneIds.has(s.id);
+        const card = document.createElement('div');
+        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${s.optional ? 'optional' : ''}`;
+        const badgeBg = isDone ? '#10b981' : s.optional ? '#64748b' : ph.color;
+
+        card.innerHTML = `
+          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记已去" />
+          <span class="dp-stop-badge" style="background:${badgeBg}">${this._escHtml(s.badge)}</span>
+          <div class="dp-stop-body">
+            <div class="dp-stop-head">
+              <span class="dp-stop-code">${this._escHtml(s.code)}</span>
+              <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
+            </div>
+            <div class="dp-stop-title">${this._escHtml(s.title)}</div>
+            ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
+            ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
+          </div>
+          <div class="dp-stop-actions">
+            <button class="dp-mini-btn primary dp-btn-nav" title="从当前位置导航至此（支持第一人称实景）">🧭</button>
+            <button class="dp-mini-btn dp-btn-from" title="打卡本站并导航至下一站">⏭</button>
+          </div>
+        `;
+
+        card.querySelector('.dp-stop-chk').addEventListener('change', (e) => {
+          this._togglePlanStopDone(s.id, e.target.checked);
+        });
+
+        card.querySelector('.dp-stop-body').addEventListener('click', () => {
+          this.inspectPlanStop(s);
+          if (typeof s.x === 'number' && typeof s.z === 'number') {
+            this._ensureFloorVisible(s.floor || '1F');
+            this.scene3d.focusPoint(s.x, s.z, s.floor || '1F', s.floor === '4F' ? 68 : 48);
+          }
+          this.el.sidebar.classList.remove('open');
+        });
+
+        card.querySelector('.dp-btn-nav').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (s.navTarget) {
+            this._switchTab('nav');
+            this.el.navEndInput.value = s.code;
+            this.navigateToTarget(s.navTarget);
+            this.el.sidebar.classList.remove('open');
+          }
+        });
+
+        card.querySelector('.dp-btn-from').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this._setStopAsStartAndNavNext(s);
+        });
+
+        groupEl.appendChild(card);
+      }
+
+      container.appendChild(groupEl);
+    }
+  }
+
+  inspectPlanStop(stop) {
+    if (!stop) return;
+    if (this.currentDay !== stop.day) {
+      this._applyDayUI(stop.day);
+    }
+    this._ensureFloorVisible(stop.floor || '1F');
+    if (stop.blockObj) {
+      this.scene3d.highlightBooth(stop.blockObj.id);
+    } else if (stop.corpBooth) {
+      this.scene3d.highlightBooth(stop.corpBooth.id);
+    } else {
+      this.scene3d.highlightBooth(null);
+    }
+
+    const plan = getDayPlan(stop.day);
+    const phase = plan?.phases.find((p) => p.id === stop.phaseId);
+    const isDone = this.planDoneIds.has(stop.id);
+
+    this.inspectedItem = {
+      kind: 'plan_stop',
+      data: stop,
+      navTarget: stop.navTarget,
+      exactTarget: stop.navTarget,
+      saveNote: `${stop.title}${stop.price ? ` · ${stop.price}` : ''}`,
+    };
+
+    if (typeof stop.x === 'number' && typeof stop.z === 'number') {
+      this.scene3d.showTargetPin({
+        x: stop.x,
+        z: stop.z,
+        floor: stop.floor || '1F',
+        title: `[${stop.badge}] ${stop.shortTitle}`,
+        subtitle: `${stop.code} · ${stop.timeSlot || ''}`,
+      });
+    }
+
+    this.el.inspBadge.textContent = `${phase ? phase.shortLabel : '1日目路线'} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
+    this.el.inspBadge.style.background = isDone ? '#10b981' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
+    this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
+    this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
+
+    const tagsHtml = (stop.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
+    const links = [];
+    if (stop.circle?.profileUrl) {
+      links.push(`<a class="insp-ext-link" href="${this._escHtml(stop.circle.profileUrl)}" target="_blank" rel="noopener noreferrer">👤 作者主页 ↗</a>`);
+    }
+    if (stop.circle?.sourceUrl) {
+      links.push(`<a class="insp-ext-link" href="${this._escHtml(stop.circle.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 ${this._escHtml(stop.circle.sourceLabel || '原帖')} ↗</a>`);
+    }
+
+    this.el.inspBody.innerHTML = `
+      ${stop.price ? `<div><strong>💴 颁布物 / 预算：</strong>${this._escHtml(stop.price)}</div>` : ''}
+      ${stop.note ? `<div><strong>📌 实战备注：</strong>${this._escHtml(stop.note)}</div>` : ''}
+      ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
+      <div class="insp-link-row" style="margin-top:4px">
+        <button id="btn-insp-plan-done" class="btn-secondary compact">${isDone ? '↺ 取消已完成' : '✅ 标记本站已去'}</button>
+        <button id="btn-insp-plan-next" class="btn-primary compact">⏭ 打卡并去下一站</button>
+        ${links.join('')}
+      </div>
+    `;
+
+    const doneBtn = document.getElementById('btn-insp-plan-done');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', () => {
+        this._togglePlanStopDone(stop.id, !this.planDoneIds.has(stop.id));
+        this.inspectPlanStop(stop);
+      });
+    }
+    const nextBtn = document.getElementById('btn-insp-plan-next');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        this._setStopAsStartAndNavNext(stop);
+      });
+    }
+
+    this.el.inspSpacePicker.classList.add('hidden');
+    this.el.inspGateControls.classList.add('hidden');
+    this.el.inspActions.classList.remove('hidden');
+    this.el.inspector.classList.remove('hidden');
+    this._syncInspectorSaveBtn();
+  }
+
+  navigateToNextPlanStop() {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) return;
+    const next = plan.stops.find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget);
+    if (!next) {
+      alert('🎉 1日目 实战路径的所有主站均已打卡完成！');
+      return;
+    }
+    this._switchTab('nav');
+    this.el.navEndInput.value = next.code;
+    this.navigateToTarget(next.navTarget);
+    this.el.sidebar.classList.remove('open');
+  }
+
+  _setStopAsStartAndNavNext(stop) {
+    const plan = getDayPlan(stop.day || this.currentDay);
+    if (!plan) return;
+    // Mark current stop visited & update user position to this stop
+    this.planDoneIds.add(stop.id);
+    this._savePlanDoneIds();
+    if (stop.navTarget) {
+      const nt = stop.navTarget;
+      const startLabel = `${stop.code} ${stop.shortTitle}`;
+      this.userPos = {
+        x: nt.x,
+        z: nt.z,
+        floor: nt.floor || '1F',
+        hallId: nt.hallId || null,
+        nodeId: nt.nodeId || null,
+        label: startLabel,
+        source: 'manual',
+        accuracy: 4,
+      };
+      this.el.navStartInput.value = startLabel;
+      if (this.el.navStartSelect) this.el.navStartSelect.value = '__CURRENT__';
+      this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ufloor === this.userPos.floor);
+      });
+      this.scene3d.setUserPosition({
+        x: this.userPos.x,
+        z: this.userPos.z,
+        floor: this.userPos.floor,
+        label: startLabel,
+        accuracy: 4,
+        visible: !this.fpvState.active,
+      });
+    }
+    const idx = plan.stops.findIndex((s) => s.id === stop.id);
+    const next =
+      plan.stops.slice(idx + 1).find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget) ||
+      plan.stops.find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget);
+
+    this._syncDayPlan3D();
+    this._renderDayPlan();
+
+    if (!next) {
+      alert('🎉 已打卡最后一站，1日目全路线完成！');
+      return;
+    }
+    this._switchTab('nav');
+    this.el.navEndInput.value = next.code;
+    this.navigateToTarget(next.navTarget);
+    this.el.sidebar.classList.remove('open');
+  }
+
+  _importDayPlanToChecklist() {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) return;
+    let added = 0;
+    for (const s of plan.stops) {
+      if (s.kind === 'hub' || s.optional) continue;
+      if (this._isInChecklist(s.code)) continue;
+      const note = `[${s.badge}] ${s.title}${s.price ? ` · ${s.price}` : ''}`;
+      this.checklist.push({
+        id: `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        code: s.code,
+        note,
+        done: this.planDoneIds.has(s.id),
+        pos: s.navTarget || null,
+      });
+      added++;
+    }
+    this._saveChecklist();
+    this._renderChecklist();
+    this._flashGpsStatus('live', added > 0 ? `已同步 ${added} 个 1日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中');
   }
 }
 
