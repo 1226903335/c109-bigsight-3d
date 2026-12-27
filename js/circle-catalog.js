@@ -11,11 +11,11 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-27',
-  note: '收录 C109 1日目（12/29）个人路线 18 社（17主摊+1备选）及 3日目（12/31）东7馆 55 社，均已核验展馆与桌号。',
+  note: '收录 C109 1日目（12/29）个人路线 19 社（18主摊+1备选）、2日目（12/30）新增 3 社及 3日目（12/31）56 社，均已核验展馆与桌号。',
 };
 
 export const KNOWN_CIRCLES = [
-  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 18 CIRCLES (17 Active + 1 Optional) ====================
+  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 19 CIRCLES (18 Active + 1 Optional) ====================
   {
     id: 'c109_d1_w2_ta28a',
     day: 1,
@@ -304,8 +304,90 @@ export const KNOWN_CIRCLES = [
     sourceUrl: 'https://x.com/uko_______3/status/2136669852018647153',
     sourceLabel: 'X 品书原帖',
   },
+  {
+    id: 'c109_d1_e7_F46ab',
+    day: 1,
+    hallId: 'east7',
+    block: 'F',
+    spaceNum: 46,
+    ab: 'ab',
+    spaceCode: 'F-46ab',
+    circleName: 'STOLLEN',
+    author: 'miazi',
+    profileUrl: 'https://www.melonbooks.co.jp/circle/index.php?circle_id=48706',
+    tags: ['1日目路线#8', '双摊', '崩坏星穹铁道', '原神', 'R-18', '抱枕套'],
+    desc: '新刊《敗者ノ姿》B5/20P全彩 500円；既刊《被害者ツメⅢ/Ⅳ》各B5/20P全彩 500円；抱枕套（芭芭拉＆风堇 / 流萤 / 遐蝶）各 13,000円。',
+    sourceUrl: 'https://www.melonbooks.co.jp/circle/index.php?circle_id=48706',
+    sourceLabel: '蜜瓜社团页',
+  },
 
-  // ==================== DAY 3 (12/31 木曜日) · EAST 7 HALL ====================
+  // ==================== DAY 2 (12/30 水曜日) · ADDED CIRCLES ====================
+  {
+    id: 'c109_d2_w2_i32b',
+    day: 2,
+    hallId: 'west2',
+    block: 'い',
+    spaceNum: 32,
+    ab: 'b',
+    spaceCode: 'い-32b',
+    circleName: '塩ひとつまみ',
+    author: 'あじしお',
+    profileUrl: 'https://www.pixiv.net/artworks/153788869',
+    tags: ['2日目', 'hololive', '白上吹雪', '猫又小粥', 'R-18'],
+    desc: '新刊《フブさんぽ》全46P/本篇42P漫画 500円；眼镜布 500円 / 鼠标垫 1,500円 / 亚克力立牌 2,500円；全套 4,000円（省1,000円）。',
+    sourceUrl: 'https://www.pixiv.net/artworks/153788869',
+    sourceLabel: 'Pixiv 品书',
+  },
+  {
+    id: 'c109_d2_w2_i50b',
+    day: 2,
+    hallId: 'west2',
+    block: 'い',
+    spaceNum: 50,
+    ab: 'b',
+    spaceCode: 'い-50b',
+    circleName: 'かなミ屋',
+    author: 'かなミ (@kanami9731)',
+    profileUrl: 'https://x.com/kanami9731',
+    tags: ['2日目', 'hololive', 'VTuber', 'R-18', '色纸'],
+    desc: '新刊2种《夜行バス ねこメイドと》《快楽責め 囚われ姫を》各 500円；バリ新刊《うめの朝活》500円；色纸 1,000円（每人限1张）；常有BOOTH通贩。',
+    sourceUrl: 'https://x.com/kanami9731',
+    sourceLabel: 'X 品书原帖',
+  },
+  {
+    id: 'c109_d2_e7_T25a',
+    day: 2,
+    hallId: 'east7',
+    block: 'T',
+    spaceNum: 25,
+    ab: 'a',
+    spaceCode: 'T-25a',
+    circleName: 'うらかみそふと',
+    author: '澄川ティー (@sumikawaT)',
+    profileUrl: 'https://x.com/sumikawaT',
+    tags: ['2日目', '原创RPG', '壊滅少女', '免费小册子'],
+    desc: '2027新作RPG《壊滅少女：Re-collect》会场限定正月周边套（A4文件夹+明信片+缶徽章）少量配布 100円；事前告知小册子（8P全彩）免费再配布。',
+    sourceUrl: 'https://x.com/sumikawaT',
+    sourceLabel: 'X 品书原帖',
+  },
+
+  // ==================== DAY 3 (12/31 木曜日) · EAST 1 + EAST 7 HALL ====================
+  {
+    id: 'c109_d3_e1_sa28b',
+    day: 3,
+    hallId: 'east1',
+    block: 'サ',
+    spaceNum: 28,
+    ab: 'b',
+    spaceCode: 'サ-28b',
+    circleName: '僥倖酒',
+    author: 'ごん。',
+    profileUrl: '',
+    tags: ['3日目', '原创', 'R-18'],
+    desc: '新刊①《メイドさんはただ乳を出しているだけ。準備号》200円；新刊②《倫理code外設定》(附健全伪装Paper) 500円；既刊各种 500円（注：作者另参1日目 ケ-20）。',
+    sourceUrl: '',
+    sourceLabel: 'X 品书截图',
+  },
   // ---- Wall Block A (01–48) ----
   {
     id: 'c109_d3_e7_A02ab',
