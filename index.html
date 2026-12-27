@@ -131,13 +131,26 @@
       <div class="section-block">
         <details id="corp-freebies-drawer" class="guide-drawer freebie-drawer">
           <summary class="guide-summary">
-            <span>🎁 企业摊免费无料速查</span>
-            <small id="freebie-drawer-summary">4F · 53社 · 零消费</small>
+            <span>🎁 53社企业摊实时台账</span>
+            <small id="freebie-drawer-summary">已领 0/53 · 剩 53</small>
           </summary>
           <div class="guide-body freebie-drawer-body">
             <div class="freebie-note" id="freebie-drawer-note"></div>
-            <div class="freebie-toolbar">
-              <button id="btn-freebie-highlight" class="freebie-hl-btn" title="在 3D 地图 4F 仅高亮显示免费无料展位">✨ 3D 地图高亮免费摊</button>
+            <div class="freebie-stats-bar" id="freebie-stats-bar">
+              <span id="fb-stat-done" class="fb-stat done">✅ 已领 0/53</span>
+              <span id="fb-stat-skip" class="fb-stat skip">⏳ 暂跳 0</span>
+              <span id="fb-stat-todo" class="fb-stat todo">⬜ 剩 53</span>
+              <button id="btn-open-sync-modal" class="fb-sync-btn" title="本地双写保护 / 复制恢复链接 / GitHub Gist 云同步">☁️ 同步</button>
+            </div>
+            <div class="freebie-toolbar freebie-toolbar-grid">
+              <button id="btn-freebie-highlight" class="freebie-hl-btn" title="3D 4F 仅亮起未去(橙)与暂跳(黄)，已领自动变淡">✨ 3D未领雷达</button>
+              <button id="btn-freebie-nearest" class="freebie-near-btn" title="根据当前位置自动导航至最近的未领免费企业摊">🧭 最近未领摊</button>
+            </div>
+            <div class="freebie-pills status-pills" id="freebie-status-pills">
+              <button data-status="ALL" class="active">全部 (53)</button>
+              <button data-status="pending">⬜+⏳ 未领完</button>
+              <button data-status="skip">⏳ 仅暂跳</button>
+              <button data-status="done">✅ 已领</button>
             </div>
             <div class="freebie-pills" id="freebie-hall-pills">
               <button data-hall="ALL" class="active">全4F (53)</button>
@@ -410,6 +423,7 @@
           <button id="btn-dp-toggle-3d" class="btn-primary compact">🗺️ 隐藏3D路线</button>
           <button id="btn-dp-nav-next" class="btn-secondary compact">🧭 导航去下一站</button>
           <button id="btn-dp-import-chk" class="btn-ghost compact" title="将全部主摊一键加入下方自定义收藏清单">📥 同步收藏</button>
+          <button id="btn-dp-open-sync" class="btn-ghost compact" title="备份进度 / GitHub Gist 私有云同步">☁️ 云同步</button>
         </div>
 
         <div id="dp-phase-pills" class="dp-phase-pills"></div>
@@ -531,6 +545,7 @@
 
       <div class="cp-action-row">
         <button id="btn-cp-nav" class="cp-act-btn primary">🧭 导航去这</button>
+        <button id="btn-cp-skip-next" class="cp-act-btn warn hidden" title="标记为暂跳（排太长/稍后补）并跳到下一站">⏳ 暂跳</button>
         <button id="btn-cp-done-next" class="cp-act-btn success">✅ 已去·下站</button>
         <button id="btn-cp-list" class="cp-act-btn">📋 全清单</button>
       </div>
@@ -548,7 +563,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v38</span>
+    <span style="opacity:0.65;font-weight:700">v39</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -678,6 +693,58 @@
         </div>
 
         <button id="btn-loc-confirm" class="btn-where-launch">✅ 确认我在这里（锁定位置并校准路线）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PERSISTENCE / BACKUP / GITHUB GIST CLOUD SYNC MODAL ==================== -->
+  <div id="sync-modal" class="sync-modal-overlay hidden">
+    <div class="sync-modal-card glass">
+      <div class="sync-modal-header">
+        <strong>☁️ 打卡记录持久化与多端云同步</strong>
+        <button id="btn-close-sync-modal" class="icon-btn" title="关闭">✕</button>
+      </div>
+      <div class="sync-modal-body">
+        <div class="sync-section">
+          <div class="sync-sec-title">1. 本机离线双写保护（断网可用）</div>
+          <div id="sync-local-status" class="sync-status-pill">💾 localStorage + IndexedDB 双写已开启</div>
+          <div id="sync-summary-line" class="sync-sub">当前已记：企业已领 0 · 暂跳 0 · 路线打卡 0（51社跨3日全局同步；1451/1324按日独立）</div>
+        </div>
+
+        <div class="sync-section">
+          <div class="sync-sec-title">2. 零账号秒备份 / 换机恢复（推荐散场备份到微信）</div>
+          <div class="sync-btn-row">
+            <button id="btn-copy-sync-url" class="btn-primary compact">📋 复制恢复链接</button>
+            <button id="btn-export-sync-json" class="btn-secondary compact">⬇️ 导出 JSON</button>
+            <label class="btn-ghost compact sync-file-label">
+              ⬆️ 导入 JSON
+              <input id="input-import-sync-json" type="file" accept=".json,application/json" style="display:none" />
+            </label>
+          </div>
+          <div class="sync-import-row">
+            <input id="sync-import-text" type="text" placeholder="粘贴恢复链接（#sync=...）或进度码以合并恢复…" />
+            <button id="btn-import-sync-text" class="btn-secondary compact">合并恢复</button>
+          </div>
+        </div>
+
+        <div class="sync-section">
+          <div class="sync-sec-title">3. GitHub 私有 Gist 自动云同步（手机↔电脑双向合并）</div>
+          <div class="sync-sub">
+            只需 1 个仅勾选 <code>gist</code> 权限的 GitHub Token（存在本机，自动创建私有 Gist；第二台设备填同一 Token 自动发现合并）：
+            <a href="https://github.com/settings/tokens/new?scopes=gist&description=C109-BigSight-3D-Sync" target="_blank" rel="noopener noreferrer">一键生成 gist Token ↗</a>
+          </div>
+          <input id="sync-gist-token" type="password" autocomplete="off" placeholder="粘贴 GitHub Token（ghp_... 或 github_pat_...）" />
+          <input id="sync-gist-id" type="text" autocomplete="off" placeholder="Gist ID（留空即可，首次同步自动查找或新建私有 Gist）" />
+          <label class="sync-check-row">
+            <input id="sync-gist-auto" type="checkbox" checked />
+            <span>每次打卡联网时自动后台同步（断网先存本机，联网自动补传）</span>
+          </label>
+          <div class="sync-btn-row">
+            <button id="btn-sync-gist-now" class="btn-primary compact">☁️ 保存并立即双向同步</button>
+            <button id="btn-sync-gist-clear" class="btn-ghost compact">清除 Token</button>
+          </div>
+          <div id="sync-cloud-msg" class="sync-cloud-msg">未配置云同步（本机双写离线运行中）</div>
+        </div>
       </div>
     </div>
   </div>

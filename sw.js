@@ -4,7 +4,7 @@
  * - Keeps heavy vendor Three.js cache-first for instant loads, and seamlessly serves the full
  *   offline cache inside Tokyo Big Sight when mobile signal drops.
  */
-const CACHE_NAME = 'c109-bigsight-3d-v38';
+const CACHE_NAME = 'c109-bigsight-3d-v39';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/venue-data.js',
   './js/circle-catalog.js',
   './js/corp-freebies.js',
+  './js/tracker-store.js',
   './js/day-plans.js',
   './js/pathfinder.js',
   './js/pdr.js',
@@ -40,6 +41,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   // Heavy immutable vendor files: Cache-First
   if (url.pathname.includes('/vendor/')) {
