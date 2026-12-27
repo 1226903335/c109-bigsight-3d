@@ -4806,6 +4806,7 @@ class C109App {
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
             <div class="dp-stop-title">${this._escHtml(s.title)}</div>
+            ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
           </div>
@@ -4939,7 +4940,10 @@ class C109App {
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
     if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
     if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
-    if (this.el.cpStopSub) this.el.cpStopSub.textContent = stop.price || stop.note || '';
+    if (this.el.cpStopSub) {
+      const chancePrefix = stop.buyChance ? `${stop.buyChance.short} · ` : '';
+      this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
+    }
 
     if (this.el.btnCpNav) {
       const routingThis =
@@ -5032,6 +5036,7 @@ class C109App {
     }
 
     this.el.inspBody.innerHTML = `
+      ${stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
       ${stop.price ? `<div><strong>💴 颁布物 / 预算：</strong>${this._escHtml(stop.price)}</div>` : ''}
       ${stop.note ? `<div><strong>📌 实战备注：</strong>${this._escHtml(stop.note)}</div>` : ''}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
