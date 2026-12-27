@@ -1066,10 +1066,12 @@ class C109App {
       });
     }
 
-    // Keep Co-Pilot bar cleanly hidden whenever Inspector Card or FPV HUD is visible!
+    // Keep Co-Pilot bar cleanly hidden whenever mobile sidebar, Inspector Card, or FPV HUD is visible!
     const copilotVisObserver = new MutationObserver(() => this._syncCopilotVisibility());
+    if (this.el.sidebar) copilotVisObserver.observe(this.el.sidebar, { attributes: true, attributeFilter: ['class'] });
     if (this.el.inspector) copilotVisObserver.observe(this.el.inspector, { attributes: true, attributeFilter: ['class'] });
     if (this.el.fpvHud) copilotVisObserver.observe(this.el.fpvHud, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', () => this._syncCopilotVisibility());
 
     // Checklist Actions
     document.getElementById('btn-add-chk').addEventListener('click', () => {
@@ -4895,9 +4897,11 @@ class C109App {
     const bar = this.el.routeCopilotBar;
     if (!bar) return;
     const plan = getDayPlan(this.currentDay);
+    const mobileSidebarOpen =
+      window.innerWidth <= 920 && this.el.sidebar && this.el.sidebar.classList.contains('open');
     const inspOpen = this.el.inspector && !this.el.inspector.classList.contains('hidden');
     const fpvOpen = this.el.fpvHud && !this.el.fpvHud.classList.contains('hidden');
-    bar.classList.toggle('hidden', !plan || inspOpen || fpvOpen);
+    bar.classList.toggle('hidden', !plan || mobileSidebarOpen || inspOpen || fpvOpen);
   }
 
   _renderCopilotBar() {
