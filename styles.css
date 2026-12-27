@@ -3327,7 +3327,7 @@ body.dark .dp-stop-price { color: #34d399; }
 /* ==================== ONE-THUMB FLOATING ROUTE CO-PILOT BAR ==================== */
 .route-copilot {
   position: fixed;
-  z-index: 34;
+  z-index: 22;
   left: calc(50% + 185px);
   bottom: 48px;
   transform: translateX(-50%);
@@ -3565,7 +3565,11 @@ body.dark .cp-act-btn.success {
   color: #6ee7b7;
 }
 
-@media (max-width: 900px) {
+body.fpv-active .route-copilot {
+  display: none !important;
+}
+
+@media (max-width: 920px) {
   .route-copilot {
     left: 10px;
     right: 10px;
