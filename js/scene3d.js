@@ -1526,16 +1526,30 @@ export class BigSightScene3D {
   }
 
   /**
-   * Toggle 3D 4F Corporate Freebie Highlight Filter ('off' | 'all' | 'easy' | 'task' | 'tba')
+   * Toggle 3D 4F Corporate Freebie Radar ('off' | 'all' | 'easy' | 'task' | 'tba')
+   * Supports statusMap ({ [code]: 'todo' | 'skip' | 'done' }) & statusFilter ('ALL' | 'pending' | 'skip' | 'done'):
+   * - Unvisited ('todo') glows vivid orange (#f97316)
+   * - Skipped ('skip') glows amber (#eab308)
+   * - Collected ('done') dims to translucent green (#10b981) unless specifically filtering 'done'
    */
-  setFreebieHighlightMode(mode = 'off') {
+  setFreebieHighlightMode(mode = 'off', statusMap = null, statusFilter = 'ALL') {
     this.freebieHighlightMode = mode || 'off';
+    this.freebieStatusMap = statusMap || null;
+    this.freebieStatusFilter = statusFilter || 'ALL';
     const active = this.freebieHighlightMode !== 'off';
 
     for (const [id, entry] of this.boothVisuals.entries()) {
       if (!entry.booth || entry.booth.boothType !== 'corporate') continue;
       const fb = CORP_FREEBIE_BY_CODE[entry.booth.code];
-      const matched = !!fb && (this.freebieHighlightMode === 'all' || fb.tier === this.freebieHighlightMode);
+      const st = this.freebieStatusMap ? this.freebieStatusMap[entry.booth.code] || 'todo' : 'todo';
+      const tierMatch = !!fb && (this.freebieHighlightMode === 'all' || fb.tier === this.freebieHighlightMode);
+      const statusMatch =
+        this.freebieStatusFilter === 'ALL'
+          ? st !== 'done'
+          : this.freebieStatusFilter === 'pending'
+            ? st !== 'done'
+            : st === this.freebieStatusFilter;
+      const matched = tierMatch && statusMatch;
       const isSelected = id === this.selectedBoothId;
 
       for (const m of entry.highlightMats || []) {
@@ -1550,12 +1564,28 @@ export class BigSightScene3D {
           m.transparent = false;
           m.opacity = 1.0;
           if (!isSelected) {
-            m.emissive.set(fb.tier === 'easy' ? '#10b981' : '#f59e0b');
-            m.emissiveIntensity = 0.28;
+            if (st === 'skip') {
+              m.emissive.set('#eab308');
+              m.emissiveIntensity = 0.44;
+            } else if (st === 'done') {
+              m.emissive.set('#10b981');
+              m.emissiveIntensity = 0.34;
+            } else {
+              m.emissive.set('#f97316');
+              m.emissiveIntensity = 0.42;
+            }
+          }
+        } else if (tierMatch && st === 'done') {
+          // Collected freebie booth: dim emerald so remaining unvisited booths stand out!
+          m.transparent = true;
+          m.opacity = 0.28;
+          if (!isSelected) {
+            m.emissive.set('#10b981');
+            m.emissiveIntensity = 0.14;
           }
         } else {
           m.transparent = true;
-          m.opacity = 0.22;
+          m.opacity = 0.16;
           if (!isSelected) {
             m.emissive.set('#000000');
             m.emissiveIntensity = 0;
@@ -2387,14 +2417,22 @@ export class BigSightScene3D {
     if (this.selectedBoothId && this.boothVisuals.has(this.selectedBoothId)) {
       const prev = this.boothVisuals.get(this.selectedBoothId);
       const fb = prev.booth?.boothType === 'corporate' ? CORP_FREEBIE_BY_CODE[prev.booth.code] : null;
-      const keepFreebieGlow =
+      const st = fb && this.freebieStatusMap ? this.freebieStatusMap[prev.booth.code] || 'todo' : 'todo';
+      const tierMatch =
         this.freebieHighlightMode !== 'off' &&
         !!fb &&
         (this.freebieHighlightMode === 'all' || fb.tier === this.freebieHighlightMode);
+      const statusMatch =
+        this.freebieStatusFilter === 'ALL' || this.freebieStatusFilter === 'pending'
+          ? st !== 'done'
+          : st === this.freebieStatusFilter;
       for (const m of prev.highlightMats || []) {
-        if (keepFreebieGlow) {
-          m.emissive.set(fb.tier === 'easy' ? '#10b981' : '#f59e0b');
-          m.emissiveIntensity = 0.24;
+        if (tierMatch && statusMatch) {
+          m.emissive.set(st === 'skip' ? '#eab308' : st === 'done' ? '#10b981' : '#f97316');
+          m.emissiveIntensity = 0.4;
+        } else if (tierMatch && st === 'done') {
+          m.emissive.set('#10b981');
+          m.emissiveIntensity = 0.14;
         } else {
           m.emissive.set('#000000');
           m.emissiveIntensity = 0;

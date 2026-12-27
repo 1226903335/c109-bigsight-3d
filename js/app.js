@@ -40,10 +40,10 @@ import {
   searchCorpFreebies,
 } from './corp-freebies.js';
 import { getDayPlan, buildDayPlanRouteLegs } from './day-plans.js';
+import { TrackerStore, isDailyCorp } from './tracker-store.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
-const DAY_PLAN_DONE_STORAGE_KEY = 'c109_bigsight_dayplan_done_v1';
 
 class C109App {
   constructor() {
@@ -97,8 +97,11 @@ class C109App {
     this.circleCatalogZone = 'ALL';
     this.freebieHall = 'ALL';
     this.freebieTier = 'ALL';
+    this.freebieStatusFilter = 'ALL';
     this.freebieHighlight = false;
-    this.planDoneIds = this._loadPlanDoneIds();
+    this.lastCheckedCorpPos = null;
+    this.tracker = new TrackerStore();
+    this._bootImportNotice = this._checkIncomingSyncHash();
     this.planOverlayVisible = true;
     this.planPhaseFilter = 'ALL';
     this.planFocusStopId = null;
@@ -110,12 +113,20 @@ class C109App {
     this._populateStartPresets();
     this._renderOfficialGuide();
     this._bindUI();
+    this._bindSyncModal();
     this._applyDayUI(1);
     this._renderCorpFreebies();
     this._renderCircleCatalog();
     this._renderChecklist();
     this._refreshTrafficUI();
+    this._updateSyncButtonBadges();
     this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
+
+    this.tracker.subscribe((reason) => this._onTrackerUpdated(reason));
+    this.tracker.initAsync();
+    if (this._bootImportNotice) {
+      this._flashGpsStatus('live', this._bootImportNotice);
+    }
 
     // Initialize user marker at Entrance Plaza 2F so user immediately sees where they enter Big Sight
     this.scene3d.setUserPosition({
@@ -141,7 +152,13 @@ class C109App {
       corpFreebiesDrawer: document.getElementById('corp-freebies-drawer'),
       freebieDrawerSummary: document.getElementById('freebie-drawer-summary'),
       freebieDrawerNote: document.getElementById('freebie-drawer-note'),
+      fbStatDone: document.getElementById('fb-stat-done'),
+      fbStatSkip: document.getElementById('fb-stat-skip'),
+      fbStatTodo: document.getElementById('fb-stat-todo'),
+      btnOpenSyncModal: document.getElementById('btn-open-sync-modal'),
       btnFreebieHighlight: document.getElementById('btn-freebie-highlight'),
+      btnFreebieNearest: document.getElementById('btn-freebie-nearest'),
+      freebieStatusPills: document.getElementById('freebie-status-pills'),
       freebieHallPills: document.getElementById('freebie-hall-pills'),
       freebieTierPills: document.getElementById('freebie-tier-pills'),
       freebieFilterInput: document.getElementById('freebie-filter-input'),
@@ -168,6 +185,7 @@ class C109App {
       btnDpToggle3d: document.getElementById('btn-dp-toggle-3d'),
       btnDpNavNext: document.getElementById('btn-dp-nav-next'),
       btnDpImportChk: document.getElementById('btn-dp-import-chk'),
+      btnDpOpenSync: document.getElementById('btn-dp-open-sync'),
       dpPhasePills: document.getElementById('dp-phase-pills'),
       dpReminderSummary: document.getElementById('dp-reminder-summary'),
       dpReminderList: document.getElementById('dp-reminder-list'),
@@ -193,8 +211,24 @@ class C109App {
       cpStopTime: document.getElementById('cp-stop-time'),
       cpStopSub: document.getElementById('cp-stop-sub'),
       btnCpNav: document.getElementById('btn-cp-nav'),
+      btnCpSkipNext: document.getElementById('btn-cp-skip-next'),
       btnCpDoneNext: document.getElementById('btn-cp-done-next'),
       btnCpList: document.getElementById('btn-cp-list'),
+      syncModal: document.getElementById('sync-modal'),
+      btnCloseSyncModal: document.getElementById('btn-close-sync-modal'),
+      syncLocalStatus: document.getElementById('sync-local-status'),
+      syncSummaryLine: document.getElementById('sync-summary-line'),
+      btnCopySyncUrl: document.getElementById('btn-copy-sync-url'),
+      btnExportSyncJson: document.getElementById('btn-export-sync-json'),
+      inputImportSyncJson: document.getElementById('input-import-sync-json'),
+      syncImportText: document.getElementById('sync-import-text'),
+      btnImportSyncText: document.getElementById('btn-import-sync-text'),
+      syncGistToken: document.getElementById('sync-gist-token'),
+      syncGistId: document.getElementById('sync-gist-id'),
+      syncGistAuto: document.getElementById('sync-gist-auto'),
+      btnSyncGistNow: document.getElementById('btn-sync-gist-now'),
+      btnSyncGistClear: document.getElementById('btn-sync-gist-clear'),
+      syncCloudMsg: document.getElementById('sync-cloud-msg'),
       officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
@@ -362,6 +396,33 @@ class C109App {
       .replace(/"/g, '&quot;');
   }
 
+  _onTrackerUpdated(reason) {
+    if (!this.scene3d) return;
+    this._updateSyncButtonBadges();
+    if (this.el.syncModal && !this.el.syncModal.classList.contains('hidden')) {
+      this._renderSyncModalStatus();
+    }
+    if (reason === 'cloud_status' || reason === 'gist_cfg') return;
+
+    this._renderCorpFreebies();
+    if (this.freebieHighlight) this._syncFreebie3DHighlight();
+    this._syncDayPlan3D();
+    this._renderDayPlan();
+
+    if (
+      reason !== 'init' &&
+      this.inspectedItem &&
+      this.el.inspector &&
+      !this.el.inspector.classList.contains('hidden')
+    ) {
+      if (this.inspectedItem.kind === 'plan_stop') {
+        this.inspectPlanStop(this.inspectedItem.data);
+      } else if (this.inspectedItem.kind === 'booth' && this.inspectedItem.data?.boothType === 'corporate') {
+        this.inspectBooth(this.inspectedItem.data);
+      }
+    }
+  }
+
   _syncFreebie3DHighlight() {
     if (!this.scene3d) return;
     const mode = !this.freebieHighlight
@@ -369,41 +430,147 @@ class C109App {
       : this.freebieTier === 'ALL'
         ? 'all'
         : this.freebieTier;
-    this.scene3d.setFreebieHighlightMode(mode);
+    const statusMap = this.tracker.getCorpStatusMapForDay(
+      CORP_FREEBIES.map((f) => f.code),
+      this.currentDay
+    );
+    this.scene3d.setFreebieHighlightMode(mode, statusMap, this.freebieStatusFilter);
     if (this.el.btnFreebieHighlight) {
       this.el.btnFreebieHighlight.classList.toggle('active', this.freebieHighlight);
-      const tierTxt =
-        this.freebieTier === 'easy'
-          ? '直接领'
-          : this.freebieTier === 'task'
-            ? '关注/互动'
-            : this.freebieTier === 'tba'
-              ? '待公布'
-              : '全部免费摊';
+      const stTxt =
+        this.freebieStatusFilter === 'skip'
+          ? '仅暂跳'
+          : this.freebieStatusFilter === 'done'
+            ? '已领'
+            : '未领(橙/黄)';
       this.el.btnFreebieHighlight.textContent = this.freebieHighlight
-        ? `✨ 已在 3D 地图高亮：${tierTxt}（点此恢复）`
-        : '✨ 3D 地图高亮免费摊';
+        ? `✨ 雷达已开：${stTxt}`
+        : '✨ 3D未领雷达';
     }
+  }
+
+  _navigateToNearestUnvisitedCorp() {
+    const allPending = CORP_FREEBIES.filter(
+      (f) => this.tracker.getCorpStatus(f.code, this.currentDay) !== 'done'
+    );
+    if (allPending.length === 0) {
+      this._flashGpsStatus('live', '🎉 全部 53 家免费企业摊均已标记为「已领」！');
+      return;
+    }
+
+    let pool = allPending;
+    let fellBackHall = false;
+    if (this.freebieHall !== 'ALL') {
+      const inHall = pool.filter((f) => f.hallId === this.freebieHall);
+      if (inHall.length > 0) pool = inHall;
+      else fellBackHall = true;
+    }
+    if (this.freebieTier !== 'ALL') {
+      const inTier = pool.filter((f) => f.tier === this.freebieTier);
+      if (inTier.length > 0) pool = inTier;
+    }
+    // Prefer fresh 'todo' over 'skip' unless only skipped booths remain (or user explicitly filtered 'skip')
+    if (this.freebieStatusFilter === 'skip') {
+      const skips = pool.filter((f) => this.tracker.getCorpStatus(f.code, this.currentDay) === 'skip');
+      if (skips.length > 0) pool = skips;
+    } else {
+      const todos = pool.filter((f) => this.tracker.getCorpStatus(f.code, this.currentDay) === 'todo');
+      if (todos.length > 0) pool = todos;
+    }
+
+    const origin =
+      this.userPos && this.userPos.floor === '4F'
+        ? this.userPos
+        : this.lastCheckedCorpPos || { x: -160, z: -30, hallId: 'west4' };
+
+    const wingOf = (hid) => (String(hid || '').startsWith('south') ? 'south' : 'west');
+    let best = null;
+    let bestScore = Infinity;
+    let bestRawDist = 0;
+
+    for (const f of pool) {
+      const raw = Math.hypot((f.x || 0) - (origin.x || 0), (f.z || 0) - (origin.z || 0));
+      let penalty = 0;
+      if (origin.hallId && f.hallId !== origin.hallId) {
+        penalty = wingOf(origin.hallId) === wingOf(f.hallId) ? 45 : 180;
+      }
+      const score = raw + penalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = f;
+        bestRawDist = raw;
+      }
+    }
+    if (!best) return;
+
+    this.freebieHighlight = true;
+    this._setFloorView('4F');
+    this._syncFreebie3DHighlight();
+    const shortHall = best.hallName.replace(/\s*\(.*\)/g, '');
+    this._switchTab('nav');
+    this.el.navEndInput.value = `${shortHall} No.${best.code}`;
+    this.navigateToTarget({
+      x: best.x,
+      z: best.z,
+      floor: '4F',
+      hallId: best.hallId,
+      label: `${shortHall} No.${best.code} ${best.name}`,
+      subtitle: `4F 最近未领免费无料 · ${best.summary}`,
+    });
+    this.el.sidebar.classList.remove('open');
+    this._flashGpsStatus(
+      'live',
+      `🧭 ${fellBackHall ? '本馆已全领，跨馆最近未领' : '最近未领'}：${shortHall} No.${best.code} ${best.name}（直线约 ${Math.round(bestRawDist)}m）`
+    );
   }
 
   _renderCorpFreebies() {
     const listEl = this.el.freebieList;
     if (!listEl) return;
 
-    const easyCount = CORP_FREEBIES.filter((f) => f.tier === 'easy').length;
+    const allCodes = CORP_FREEBIES.map((f) => f.code);
+    const counts = this.tracker.getCorpCounts(allCodes, this.currentDay);
+    const remainCnt = counts.todo + counts.skip;
+
     if (this.el.freebieDrawerSummary) {
-      this.el.freebieDrawerSummary.textContent = `4F · ${CORP_FREEBIES.length}社 · 直接领${easyCount}`;
+      this.el.freebieDrawerSummary.textContent = `已领 ${counts.done}/${counts.total} · 剩 ${remainCnt}`;
     }
+    if (this.el.fbStatDone) this.el.fbStatDone.textContent = `✅ 已领 ${counts.done}/${counts.total}`;
+    if (this.el.fbStatSkip) this.el.fbStatSkip.textContent = `⏳ 暂跳 ${counts.skip}`;
+    if (this.el.fbStatTodo) this.el.fbStatTodo.textContent = `⬜ 剩 ${counts.todo}`;
+
+    if (this.el.freebieStatusPills) {
+      const statusLabels = {
+        ALL: `全部 (${counts.total})`,
+        pending: `⬜+⏳ 未领完 (${remainCnt})`,
+        skip: `⏳ 仅暂跳 (${counts.skip})`,
+        done: `✅ 已领 (${counts.done})`,
+      };
+      this.el.freebieStatusPills.querySelectorAll('button').forEach((btn) => {
+        const s = btn.dataset.status || 'ALL';
+        btn.textContent = statusLabels[s] || s;
+        btn.classList.toggle('active', s === this.freebieStatusFilter);
+      });
+    }
+
     if (this.el.freebieHallPills) {
       const hallLabels = { ALL: '全4F', west3: '西3', west4: '西4', south3: '南3', south4: '南4' };
       this.el.freebieHallPills.querySelectorAll('button').forEach((btn) => {
         const hId = btn.dataset.hall || 'ALL';
-        const cnt = hId === 'ALL' ? CORP_FREEBIES.length : CORP_FREEBIES.filter((f) => f.hallId === hId).length;
-        btn.textContent = `${hallLabels[hId] || hId} (${cnt})`;
+        const hallItems = hId === 'ALL' ? CORP_FREEBIES : CORP_FREEBIES.filter((f) => f.hallId === hId);
+        const hCounts = this.tracker.getCorpCounts(
+          hallItems.map((f) => f.code),
+          this.currentDay
+        );
+        const hRem = hCounts.todo + hCounts.skip;
+        btn.textContent =
+          hCounts.done > 0
+            ? `${hallLabels[hId] || hId} (剩${hRem}/${hCounts.total})`
+            : `${hallLabels[hId] || hId} (${hCounts.total})`;
       });
     }
     if (this.el.freebieDrawerNote) {
-      this.el.freebieDrawerNote.innerHTML = `${this._escHtml(CORP_FREEBIES_META.note)}（汇总截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
+      this.el.freebieDrawerNote.innerHTML = `51社跨3日全局同步，<code>1451</code>/<code>1324</code> 按日独立记录（截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
     }
 
     const q = (this.el.freebieFilterInput?.value || '').trim();
@@ -414,6 +581,13 @@ class C109App {
     if (this.freebieTier !== 'ALL') {
       rows = rows.filter((f) => f.tier === this.freebieTier);
     }
+    if (this.freebieStatusFilter === 'pending') {
+      rows = rows.filter((f) => this.tracker.getCorpStatus(f.code, this.currentDay) !== 'done');
+    } else if (this.freebieStatusFilter === 'skip') {
+      rows = rows.filter((f) => this.tracker.getCorpStatus(f.code, this.currentDay) === 'skip');
+    } else if (this.freebieStatusFilter === 'done') {
+      rows = rows.filter((f) => this.tracker.getCorpStatus(f.code, this.currentDay) === 'done');
+    }
 
     listEl.innerHTML = '';
     if (rows.length === 0) {
@@ -423,18 +597,25 @@ class C109App {
 
     for (const fb of rows) {
       const shortHall = fb.hallName.replace(/\s*\(.*\)/g, '');
+      const st = this.tracker.getCorpStatus(fb.code, this.currentDay);
+      const daily = isDailyCorp(fb.code);
       const row = document.createElement('div');
-      row.className = 'freebie-row';
+      row.className = `freebie-row ${st === 'done' ? 'st-done' : st === 'skip' ? 'st-skip' : ''}`;
       const firstCond = fb.items[0]?.condition || '';
       const condSummary = fb.preAction || (firstCond.length > 36 ? `${firstCond.slice(0, 35)}…` : firstCond);
       const itemCode = `${shortHall} No.${fb.code} ${fb.name}`;
       const isSaved = this._isInChecklist(itemCode);
       row.innerHTML = `
+        <div class="fb-state-col">
+          <button class="fb-st-btn ${st === 'done' ? 'active-done' : ''}" data-act="done" title="${st === 'done' ? '已领（点击取消）' : '点击标记已领'}">${st === 'done' ? '✓' : '⬜'}</button>
+          <button class="fb-st-btn ${st === 'skip' ? 'active-skip' : ''}" data-act="skip" title="${st === 'skip' ? '暂跳中（点击取消）' : '排太长，先标暂跳'}">⏳</button>
+        </div>
         <span class="freebie-code-pill ${fb.tier}">${this._escHtml(shortHall)}<br/>${this._escHtml(fb.code)}</span>
         <div class="freebie-row-main">
           <div class="freebie-row-head">
             <strong>${this._escHtml(fb.name)}</strong>
             <span class="freebie-tier-tag" style="background:${fb.tierColor}">${this._escHtml(fb.tierLabel)}</span>
+            ${daily ? `<span class="fb-daily-tag" title="每日奖品独立，按日分别打卡">📅${this.currentDay}日目独立</span>` : ''}
           </div>
           <div class="freebie-row-items">🎁 ${this._escHtml(fb.summary)}</div>
           <div class="freebie-row-cond">${this._escHtml(condSummary)}</div>
@@ -442,11 +623,24 @@ class C109App {
         <button class="circle-star-btn ${isSaved ? 'saved' : ''}" data-chk-code="${this._escHtml(itemCode)}" title="${isSaved ? '已在巡礼清单（点击取消收藏）' : '加入巡礼清单'}">${isSaved ? '★' : '☆'}</button>
       `;
       row.addEventListener('click', (e) => {
-        if (e.target.closest('.circle-star-btn')) return;
+        if (e.target.closest('.circle-star-btn') || e.target.closest('.fb-st-btn')) return;
         this._ensureFloorVisible('4F');
         this.inspectBooth(fb.corpObj);
         this.scene3d.focusPoint(fb.x, fb.z, '4F', 48);
         this.el.sidebar.classList.remove('open');
+      });
+      row.querySelector('[data-act="done"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextSt = st === 'done' ? 'todo' : 'done';
+        if (nextSt === 'done') {
+          this.lastCheckedCorpPos = { x: fb.x, z: fb.z, floor: '4F', hallId: fb.hallId, label: itemCode };
+        }
+        this.tracker.setCorpStatus(fb.code, nextSt, this.currentDay);
+      });
+      row.querySelector('[data-act="skip"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextSt = st === 'skip' ? 'todo' : 'skip';
+        this.tracker.setCorpStatus(fb.code, nextSt, this.currentDay);
       });
       row.querySelector('.circle-star-btn').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -463,8 +657,9 @@ class C109App {
 
     if (this.el.circleCatalogSummary) {
       const d1Cnt = KNOWN_CIRCLES.filter((c) => c.day === 1).length;
+      const d2Cnt = KNOWN_CIRCLES.filter((c) => c.day === 2).length;
       const d3Cnt = KNOWN_CIRCLES.filter((c) => c.day === 3).length;
-      this.el.circleCatalogSummary.textContent = `1日目 ${d1Cnt}社 · 3日目东7 ${d3Cnt}社`;
+      this.el.circleCatalogSummary.textContent = `1日目 ${d1Cnt}社 · 2日目 ${d2Cnt}社 · 3日目 ${d3Cnt}社`;
     }
     if (this.el.circleCatalogNote) {
       this.el.circleCatalogNote.textContent = `${CIRCLE_CATALOG_META.note}（更新于 ${CIRCLE_CATALOG_META.updatedAt}；点击任意社团自动切至对应日程并在 3D 地图精准定位）`;
@@ -548,7 +743,7 @@ class C109App {
       });
     });
 
-    // Corporate Freebies (No-Purchase Giveaways) Drawer Filters & 3D Highlight Toggle
+    // Corporate Freebies (No-Purchase Giveaways) Drawer Filters, Nearest Unvisited & 3D Radar Toggle
     if (this.el.btnFreebieHighlight) {
       this.el.btnFreebieHighlight.addEventListener('click', () => {
         this.freebieHighlight = !this.freebieHighlight;
@@ -556,6 +751,23 @@ class C109App {
           this._setFloorView('4F');
         }
         this._syncFreebie3DHighlight();
+      });
+    }
+    if (this.el.btnFreebieNearest) {
+      this.el.btnFreebieNearest.addEventListener('click', () => {
+        this._navigateToNearestUnvisitedCorp();
+      });
+    }
+    if (this.el.freebieStatusPills) {
+      this.el.freebieStatusPills.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.freebieStatusFilter = btn.dataset.status || 'ALL';
+          this.el.freebieStatusPills.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this._renderCorpFreebies();
+          if (this.freebieHighlight) this._syncFreebie3DHighlight();
+        });
       });
     }
     if (this.el.freebieHallPills) {
@@ -1057,6 +1269,32 @@ class C109App {
         }
       });
     }
+    if (this.el.btnCpSkipNext) {
+      this.el.btnCpSkipNext.addEventListener('click', () => {
+        const stop = this._getCopilotStop();
+        if (!stop || !stop.corpCode || stop.kind === 'event') return;
+        const plan = getDayPlan(this.currentDay);
+        const pool =
+          this.planPhaseFilter === 'ALL'
+            ? plan?.stops || []
+            : (plan?.stops || []).filter((s) => s.phaseId === this.planPhaseFilter);
+        const curIdx = pool.findIndex((s) => s.id === stop.id);
+        this.tracker.setPlanStopSkipped(stop, this.currentDay);
+        const nextStop =
+          pool
+            .slice(curIdx + 1)
+            .find((s) => !s.optional && this.tracker.getPlanStopStatus(s, this.currentDay) === 'todo') ||
+          pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, this.currentDay) === 'todo') ||
+          pool[(curIdx + 1) % Math.max(1, pool.length)];
+        this.planFocusStopId = nextStop ? nextStop.id : null;
+        this._renderCopilotBar();
+        if (nextStop && typeof nextStop.x === 'number') {
+          this._ensureFloorVisible(nextStop.floor || '1F');
+          this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
+        }
+        this._flashGpsStatus('live', `⏳ 已暂跳「${stop.code} ${stop.shortTitle}」，稍后可在台账「仅暂跳」中一键补领`);
+      });
+    }
     if (this.el.btnCpDoneNext) {
       this.el.btnCpDoneNext.addEventListener('click', () => {
         const stop = this._getCopilotStop();
@@ -1124,6 +1362,8 @@ class C109App {
     this.el.hallListDayTag.textContent = `${info.label} (${info.date})`;
     this.scene3d.applyDay(day);
     this._renderHallCards();
+    this._renderCorpFreebies();
+    if (this.freebieHighlight) this._syncFreebie3DHighlight();
     this._syncDayPlan3D();
     this._renderDayPlan();
 
@@ -1713,7 +1953,8 @@ class C109App {
     let html = '';
     if (info.kind === 'plan_stop') {
       const s = info.stop;
-      const doneTag = this.planDoneIds.has(s.id) ? ' ✅已完成' : s.optional ? '（备选）' : '';
+      const st = this.tracker.getPlanStopStatus(s, this.currentDay);
+      const doneTag = st === 'done' ? ' ✅已完成' : st === 'skip' ? ' ⏳暂跳' : s.optional ? '（备选）' : '';
       html = `<strong>[${this._escHtml(s.badge)}] ${this._escHtml(s.code)} · ${this._escHtml(s.shortTitle)}${doneTag}</strong><br/>${this._escHtml(s.timeSlot || '')}${s.price ? ` · ${this._escHtml(s.price)}` : ''}`;
     } else if (info.kind === 'circle') {
       const c = info.circle;
@@ -1724,7 +1965,9 @@ class C109App {
       const h = HALL_BY_ID[b.hallId];
       if (b.boothType === 'corporate') {
         const fb = getCorpFreebieByCode(b.code);
-        html = `<strong>${fb ? '🎁 ' : ''}No.${b.code} ${b.name}</strong><br/>${h.name} (4F) · ${b.ip}${fb ? `<br/><span style="color:#fde047">🎁 免费无料(${fb.tierLabel})：${this._escHtml(fb.summary)}</span>` : ''}`;
+        const st = fb ? this.tracker.getCorpStatus(b.code, this.currentDay) : null;
+        const stBadge = st === 'done' ? ' ✅已领' : st === 'skip' ? ' ⏳暂跳' : fb ? ' ⬜未领' : '';
+        html = `<strong>${fb ? '🎁 ' : ''}No.${b.code} ${b.name}${stBadge}</strong><br/>${h.name} (4F) · ${b.ip}${fb ? `<br/><span style="color:#fde047">🎁 免费无料(${fb.tierLabel})：${this._escHtml(fb.summary)}</span>` : ''}`;
       } else {
         html = `<strong>${h.name} · ${b.code}区</strong> (${b.kind === 'wall' ? '壁摊' : '岛摊'})<br/>桌号：${b.minSpace}–${b.maxSpace} · 点击查看/导航`;
       }
@@ -1932,12 +2175,43 @@ class C109App {
           </div>
         `
         : '';
+      const corpSt = corpFreebie ? this.tracker.getCorpStatus(booth.code, this.currentDay) : null;
+      const corpDaily = corpFreebie ? isDailyCorp(booth.code) : false;
+      const corpStateHtml = corpFreebie
+        ? `
+          <div class="insp-link-row" style="margin-bottom:6px;align-items:center">
+            <button id="btn-insp-corp-done" class="${corpSt === 'done' ? 'btn-primary' : 'btn-secondary'} compact">${corpSt === 'done' ? '✅ 已领（点此取消）' : '⬜ 标记已领'}</button>
+            <button id="btn-insp-corp-skip" class="btn-secondary compact" style="${corpSt === 'skip' ? 'background:#f59e0b;border-color:#d97706;color:#fff' : ''}">${corpSt === 'skip' ? '⏳ 暂跳中（取消）' : '⏳ 暂跳稍后'}</button>
+            ${corpDaily ? `<span class="fb-daily-tag">📅${this.currentDay}日目独立</span>` : `<span style="font-size:10.5px;color:var(--text-muted)">跨3日同步</span>`}
+          </div>
+        `
+        : '';
       this.el.inspBody.innerHTML = `
+        ${corpStateHtml}
         ${freebieHtml}
         <div><strong>主要出展作品 / 关键词：</strong>${booth.ip}</div>
         ${booth.desc ? `<div><strong>官方册子参展说明：</strong>${booth.desc}</div>` : ''}
         <div style="color:var(--text-muted);font-size:11px">数据依据 C109 官方企业摊位册子${corpFreebie ? ` 及免费无料汇总（截至 ${CORP_FREEBIES_META.updatedAt}）` : '（11月20日時点 · 共127社）'}，限量发完即止。</div>
       `;
+      if (corpFreebie) {
+        const btnDone = document.getElementById('btn-insp-corp-done');
+        const btnSkip = document.getElementById('btn-insp-corp-skip');
+        if (btnDone) {
+          btnDone.addEventListener('click', () => {
+            const next = corpSt === 'done' ? 'todo' : 'done';
+            if (next === 'done') {
+              this.lastCheckedCorpPos = { x: booth.x, z: booth.z, floor: '4F', hallId: booth.hallId, label: baseTarget.label };
+            }
+            this.tracker.setCorpStatus(booth.code, next, this.currentDay);
+          });
+        }
+        if (btnSkip) {
+          btnSkip.addEventListener('click', () => {
+            const next = corpSt === 'skip' ? 'todo' : 'skip';
+            this.tracker.setCorpStatus(booth.code, next, this.currentDay);
+          });
+        }
+      }
       this.el.inspSpacePicker.classList.add('hidden');
       this.scene3d.showTargetPin({
         x: booth.x,
@@ -4643,30 +4917,18 @@ class C109App {
 
   // ==================== IMPORTED MULTI-STAGE DAY ROUTE CONTROLLER ====================
 
-  _loadPlanDoneIds() {
-    try {
-      const raw = localStorage.getItem(DAY_PLAN_DONE_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      return new Set();
+  _togglePlanStopDone(stop, isDone, day = this.currentDay) {
+    if (!stop) return;
+    if (isDone && stop.corpCode && typeof stop.x === 'number') {
+      this.lastCheckedCorpPos = {
+        x: stop.x,
+        z: stop.z,
+        floor: '4F',
+        hallId: stop.hallId || null,
+        label: `${stop.code} ${stop.shortTitle || stop.title || ''}`,
+      };
     }
-  }
-
-  _savePlanDoneIds() {
-    try {
-      localStorage.setItem(DAY_PLAN_DONE_STORAGE_KEY, JSON.stringify([...this.planDoneIds]));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-
-  _togglePlanStopDone(stopId, isDone) {
-    if (isDone) this.planDoneIds.add(stopId);
-    else this.planDoneIds.delete(stopId);
-    this._savePlanDoneIds();
-    this._syncDayPlan3D();
-    this._renderDayPlan();
+    this.tracker.setPlanStopDone(stop, isDone, day);
   }
 
   _syncDayPlan3D() {
@@ -4690,7 +4952,7 @@ class C109App {
     this.scene3d.renderPlanOverlay({
       stops: plan.stops,
       legs: routePack.legs,
-      completedIds: this.planDoneIds,
+      completedIds: this.tracker.getCompletedStopIdSet(plan),
       activePhaseId: this.planPhaseFilter,
       phaseColorMap,
     });
@@ -4709,7 +4971,7 @@ class C109App {
     if (this.el.dayPlanPanel) this.el.dayPlanPanel.classList.remove('hidden');
 
     const mainStops = plan.stops.filter((s) => !s.optional);
-    const doneCount = mainStops.filter((s) => this.planDoneIds.has(s.id)).length;
+    const doneCount = mainStops.filter((s) => this.tracker.isPlanStopDone(s, plan.day)).length;
     const progressText = `${doneCount}/${mainStops.length}`;
 
     if (this.el.dpqTitle) this.el.dpqTitle.textContent = `🗺️ ${plan.title}`;
@@ -4804,10 +5066,14 @@ class C109App {
       groupEl.appendChild(banner);
 
       for (const s of phStops) {
-        const isDone = this.planDoneIds.has(s.id);
+        const st = this.tracker.getPlanStopStatus(s, plan.day);
+        const isDone = st === 'done';
+        const isSkip = st === 'skip';
+        const isCorpStop = !!(s.corpCode && s.kind !== 'event');
+        const daily = isCorpStop && isDailyCorp(s.corpCode);
         const card = document.createElement('div');
-        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${s.optional ? 'optional' : ''}`;
-        const badgeBg = isDone ? '#10b981' : s.optional ? '#64748b' : ph.color;
+        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${s.optional ? 'optional' : ''}`;
+        const badgeBg = isDone ? '#10b981' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
 
         card.innerHTML = `
           <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记已去" />
@@ -4817,19 +5083,20 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._escHtml(s.title)}</div>
+            <div class="dp-stop-title">${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅${plan.day}日目独立</span>` : ''}</div>
             ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
           </div>
           <div class="dp-stop-actions">
             <button class="dp-mini-btn primary dp-btn-nav" title="从当前位置导航至此（支持第一人称实景）">🧭</button>
+            ${isCorpStop ? `<button class="dp-mini-btn warn ${isSkip ? 'active' : ''} dp-btn-skip" title="${isSkip ? '取消暂跳' : '排太长，标记暂跳稍后补领'}">⏳</button>` : ''}
             <button class="dp-mini-btn dp-btn-from" title="打卡本站并导航至下一站">⏭</button>
           </div>
         `;
 
         card.querySelector('.dp-stop-chk').addEventListener('change', (e) => {
-          this._togglePlanStopDone(s.id, e.target.checked);
+          this._togglePlanStopDone(s, e.target.checked, plan.day);
         });
 
         card.querySelector('.dp-stop-body').addEventListener('click', () => {
@@ -4850,6 +5117,14 @@ class C109App {
             this.el.sidebar.classList.remove('open');
           }
         });
+
+        const skipBtn = card.querySelector('.dp-btn-skip');
+        if (skipBtn) {
+          skipBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.tracker.setCorpStatus(s.corpCode, isSkip ? 'todo' : 'skip', plan.day);
+          });
+        }
 
         card.querySelector('.dp-btn-from').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -4882,8 +5157,12 @@ class C109App {
       return;
     }
 
+    const uCounts = this.tracker.getCorpCounts(
+      unsched.map((f) => f.code),
+      plan.day
+    );
     box.classList.remove('hidden');
-    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 点击定位/导航）`;
+    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 已领 ${uCounts.done}${uCounts.skip > 0 ? ` · 暂跳 ${uCounts.skip}` : ''} · 跨日同步）`;
     listEl.innerHTML = '';
 
     const hallGroups = [
@@ -4903,30 +5182,43 @@ class C109App {
       listEl.appendChild(hTitle);
 
       for (const f of rows) {
-        const doneKey = `d${plan.day}_unsched_${f.code}`;
-        const isDone = this.planDoneIds.has(doneKey);
+        const st = this.tracker.getCorpStatus(f.code, plan.day);
+        const isDone = st === 'done';
+        const isSkip = st === 'skip';
         const card = document.createElement('div');
-        card.className = `dp-unsched-card ${isDone ? 'done' : ''}`;
+        card.className = `dp-unsched-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''}`;
         const condText = (f.items || [])
           .map((it) => `${it.item}：${it.condition}`)
           .join('；');
 
         card.innerHTML = `
-          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记顺手已领" />
+          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记顺手已领（跨日同步至Day 2与台账）" />
           <div class="dp-unsched-body">
             <div class="dp-unsched-head">
               <span class="dp-unsched-code">No.${this._escHtml(f.code)}</span>
               <span class="dp-unsched-name">${this._escHtml(f.name)}</span>
               <span class="dp-unsched-tier ${this._escHtml(f.tier)}">${this._escHtml(f.tierLabel)}</span>
+              ${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}
             </div>
             <div class="dp-unsched-items">🎁 ${this._escHtml(f.summary)}</div>
             ${condText ? `<div class="dp-unsched-cond">${this._escHtml(condText)}</div>` : ''}
           </div>
-          <button class="dp-mini-btn primary dp-unsched-nav" title="导航至此企业摊">🧭</button>
+          <div class="dp-stop-actions">
+            <button class="dp-mini-btn primary dp-unsched-nav" title="导航至此企业摊">🧭</button>
+            <button class="dp-mini-btn warn ${isSkip ? 'active' : ''} dp-unsched-skip" title="${isSkip ? '取消暂跳' : '标记暂跳'}">⏳</button>
+          </div>
         `;
 
         card.querySelector('.dp-stop-chk').addEventListener('change', (e) => {
-          this._togglePlanStopDone(doneKey, e.target.checked);
+          if (e.target.checked) {
+            this.lastCheckedCorpPos = { x: f.x, z: f.z, floor: '4F', hallId: f.hallId, label: `${f.hallName} No.${f.code} ${f.name}` };
+          }
+          this.tracker.setCorpStatus(f.code, e.target.checked ? 'done' : 'todo', plan.day);
+        });
+
+        card.querySelector('.dp-unsched-skip').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.tracker.setCorpStatus(f.code, isSkip ? 'todo' : 'skip', plan.day);
         });
 
         card.querySelector('.dp-unsched-body').addEventListener('click', () => {
@@ -4970,7 +5262,11 @@ class C109App {
       const hit = pool.find((s) => s.id === this.planFocusStopId);
       if (hit) return hit;
     }
-    return pool.find((s) => !s.optional && !this.planDoneIds.has(s.id)) || pool[0];
+    return (
+      pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo') ||
+      pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip') ||
+      pool[0]
+    );
   }
 
   _stepCopilotStop(delta) {
@@ -5017,14 +5313,16 @@ class C109App {
     if (!plan || !this.el.routeCopilotBar) return;
 
     const mainStops = plan.stops.filter((s) => !s.optional);
-    const doneCount = mainStops.filter((s) => this.planDoneIds.has(s.id)).length;
+    const doneCount = mainStops.filter((s) => this.tracker.isPlanStopDone(s, plan.day)).length;
     const progTxt = `${doneCount}/${mainStops.length}`;
 
     const stop = this._getCopilotStop();
     if (!stop) return;
     const ph = plan.phases.find((p) => p.id === stop.phaseId);
-    const isDone = this.planDoneIds.has(stop.id);
-    const badgeColor = isDone ? '#10b981' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
+    const st = this.tracker.getPlanStopStatus(stop, plan.day);
+    const isDone = st === 'done';
+    const isSkip = st === 'skip';
+    const badgeColor = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
 
     if (this.el.cpCollapsedPill) this.el.cpCollapsedPill.classList.toggle('hidden', !this.copilotCollapsed);
     if (this.el.cpExpandedCard) this.el.cpExpandedCard.classList.toggle('hidden', this.copilotCollapsed);
@@ -5040,7 +5338,7 @@ class C109App {
     if (this.el.cpProgPill) this.el.cpProgPill.textContent = progTxt;
 
     if (this.el.cpStopBadge) {
-      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : stop.badge;
+      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : isSkip ? `⏳${stop.badge}` : stop.badge;
       this.el.cpStopBadge.style.background = badgeColor;
     }
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
@@ -5056,6 +5354,10 @@ class C109App {
         !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
       this.el.btnCpNav.textContent = routingThis ? '👁️ 开启实景导引' : '🧭 导航去这';
       this.el.btnCpNav.className = routingThis ? 'cp-act-btn fpv-ready' : 'cp-act-btn primary';
+    }
+    if (this.el.btnCpSkipNext) {
+      const showSkip = !!(stop.corpCode && stop.kind !== 'event');
+      this.el.btnCpSkipNext.classList.toggle('hidden', !showSkip);
     }
 
     // Compact phase chips right inside the Co-Pilot bar
@@ -5107,7 +5409,10 @@ class C109App {
 
     const plan = getDayPlan(stop.day);
     const phase = plan?.phases.find((p) => p.id === stop.phaseId);
-    const isDone = this.planDoneIds.has(stop.id);
+    const st = this.tracker.getPlanStopStatus(stop, stop.day || this.currentDay);
+    const isDone = st === 'done';
+    const isSkip = st === 'skip';
+    const isCorpStop = !!(stop.corpCode && stop.kind !== 'event');
 
     this.inspectedItem = {
       kind: 'plan_stop',
@@ -5127,8 +5432,8 @@ class C109App {
       });
     }
 
-    this.el.inspBadge.textContent = `${phase ? phase.shortLabel : '1日目路线'} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
-    this.el.inspBadge.style.background = isDone ? '#10b981' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
+    this.el.inspBadge.textContent = `${phase ? phase.shortLabel : `${stop.day}日目路线`} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
+    this.el.inspBadge.style.background = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
     this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
     this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
 
@@ -5148,6 +5453,7 @@ class C109App {
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
       <div class="insp-link-row" style="margin-top:4px">
         <button id="btn-insp-plan-done" class="btn-secondary compact">${isDone ? '↺ 取消已完成' : '✅ 标记本站已去'}</button>
+        ${isCorpStop ? `<button id="btn-insp-plan-skip" class="btn-secondary compact" style="${isSkip ? 'background:#f59e0b;border-color:#d97706;color:#fff' : ''}">${isSkip ? '↺ 取消暂跳' : '⏳ 标为暂跳'}</button>` : ''}
         <button id="btn-insp-plan-next" class="btn-primary compact">⏭ 打卡并去下一站</button>
         ${links.join('')}
       </div>
@@ -5156,8 +5462,13 @@ class C109App {
     const doneBtn = document.getElementById('btn-insp-plan-done');
     if (doneBtn) {
       doneBtn.addEventListener('click', () => {
-        this._togglePlanStopDone(stop.id, !this.planDoneIds.has(stop.id));
-        this.inspectPlanStop(stop);
+        this._togglePlanStopDone(stop, !this.tracker.isPlanStopDone(stop, stop.day || this.currentDay), stop.day || this.currentDay);
+      });
+    }
+    const skipBtn = document.getElementById('btn-insp-plan-skip');
+    if (skipBtn) {
+      skipBtn.addEventListener('click', () => {
+        this.tracker.setCorpStatus(stop.corpCode, isSkip ? 'todo' : 'skip', stop.day || this.currentDay);
       });
     }
     const nextBtn = document.getElementById('btn-insp-plan-next');
@@ -5177,9 +5488,11 @@ class C109App {
   navigateToNextPlanStop() {
     const plan = getDayPlan(this.currentDay);
     if (!plan) return;
-    const next = plan.stops.find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget);
+    const next =
+      plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
+      plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip' && s.navTarget);
     if (!next) {
-      alert('🎉 1日目 实战路径的所有主站均已打卡完成！');
+      alert(`🎉 ${this.currentDay}日目 实战路径的所有主站均已打卡完成！`);
       return;
     }
     this._switchTab('nav');
@@ -5192,8 +5505,7 @@ class C109App {
     const plan = getDayPlan(stop.day || this.currentDay);
     if (!plan) return;
     // Mark current stop visited & update user position to this stop
-    this.planDoneIds.add(stop.id);
-    this._savePlanDoneIds();
+    this._togglePlanStopDone(stop, true, plan.day);
     if (stop.navTarget) {
       const nt = stop.navTarget;
       const startLabel = `${stop.code} ${stop.shortTitle}`;
@@ -5223,12 +5535,12 @@ class C109App {
     }
     const idx = plan.stops.findIndex((s) => s.id === stop.id);
     const next =
-      plan.stops.slice(idx + 1).find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget) ||
-      plan.stops.find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget);
+      plan.stops.slice(idx + 1).find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
+      plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
+      plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip' && s.navTarget);
 
     this.planFocusStopId = next ? next.id : null;
-    this._syncDayPlan3D();
-    this._renderDayPlan();
+    this._renderCopilotBar();
 
     if (!next) {
       alert(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`);
@@ -5251,14 +5563,250 @@ class C109App {
         id: `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         code: s.code,
         note,
-        done: this.planDoneIds.has(s.id),
+        done: this.tracker.isPlanStopDone(s, plan.day),
         pos: s.navTarget || null,
       });
       added++;
     }
     this._saveChecklist();
     this._renderChecklist();
-    this._flashGpsStatus('live', added > 0 ? `已同步 ${added} 个 1日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中');
+    this._flashGpsStatus('live', added > 0 ? `已同步 ${added} 个 ${this.currentDay}日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中');
+  }
+
+  // ==================== PERSISTENCE / RECOVERY URL / GITHUB GIST CLOUD SYNC ====================
+
+  _checkIncomingSyncHash() {
+    try {
+      const hash = window.location.hash || '';
+      if (!hash.includes('#sync=')) return '';
+      const res = this.tracker.importFromText(hash, 'merge');
+      try {
+        history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      } catch {
+        // ignore
+      }
+      return `☁️ 已从恢复链接合并进度：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`;
+    } catch {
+      return '';
+    }
+  }
+
+  _updateSyncButtonBadges() {
+    const st = this.tracker.cloudStatus;
+    const hasToken = !!(this.tracker.gistCfg && this.tracker.gistCfg.token);
+    const applyBtn = (btn, idleLabel) => {
+      if (!btn) return;
+      btn.classList.remove('synced', 'queued');
+      if (st === 'syncing') {
+        btn.textContent = '☁️ 同步中…';
+      } else if (st === 'ok') {
+        btn.textContent = '☁️ 已云同步';
+        btn.classList.add('synced');
+      } else if (st === 'offline_queued') {
+        btn.textContent = '☁️ 待补传';
+        btn.classList.add('queued');
+      } else if (st === 'error') {
+        btn.textContent = '⚠️ 同步失败';
+      } else if (hasToken) {
+        btn.textContent = '☁️ 云已连';
+        btn.classList.add('synced');
+      } else {
+        btn.textContent = idleLabel;
+      }
+    };
+    applyBtn(this.el.btnOpenSyncModal, '☁️ 同步');
+    applyBtn(this.el.btnDpOpenSync, '☁️ 云同步');
+  }
+
+  _openSyncModal() {
+    if (!this.el.syncModal) return;
+    if (this.el.syncGistToken) this.el.syncGistToken.value = this.tracker.gistCfg.token || '';
+    if (this.el.syncGistId) this.el.syncGistId.value = this.tracker.gistCfg.gistId || '';
+    if (this.el.syncGistAuto) this.el.syncGistAuto.checked = this.tracker.gistCfg.autoSync !== false;
+    this._renderSyncModalStatus();
+    this.el.syncModal.classList.remove('hidden');
+  }
+
+  _closeSyncModal() {
+    if (this.el.syncModal) this.el.syncModal.classList.add('hidden');
+  }
+
+  _renderSyncModalStatus() {
+    const counts = this.tracker.getCorpCounts(
+      CORP_FREEBIES.map((f) => f.code),
+      this.currentDay
+    );
+    const planDoneCnt = Object.keys(this.tracker.state.planDone || {}).length;
+
+    if (this.el.syncLocalStatus) {
+      const idbTxt = this.tracker.idbReady ? '✅ IndexedDB 镜像正常' : 'IndexedDB 初始化中';
+      const persTxt =
+        this.tracker.storagePersisted === true
+          ? ' · 🔒 系统防清理已授权'
+          : this.tracker.storagePersisted === false
+            ? ' · 建议添加到主屏幕防清理'
+            : '';
+      this.el.syncLocalStatus.textContent = `💾 localStorage + ${idbTxt}${persTxt}`;
+    }
+
+    if (this.el.syncSummaryLine) {
+      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（51社跨3日全局同步；1451/1324按日独立）`;
+    }
+
+    if (this.el.syncGistId && this.tracker.gistCfg.gistId && !this.el.syncGistId.value) {
+      this.el.syncGistId.value = this.tracker.gistCfg.gistId;
+    }
+
+    if (this.el.syncCloudMsg) {
+      const msgEl = this.el.syncCloudMsg;
+      msgEl.classList.remove('ok', 'err', 'warn');
+      if (this.tracker.cloudMessage) {
+        msgEl.textContent = this.tracker.cloudMessage;
+        if (this.tracker.cloudStatus === 'ok') msgEl.classList.add('ok');
+        else if (this.tracker.cloudStatus === 'error') msgEl.classList.add('err');
+        else if (this.tracker.cloudStatus === 'offline_queued' || this.tracker.cloudStatus === 'syncing') {
+          msgEl.classList.add('warn');
+        }
+      } else if (this.tracker.gistCfg.token) {
+        const lastTxt = this.tracker.gistCfg.lastSyncAt
+          ? `上次同步 ${new Date(this.tracker.gistCfg.lastSyncAt).toLocaleString('zh-CN')}`
+          : '已填 Token，点击上方按钮立即双向合并';
+        msgEl.textContent = `☁️ 私有 Gist 已就绪（${lastTxt}）`;
+        msgEl.classList.add('ok');
+      } else {
+        msgEl.textContent = '未配置云同步（当前以本机 localStorage + IndexedDB 双写离线保护运行中）';
+      }
+    }
+  }
+
+  _setSyncFeedback(msg, level = 'ok') {
+    if (!this.el.syncCloudMsg) return;
+    this.el.syncCloudMsg.classList.remove('ok', 'err', 'warn');
+    if (level) this.el.syncCloudMsg.classList.add(level);
+    this.el.syncCloudMsg.textContent = msg;
+  }
+
+  _bindSyncModal() {
+    if (this.el.btnOpenSyncModal) {
+      this.el.btnOpenSyncModal.addEventListener('click', () => this._openSyncModal());
+    }
+    if (this.el.btnDpOpenSync) {
+      this.el.btnDpOpenSync.addEventListener('click', () => this._openSyncModal());
+    }
+    if (this.el.btnCloseSyncModal) {
+      this.el.btnCloseSyncModal.addEventListener('click', () => this._closeSyncModal());
+    }
+    if (this.el.syncModal) {
+      this.el.syncModal.addEventListener('click', (e) => {
+        if (e.target === this.el.syncModal) this._closeSyncModal();
+      });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.el.syncModal && !this.el.syncModal.classList.contains('hidden')) {
+        this._closeSyncModal();
+      }
+    });
+
+    if (this.el.btnCopySyncUrl) {
+      this.el.btnCopySyncUrl.addEventListener('click', async () => {
+        const url = this.tracker.exportRecoveryUrl();
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(url);
+            this._setSyncFeedback('✅ 恢复链接已复制到剪贴板！发到微信/备忘录即可随时秒恢复或换机同步。', 'ok');
+          } else {
+            window.prompt('请复制以下完整恢复链接（含你的全部打卡记录）：', url);
+          }
+        } catch {
+          window.prompt('请复制以下完整恢复链接（含你的全部打卡记录）：', url);
+        }
+      });
+    }
+
+    if (this.el.btnExportSyncJson) {
+      this.el.btnExportSyncJson.addEventListener('click', () => {
+        const json = this.tracker.exportFullJson();
+        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+        a.href = url;
+        a.download = `c109-progress-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this._setSyncFeedback(`⬇️ 已导出本机备份文件 c109-progress-${stamp}.json`, 'ok');
+      });
+    }
+
+    if (this.el.inputImportSyncJson) {
+      this.el.inputImportSyncJson.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const res = this.tracker.importFromText(String(reader.result || ''), 'merge');
+            this._renderSyncModalStatus();
+            this._setSyncFeedback(`✅ JSON 合并成功：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`, 'ok');
+          } catch (err) {
+            this._setSyncFeedback(`⚠️ 导入失败：${err.message || 'JSON 格式不正确'}`, 'err');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    }
+
+    if (this.el.btnImportSyncText) {
+      this.el.btnImportSyncText.addEventListener('click', () => {
+        const raw = (this.el.syncImportText?.value || '').trim();
+        try {
+          const res = this.tracker.importFromText(raw, 'merge');
+          if (this.el.syncImportText) this.el.syncImportText.value = '';
+          this._renderSyncModalStatus();
+          this._setSyncFeedback(`✅ 已合并恢复：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`, 'ok');
+        } catch (err) {
+          this._setSyncFeedback(`⚠️ 恢复失败：${err.message || '请检查链接或进度码'}`, 'err');
+        }
+      });
+    }
+
+    if (this.el.btnSyncGistNow) {
+      this.el.btnSyncGistNow.addEventListener('click', async () => {
+        const token = (this.el.syncGistToken?.value || '').trim();
+        const gistId = (this.el.syncGistId?.value || '').trim();
+        const autoSync = this.el.syncGistAuto ? this.el.syncGistAuto.checked : true;
+        if (!token) {
+          this._setSyncFeedback('⚠️ 请先粘贴仅含 gist 权限的 GitHub Token', 'err');
+          return;
+        }
+        this.tracker.saveGistConfig({ token, gistId, autoSync });
+        this.el.btnSyncGistNow.disabled = true;
+        try {
+          const res = await this.tracker.syncWithGist({ silent: false });
+          if (res && res.gistId && this.el.syncGistId) {
+            this.el.syncGistId.value = res.gistId;
+          }
+          this._renderSyncModalStatus();
+        } catch (err) {
+          this._setSyncFeedback(`⚠️ ${err.message || '云同步失败'}`, 'err');
+        } finally {
+          this.el.btnSyncGistNow.disabled = false;
+        }
+      });
+    }
+
+    if (this.el.btnSyncGistClear) {
+      this.el.btnSyncGistClear.addEventListener('click', () => {
+        this.tracker.clearGistConfig();
+        if (this.el.syncGistToken) this.el.syncGistToken.value = '';
+        if (this.el.syncGistId) this.el.syncGistId.value = '';
+        this._renderSyncModalStatus();
+        this._setSyncFeedback('已清除本机保存的 GitHub Token（本地进度记录不受影响）', 'warn');
+      });
+    }
   }
 }
 
