@@ -1,16 +1,16 @@
 /**
- * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (43 Booths)
- * Strictly filtered to FREE items requiring NO purchase (excludes paid-only purchase bonuses).
- * Source: https://akihabara-bc.jp/comiket-novelty-guide (as of 2026-12-25 09:28 JST),
+ * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (53 Booths)
+ * Strictly filtered to FREE items requiring NO purchase (excludes paid-only purchase bonuses & pre-order paid redemptions).
+ * Source: https://akihabara-bc.jp/comiket-novelty-guide/ (updated 2026-12-27 09:45 JST),
  * aligned to official C109_Kigyou_Booth_Pamphlet.pdf 4F hall assignments (West 3/4, South 3/4).
  */
 import { CORPORATE_BOOTHS, HALL_BY_ID } from './venue-data.js';
 
 export const CORP_FREEBIES_META = {
-  updatedAt: '2026-12-25',
-  sourceUrl: 'https://akihabara-bc.jp/comiket-novelty-guide',
+  updatedAt: '2026-12-27 09:45 JST',
+  sourceUrl: 'https://akihabara-bc.jp/comiket-novelty-guide/',
   sourceLabel: 'AKIHABARA BASECAMP 无料汇总',
-  note: '仅收录无需消费的免费配布/无料（已剔除消费满赠），均需持入场券/手环进场且限量发完即止；企业馆 12/29–30 至 17:00、12/31 至 16:00。',
+  note: '已更新至 12/27 09:45 JST 最新版（53社，新增10社＋7社细则升级），仅收录零消费免费无料，均需持入场券/手环进场且限量发完即止；12/29–30 至 17:00、12/31 至 16:00。',
 };
 
 const TIER_META = {
@@ -20,7 +20,7 @@ const TIER_META = {
 };
 
 const RAW_CORP_FREEBIES = [
-  // ==================== WEST 3 HALL (4F · 11 Booths) ====================
+  // ==================== WEST 3 HALL (4F · 15 Booths) ====================
   {
     code: '1111',
     tier: 'easy',
@@ -40,6 +40,15 @@ const RAW_CORP_FREEBIES = [
     ],
   },
   {
+    code: '1131',
+    tier: 'task',
+    preAction: '现场免费三角抽奖 · 18+',
+    summary: '免费三角抽奖 + 特别版 VR 试玩',
+    items: [
+      { item: '免费三角抽奖（無料の三角くじ）', condition: '展位免费参加（限 18 岁以上，签与部分景品发完即止；另可免费体验 C109 特别版 VR 试玩）', easy: false },
+    ],
+  },
+  {
     code: '1133',
     tier: 'task',
     preAction: '打开DLsite个人页',
@@ -54,8 +63,8 @@ const RAW_CORP_FREEBIES = [
     preAction: '',
     summary: '《FX战士久留美》门挂牌 + 《世界顶尖的暗杀者》明信片',
     items: [
-      { item: '《FX战士久留美》「希望 or 绝望」特制门挂牌（多作品合发）', condition: '展位免费配布（配布时段未公布，发完即止）', easy: true },
-      { item: 'TV 动画《世界顶尖的暗杀者转生为异世界贵族》明信片（多作品合发）', condition: '展位免费配布（配布时段未公布，发完即止，视现场情况可能变更/中止）', easy: true },
+      { item: '《FX战士久留美》「希望 or 绝望」特制门挂牌（多作品合发）', condition: '展位免费配布（配布时段未定，请勿向工作人员询问时间，发完即止）', easy: true },
+      { item: 'TV 动画《世界顶尖的暗杀者转生为异世界贵族》明信片（多作品合发）', condition: '展位免费配布（配布时段未定，视现场情况可能变更/中止）', easy: true },
     ],
   },
   {
@@ -86,12 +95,36 @@ const RAW_CORP_FREEBIES = [
     ],
   },
   {
+    code: '1222',
+    tier: 'easy',
+    preAction: '直领红包袋 · 贴MAP/发帖领文件夹&贴纸',
+    summary: '虎穴红包袋(含300円券) + 文件夹 + 胖次贴纸',
+    items: [
+      { item: '红包袋「ないしょのお年玉」（内含虎穴通贩满3,000円减300円优惠券）', condition: '会期中在展位及周边免费配布（优惠券有效期 12/29–1/31，限量）', easy: true },
+      { item: '透明文件夹（1 种，ぽん/ツキギ/緋賀ゆかり绘）', condition: '参加「癖シチュつながりMAP」贴贴纸即可领取（先到先得）', easy: false },
+      { item: '「おぱんつステッカー」贴纸', condition: '参加 MAP 并拍摄展位照发 SNS（限量）', easy: false },
+    ],
+  },
+  {
     code: '1231',
     tier: 'easy',
-    preAction: '',
-    summary: '蜜瓜原创无纺布手提袋',
+    preAction: '直领袋&胖次口罩 · 免费抽签赢口罩夹',
+    summary: '蜜瓜无纺布袋 + 胖次口罩(3种) + 开运抽签口罩夹',
     items: [
       { item: 'Melonbooks 原创无纺布手提袋', condition: '展位直接免费配布（数量有限，发完即止）', easy: true },
+      { item: '胖次口罩（パンツマスク，3 种花纹无纺布口罩）', condition: '展位直接免费配布（数量有限，发完即止）', easy: true },
+      { item: 'めろんちゃん口罩收纳夹（随机 2 种）', condition: '免费参加「開運パンツみくじ」抽中大吉即赠（每人限 1 次，发完即止）', easy: false },
+    ],
+  },
+  {
+    code: '1232',
+    tier: 'easy',
+    preAction: '直领入浴剂 · 诊断抽奖 · 发帖领袜子/镜卡(不可截图)',
+    summary: '辣妹香气入浴剂 + 免费抽奖 + Logo袜子/镜卡',
+    items: [
+      { item: '「“辣妹的香气”入浴剂（“ギャルの香り”入浴剤）」', condition: '到展位即可直接免费领取（每人会期限 1 次，各日发完即止）', easy: true },
+      { item: '「对宅温柔的 FANZA 同人抽奖（オタクに優しいFANZA同人くじ）」', condition: '向展位辣妹工作人员出示「あなたがハマるギャルタイプ診断」结果即可参加', easy: false },
+      { item: 'Logo 袜子 或 便携镜卡（带盒）二选一', condition: '将诊断结果或展位照带 #オタクに優しいFANZA同人 发 SNS，并在受付出示发帖完成画面（⚠️不可截图！各日发完即止）', easy: false },
     ],
   },
   {
@@ -119,16 +152,25 @@ const RAW_CORP_FREEBIES = [
     ],
   },
   {
+    code: '1272',
+    tier: 'easy',
+    preAction: '',
+    summary: 'あみこちゃん美味棒 + アキバこんぷれっくす出张版',
+    items: [
+      { item: '「あみこちゃん うmy棒（美味棒）」＋「アキバこんぷれっくす! あみあみ出张版」', condition: '展位免费配布（时间未定，视拥堵可能调整，发完即止）', easy: true },
+    ],
+  },
+  {
     code: '1911',
     tier: 'task',
     preAction: '现场免费抽奖',
     summary: '免费抽奖（鼠标垫 / 布海报等非卖品）',
     items: [
-      { item: 'C109 限定非卖品新周边（鼠标垫、布海报等）', condition: '免费参加展位抽奖活动（当场开奖；另有与多家同人社团联动企划待公布）', easy: false },
+      { item: 'C109 限定非卖品新周边（鼠标垫、布海报等）', condition: '免费参加展位抽奖活动（当场开奖；另有与多家同人社团联动企划）', easy: false },
     ],
   },
 
-  // ==================== WEST 4 HALL (4F · 11 Booths) ====================
+  // ==================== WEST 4 HALL (4F · 13 Booths) ====================
   {
     code: '1323',
     tier: 'easy',
@@ -142,24 +184,25 @@ const RAW_CORP_FREEBIES = [
   },
   {
     code: '1324',
-    tier: 'tba',
-    preAction: '',
-    summary: 'Frontier Works 无料（待公布）',
+    tier: 'task',
+    preAction: '关注X领日替香卡 · 试玩领透明明信片&湿巾',
+    summary: '摩擦生香禁断卡(日替) + 透明明信片套装 + 湿巾',
     items: [
-      { item: '无料ノベルティ（具体品目未公布；另有 2027 新游试玩）', condition: '官方企业册子已公布配布，具体条件待公布', easy: false },
+      { item: '「摩擦生香禁断卡（コスって香る禁断カード）」（12/29深月 · 12/30時子 · 12/31さやか）', condition: '当日向工作人员出示作品官方 X 关注画面即可领取（发完即止）', easy: false },
+      { item: '游戏画面风透明明信片（深月ver+画框ver 套装）＋ 湿巾（汗拭きシート）', condition: '在展位试玩 2027 年预定发售 Steam 新作游戏即可领取（3 日通用，发完即止）', easy: false },
     ],
   },
   {
     code: '1331',
     tier: 'task',
-    preAction: '提前关注X · 集齐可转摇奖',
+    preAction: '提前关注X · 集齐4项可转摇奖',
     summary: '迷你CD挂件 + 徽章 + 贴纸包 + A2海报 + 摇奖',
     items: [
       { item: '迷你 CD 风钥匙扣', condition: '参加展位 OriginalSoundtrack 活动（限量）', easy: false },
       { item: '徽章（缶バッジ）', condition: '关注《TERBIS》官方 X（限量）', easy: false },
       { item: '贴纸包（ステッカーパック）', condition: '参加《TERBIS》YouTube 活动（限量）', easy: false },
       { item: 'A2 海报', condition: '在 SNS 发布展位照片（限量）', easy: false },
-      { item: '追加摇奖机（ガラポン）', condition: '完成以上全部活动即可挑战（限量，可能提前结束）', easy: false },
+      { item: '追加摇奖机（ガラポン）', condition: '完成以上全部 4 项活动即可挑战（限量，可能提前结束）', easy: false },
     ],
   },
   {
@@ -177,7 +220,16 @@ const RAW_CORP_FREEBIES = [
     preAction: '',
     summary: '《C109 增刊号》特别画集册子',
     items: [
-      { item: '特别册子《月刊ラブコメパールインブルー C109増刊号》（桃稚ちあ/春日いづれ/カオミン/タケウチ リョースケ新绘）', condition: '免费配布，限量发完即止（文中未见额外门槛；其他无料待公布）', easy: true },
+      { item: '特别册子《月刊ラブコメパールインブルー C109増刊号》（桃稚ちあ/春日いづれ/カオミン/タケウチ リョースケ新绘）', condition: '免费配布，限量发完即止（未见额外门槛；其他无料待公布）', easy: true },
+    ],
+  },
+  {
+    code: '1351',
+    tier: 'easy',
+    preAction: '拥堵缓解后开始配布',
+    summary: '莲之空免费3件套装（入学案内/PR卡/新绘漫画·购物袋装）',
+    items: [
+      { item: '免费配布套装（106期入学案内・LoveLive!卡 PR 卡・千种みのり新绘漫画『da capo』，装入购物袋）', condition: '免费配布，会期每人限 1 套；待现场拥堵缓解后开始发放（开始与结束由官方 X 及现场公告，发完即止）', easy: true },
     ],
   },
   {
@@ -190,7 +242,7 @@ const RAW_CORP_FREEBIES = [
       { item: '「シルバニアへようこそ！」欢迎周边套装（纸袋 / 文件夹 / 贴式暖宝宝 / 角色资料 / 随机杯垫）', condition: '关注官方 X 并带 #白銀の城コミケ109 发帖（发完即止）', easy: false },
       { item: '亚克力色纸 + Fami通《白银之城》上线纪念小册子', condition: '向工作人员出示游戏 UID 或现场下载游戏（发完即止）', easy: false },
       { item: '冬 CM 限定「2027 年历」', condition: '参加展位解谜活动（发完即止）', easy: false },
-      { item: '【手渡会限定】亲笔签名杯垫（随机）', condition: '12/29（东云海）・12/31（えなこ）13:20–13:35 手渡会限定；当日 10:30 起在舞台区前领参加整理券（发完即止）', easy: false },
+      { item: '【手渡会限定】亲笔签名杯垫（随机）', condition: '12/29（东云海）・12/31（えなこ）13:00–13:35 手渡会限定；当日 10:30 起在舞台区前领参加整理券（发完即止）', easy: false },
     ],
   },
   {
@@ -233,33 +285,63 @@ const RAW_CORP_FREEBIES = [
     ],
   },
   {
-    code: '1461',
-    tier: 'tba',
-    preAction: '关注官推待公布规则',
-    summary: '2027年历 / 御守 / 纸袋 / 抱枕 / 毛毯 / 文件夹',
+    code: '1451',
+    tier: 'easy',
+    preAction: '直领筷子 · 装游戏领荞麦干面&免费大抽奖',
+    summary: '原创一次性筷子 + 闪乱特制荞麦干面 + 免费大抽奖',
     items: [
-      { item: '2027 年历、御守、纸袋、抱枕、毛毯、文件夹等', condition: '面向展位到场观众免费配布，具体发放方式待官方 X 公布（注：「イツカ毛毯」为抽奖会奖品）', easy: false },
+      { item: '原创一次性筷子（オリジナル割り箸）', condition: '展位直接免费配布（数量限定）', easy: true },
+      { item: 'シノネク特制荞麦干面（乾麺）', condition: '出示《シノビNEXUS》标题画面或已安装画面即可领取（数量限定）', easy: false },
+      { item: 'ハニパレ大抽选会（1等迷你抱枕 / 2等亚克力夹 / 3等 IC 卡贴纸）', condition: '出示《ドルウェブ》或《シノネク》标题/已安装画面即可免费抽（每作品每人每日限 1 次，人多发整理券）', easy: false },
+    ],
+  },
+  {
+    code: '1461',
+    tier: 'task',
+    preAction: '关注X+应募CBT领纸袋&年历 · 整理券需带证件',
+    summary: '纸袋 + 2027年历 + 展位扭蛋(毛毯/抱枕/御守/文件夹)',
+    items: [
+      { item: '纸袋（ショッパー）＋ 『MIRESI』2027 年历', condition: '关注官方 X（@Miresi_jp）并应募 CBT（先行测试）即可领取（特设站报酬①②）', easy: false },
+      { item: '展位扭蛋（ガチャ）：A赏 イツカ毛毯 / B赏 イツカ抱枕 / C赏 御守 / D赏 文件夹', condition: '参加展位扭蛋（具体条件与次数以现场为准）；⚠️整理券活动必带本人身份证件，截屏严禁修图或裁剪', easy: false },
     ],
   },
 
-  // ==================== SOUTH 3 HALL (4F · 9 Booths) ====================
+  // ==================== SOUTH 3 HALL (4F · 12 Booths) ====================
+  {
+    code: '111',
+    tier: 'tba',
+    preAction: '',
+    summary: 'Easiverse 到场免费配布（品目未公布）',
+    items: [
+      { item: '到场者免费配布无料（品目未公布；本展位不设物贩）', condition: '面向到场观众免费配布（11:00–12:00 有一日店长远程互动企划）', easy: false },
+    ],
+  },
   {
     code: '112',
     tier: 'task',
     preAction: '双关X+发帖 · 可与南4联动集章',
-    summary: '《棕色尘埃2》索尼亚贴纸 + 联动集章无料',
+    summary: '《棕色尘埃2》索尼亚贴纸 + 集章换明信片&贴纸',
     items: [
       { item: '《トロンプルイユ》×《棕色尘埃 2》索尼亚限定贴纸', condition: '在 X 关注 @trompe_official 与 @BROWNDUST2_JP，拍展位照带 #トロンプルイユ #ブラウンダスト2 发帖出示（不买美瞳也可参加）', easy: false },
-      { item: '《棕色尘埃 2》联动集章无料', condition: '与南 4 No.2541、临海广域防灾公园（12/29–30 10:30–16:00）3 处集满 2 章后去 No.2541 兑换（每人限 1 次，限量）', easy: false },
+      { item: '《棕色尘埃 2》联动集章无料（明信片 ＋ 贴纸 1 或 3 张）', condition: '与南 4 No.2541、临海广域防灾公园（12/29–30 10:30–16:00）3 处集满 2 章后去 No.2541 兑换（2章送1贴，3章送3贴；12/31 公园关闭）', easy: false },
+    ],
+  },
+  {
+    code: '121',
+    tier: 'task',
+    preAction: '关注官方SNS领纸袋',
+    summary: '活动限定配布纸袋',
+    items: [
+      { item: 'ぞんびーず 活动限定配布纸袋', condition: '关注官方 SNS 即可免费领取（另有「もぐにゃ」人偶打卡合影）', easy: false },
     ],
   },
   {
     code: '2121',
     tier: 'easy',
-    preAction: '',
-    summary: '秋田书店 特制购物袋',
+    preAction: '不定期配布',
+    summary: '秋田书店 大判特制购物袋',
     items: [
-      { item: '特制购物袋（特製ショッパー）', condition: '展位免费配布', easy: true },
+      { item: '大判特制购物袋（特製ショッパー）', condition: '展位不定期免费配布（今年移至南 3 馆，发完即止）', easy: true },
     ],
   },
   {
@@ -269,6 +351,15 @@ const RAW_CORP_FREEBIES = [
     summary: '《学生会也有洞！》特制暖宝宝',
     items: [
       { item: '《学生会也有洞！》特制暖宝宝（特製ホッカイロ）', condition: '到展位即可领取（发完即止）', easy: true },
+    ],
+  },
+  {
+    code: '2231',
+    tier: 'task',
+    preAction: '注册推し旅账号+填问卷',
+    summary: 'JR东海「推し旅」原创购物袋',
+    items: [
+      { item: '原创购物袋（オリジナルショッパー）', condition: '注册「推し旅」账号（已注册亦可）并填写专设站问卷，向工作人员出示「乗車証明（サンプル）」画面（每人限 1 个，发完即止）', easy: false },
     ],
   },
   {
@@ -305,8 +396,8 @@ const RAW_CORP_FREEBIES = [
     preAction: '',
     summary: '原创跨年荞麦杯面 + 小册子',
     items: [
-      { item: '原创跨年荞麦杯面（オリジナル年越しそば）', condition: '各日限量免费配布（文中未见额外门槛）', easy: true },
-      { item: '小册子（パンフレット）', condition: '限量免费配布（文中未见额外门槛）', easy: true },
+      { item: '原创跨年荞麦杯面（オリジナル年越しそば）', condition: '各日限量免费配布（未见额外门槛）', easy: true },
+      { item: '小册子（パンフレット）', condition: '限量免费配布（未见额外门槛）', easy: true },
     ],
   },
   {
@@ -330,7 +421,7 @@ const RAW_CORP_FREEBIES = [
     ],
   },
 
-  // ==================== SOUTH 4 HALL (4F · 12 Booths) ====================
+  // ==================== SOUTH 4 HALL (4F · 13 Booths) ====================
   {
     code: '2411',
     tier: 'easy',
@@ -339,7 +430,16 @@ const RAW_CORP_FREEBIES = [
     items: [
       { item: '特制便携纸巾（全 38 种：主视觉 + 37 名成员随机）', condition: '展位随机直接配布（发完即止）', easy: true },
       { item: '《ホロじゃん》特制可可烟糖（ココアシガレット）', condition: '出示《ホロじゃん》官方 X 关注画面（发完即止）', easy: false },
-      { item: '《ホロじゃん えんじょい♡くらぶ》可剥离贴纸', condition: '展位免费配布（文中未见额外条件，发完即止）', easy: true },
+      { item: '《ホロじゃん えんじょい♡くらぶ》可剥离贴纸', condition: '展位免费配布（未见额外条件，发完即止）', easy: true },
+    ],
+  },
+  {
+    code: '2422',
+    tier: 'easy',
+    preAction: '',
+    summary: '《ARIA BLUE》折页 + 《青涩宝贝重制版》塑封卡',
+    items: [
+      { item: '『ARIA BLUE』故事导读折页 ＋ 『青涩宝贝重制版』塑封卡（ラミネートカード）', condition: '展位免费配布（特设站未见额外门槛）', easy: true },
     ],
   },
   {
@@ -357,7 +457,7 @@ const RAW_CORP_FREEBIES = [
     preAction: '',
     summary: '《Fit Boxing 刀剑乱舞》无料（待公布）',
     items: [
-      { item: '《Fit Boxing 刀剑乱舞》无料ノベルティ（具体品目未公布；另有试玩）', condition: '待官方后续公布', easy: false },
+      { item: '《Fit Boxing 刀剑乱舞》无料ノベルティ（具体品目未公布；另有 Fit Boxing 3 试玩）', condition: '待官方后续公布', easy: false },
     ],
   },
   {
@@ -394,16 +494,16 @@ const RAW_CORP_FREEBIES = [
     preAction: '',
     summary: 'e-VALT 宣传传单',
     items: [
-      { item: 'e-VALT 宣传传单（フライヤー）', condition: '预计免费配布（文中未确认到额外条件）', easy: true },
+      { item: 'e-VALT 宣传传单（フライヤー）', condition: '预计免费配布（未确认到额外条件）', easy: true },
     ],
   },
   {
     code: '2441',
     tier: 'task',
-    preAction: '玩免费小游戏',
-    summary: '会场限定无料（小游戏奖励）',
+    preAction: '玩免费小游戏「ぬいピックチャレンジ」',
+    summary: '小游戏全员赠「作业报酬」+ 排行追加奖',
     items: [
-      { item: '会场限定无料ノベルティ（具体品目未公布）', condition: '参加展位免费迷你小游戏即可获得', easy: false },
+      { item: '免费小游戏「ぬいピックチャレンジ」参与奖「作业报酬」（排行入赏另赠追加奖，品目未公开）', condition: '参加展位会场限定免费迷你小游戏即可获得', easy: false },
     ],
   },
   {
@@ -419,21 +519,24 @@ const RAW_CORP_FREEBIES = [
   },
   {
     code: '2531',
-    tier: 'tba',
-    preAction: '',
-    summary: '《异环 NTE》无料（待公布）',
+    tier: 'easy',
+    preAction: '直领购物袋 · 关注/体验/发帖领全套',
+    summary: 'NTE异环购物袋 + 换装贴纸2种 + 透明卡 + 抽奖',
     items: [
-      { item: '无料ノベルティ（具体品目未公布）', condition: '官方企业册子已公布配布，内容与条件待后续公布', easy: false },
+      { item: '「にゃんとのおでかけショッパー」购物袋', condition: '展位周边直接免费配布（各日限量，发完即止）', easy: true },
+      { item: '换装贴纸 2 种（きせかえシール 2 種）', condition: '先到受付处登记，出示《NTE》官方 X 关注画面', easy: false },
+      { item: '角色透明卡 1 张', condition: '先到受付处登记，参加展位磁铁换装体验', easy: false },
+      { item: '打卡点随机景品抽奖', condition: '先到受付处登记，拍展位照片带 #NTE冬コミ2026 发 SNS 并出示画面', easy: false },
     ],
   },
   {
     code: '2541',
     tier: 'task',
-    preAction: '业绩Lv.47+/Cos · 可集2章兑换',
-    summary: '3.5周年 VIP 纪念章+钥匙链 + 联动集章无料',
+    preAction: '业绩Lv.47+/Cos · 集2章换明信片&贴纸',
+    summary: '3.5周年 VIP 纪念章+钥匙链 + 联动集章明信片&贴纸',
     items: [
       { item: 'VIP 特典「3.5 周年 VIP 纪念章 + 原创钥匙链」', condition: '游戏内业绩等级 Lv.47 以上（窗口核验），或穿《棕色尘埃 2》Cosplay 到场拍摄带 #ブラダスコスプレ 发 SNS（限量）', easy: false },
-      { item: '联动集章无料', condition: '在本展位 + 南 3 No.112 + 临海广域防灾公园（12/29–30）3 处集满 2 章后向本展位工作人员兑换（每人限 1 次，限量）', easy: false },
+      { item: '联动集章无料（明信片 ＋ 贴纸 1 或 3 张）', condition: '在本展位 + 南 3 No.112 + 临海广域防灾公园（12/29–30）3 处集满 2 章后向本展位兑换（2章送1贴，3章送3贴，每人限 1 次）', easy: false },
     ],
   },
   {
@@ -450,49 +553,50 @@ const RAW_CORP_FREEBIES = [
   },
 ];
 
-const CORP_BY_CODE = Object.fromEntries(CORPORATE_BOOTHS.map((c) => [c.code, c]));
-
+// Enrich each freebie entry with exact 3D booth reference, hall metadata & unified search blob
 export const CORP_FREEBIES = RAW_CORP_FREEBIES.map((raw) => {
-  const corp = CORP_BY_CODE[raw.code] || null;
+  const corp = CORPORATE_BOOTHS.find((b) => b.code === raw.code) || null;
   const hall = corp ? HALL_BY_ID[corp.hallId] : null;
-  const tm = TIER_META[raw.tier] || TIER_META.tba;
-  const itemText = raw.items.map((x) => `${x.item} ${x.condition}`).join(' ');
-  const enriched = {
+  const tierMeta = TIER_META[raw.tier] || TIER_META.tba;
+  const name = corp ? corp.name : `No.${raw.code}`;
+  const hallId = corp ? corp.hallId : 'west3';
+  const hallName = hall ? hall.name : hallId;
+  const searchBlob = [
+    raw.code,
+    `No.${raw.code}`,
+    name,
+    corp?.ip || '',
+    hallName,
+    hall?.jpName || '',
+    raw.summary,
+    raw.preAction,
+    tierMeta.label,
+    '免费',
+    '无料',
+    '配布',
+    ...raw.items.flatMap((it) => [it.item, it.condition]),
+  ]
+    .join(' ')
+    .normalize('NFKC')
+    .toLowerCase();
+
+  return {
     ...raw,
-    tierLabel: tm.label,
-    tierColor: tm.color,
-    corpObj: corp ? { ...corp, boothType: 'corporate' } : null,
-    hallId: corp?.hallId || '',
-    hallName: hall?.name || '',
+    id: `freebie_${raw.code}`,
+    name,
+    ip: corp?.ip || '',
+    hallId,
+    hallName,
     floor: corp?.floor || '4F',
     x: corp?.x ?? 0,
     z: corp?.z ?? 0,
-    name: corp?.name || `No.${raw.code}`,
-    ip: corp?.ip || '',
-    _searchBlob: [
-      '免费',
-      '无料',
-      '白嫖',
-      '零元购',
-      'ノベルティ',
-      '無料配布',
-      raw.code,
-      `no.${raw.code}`,
-      hall?.name || '',
-      hall?.jpName || '',
-      corp?.name || '',
-      corp?.ip || '',
-      raw.summary,
-      raw.preAction,
-      tm.label,
-      itemText,
-    ]
-      .join(' ')
-      .normalize('NFKC')
-      .toLowerCase(),
+    color: corp?.color || '#d97706',
+    tierLabel: tierMeta.label,
+    tierColor: tierMeta.color,
+    corpObj: corp ? { ...corp, boothType: 'corporate' } : null,
+    _searchBlob: searchBlob,
   };
-  return enriched;
-}).filter((e) => !!e.corpObj);
+});
 
 export const CORP_FREEBIE_BY_CODE = Object.fromEntries(CORP_FREEBIES.map((f) => [f.code, f]));
 
@@ -501,11 +605,13 @@ export function getCorpFreebieByCode(code) {
 }
 
 export function getCorpFreebiesByHall(hallId) {
+  if (!hallId || hallId === 'ALL') return CORP_FREEBIES;
   return CORP_FREEBIES.filter((f) => f.hallId === hallId);
 }
 
 export function searchCorpFreebies(rawQuery) {
   const q = (rawQuery || '').normalize('NFKC').trim().toLowerCase();
-  if (!q) return [...CORP_FREEBIES];
-  return CORP_FREEBIES.filter((f) => f._searchBlob.includes(q));
+  if (!q) return [];
+  const terms = q.split(/\s+/).filter(Boolean);
+  return CORP_FREEBIES.filter((f) => terms.every((t) => f._searchBlob.includes(t)));
 }
