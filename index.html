@@ -415,11 +415,16 @@
         <div id="dp-phase-pills" class="dp-phase-pills"></div>
 
         <details class="dp-reminders">
-          <summary>📋 1日目出发前必查（截屏/留货/现金/闹钟）</summary>
+          <summary id="dp-reminder-summary">📋 1日目出发前必查（截屏/留货/现金/闹钟）</summary>
           <ul id="dp-reminder-list"></ul>
         </details>
 
         <div id="dp-stops-container" class="dp-stops-container"></div>
+
+        <details id="dp-unscheduled-box" class="dp-unscheduled hidden">
+          <summary id="dp-unscheduled-summary">🎁 本日未排入主线的零消费企业摊参考</summary>
+          <div id="dp-unscheduled-list" class="dp-unscheduled-list"></div>
+        </details>
       </div>
 
       <div class="section-head" style="margin-top:4px">
@@ -543,7 +548,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v37</span>
+    <span style="opacity:0.65;font-weight:700">v38</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
