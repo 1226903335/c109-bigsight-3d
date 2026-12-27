@@ -169,8 +169,12 @@ class C109App {
       btnDpNavNext: document.getElementById('btn-dp-nav-next'),
       btnDpImportChk: document.getElementById('btn-dp-import-chk'),
       dpPhasePills: document.getElementById('dp-phase-pills'),
+      dpReminderSummary: document.getElementById('dp-reminder-summary'),
       dpReminderList: document.getElementById('dp-reminder-list'),
       dpStopsContainer: document.getElementById('dp-stops-container'),
+      dpUnscheduledBox: document.getElementById('dp-unscheduled-box'),
+      dpUnscheduledSummary: document.getElementById('dp-unscheduled-summary'),
+      dpUnscheduledList: document.getElementById('dp-unscheduled-list'),
       routeCopilotBar: document.getElementById('route-copilot-bar'),
       cpCollapsedPill: document.getElementById('cp-collapsed-pill'),
       cpExpandedCard: document.getElementById('cp-expanded-card'),
@@ -1108,7 +1112,12 @@ class C109App {
   // ==================== DAY SWITCHING & HALL CARDS ====================
 
   _applyDayUI(day) {
+    const dayChanged = this.currentDay !== day;
     this.currentDay = day;
+    if (dayChanged) {
+      this.planPhaseFilter = 'ALL';
+      this.planFocusStopId = null;
+    }
     const info = C109_DAYS[day];
     document.querySelectorAll('.day-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.day) === day));
     this.el.dayMetaLine.textContent = `2026.${info.date} · ${info.label} · ${info.hours}`;
@@ -4724,6 +4733,9 @@ class C109App {
     }
 
     // Reminders
+    if (this.el.dpReminderSummary) {
+      this.el.dpReminderSummary.textContent = `📋 ${plan.day}日目出发前必查（应用/截屏/保底/闹钟）`;
+    }
     if (this.el.dpReminderList) {
       this.el.dpReminderList.innerHTML = (plan.reminders || [])
         .map((r) => `<li>${this._escHtml(r)}</li>`)
@@ -4849,7 +4861,101 @@ class C109App {
 
       container.appendChild(groupEl);
     }
+    this._renderUnscheduledCorpBox(plan);
     this._renderCopilotBar();
+  }
+
+  _renderUnscheduledCorpBox(plan) {
+    const box = this.el.dpUnscheduledBox;
+    const sumEl = this.el.dpUnscheduledSummary;
+    const listEl = this.el.dpUnscheduledList;
+    if (!box || !sumEl || !listEl) return;
+
+    const scheduledCodes = new Set(
+      (plan?.stops || []).filter((s) => s.corpCode).map((s) => String(s.corpCode))
+    );
+    const unsched = CORP_FREEBIES.filter((f) => !scheduledCodes.has(String(f.code)));
+
+    if (unsched.length === 0) {
+      box.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    box.classList.remove('hidden');
+    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 点击定位/导航）`;
+    listEl.innerHTML = '';
+
+    const hallGroups = [
+      { id: 'west4', label: '西4馆（4F）' },
+      { id: 'west3', label: '西3馆（4F）' },
+      { id: 'south4', label: '南4馆（4F）' },
+      { id: 'south3', label: '南3馆（4F）' },
+    ];
+
+    for (const hg of hallGroups) {
+      const rows = unsched.filter((f) => f.hallId === hg.id);
+      if (rows.length === 0) continue;
+
+      const hTitle = document.createElement('div');
+      hTitle.className = 'dp-unsched-hall';
+      hTitle.textContent = `${hg.label} · ${rows.length} 社`;
+      listEl.appendChild(hTitle);
+
+      for (const f of rows) {
+        const doneKey = `d${plan.day}_unsched_${f.code}`;
+        const isDone = this.planDoneIds.has(doneKey);
+        const card = document.createElement('div');
+        card.className = `dp-unsched-card ${isDone ? 'done' : ''}`;
+        const condText = (f.items || [])
+          .map((it) => `${it.item}：${it.condition}`)
+          .join('；');
+
+        card.innerHTML = `
+          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记顺手已领" />
+          <div class="dp-unsched-body">
+            <div class="dp-unsched-head">
+              <span class="dp-unsched-code">No.${this._escHtml(f.code)}</span>
+              <span class="dp-unsched-name">${this._escHtml(f.name)}</span>
+              <span class="dp-unsched-tier ${this._escHtml(f.tier)}">${this._escHtml(f.tierLabel)}</span>
+            </div>
+            <div class="dp-unsched-items">🎁 ${this._escHtml(f.summary)}</div>
+            ${condText ? `<div class="dp-unsched-cond">${this._escHtml(condText)}</div>` : ''}
+          </div>
+          <button class="dp-mini-btn primary dp-unsched-nav" title="导航至此企业摊">🧭</button>
+        `;
+
+        card.querySelector('.dp-stop-chk').addEventListener('change', (e) => {
+          this._togglePlanStopDone(doneKey, e.target.checked);
+        });
+
+        card.querySelector('.dp-unsched-body').addEventListener('click', () => {
+          this._ensureFloorVisible('4F');
+          if (f.corpObj) {
+            this.inspectBooth(f.corpObj);
+          }
+          this.scene3d.focusPoint(f.x, f.z, '4F', 64);
+          this.el.sidebar.classList.remove('open');
+        });
+
+        card.querySelector('.dp-unsched-nav').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this._switchTab('nav');
+          this.el.navEndInput.value = `${f.hallName} No.${f.code}`;
+          this.navigateToTarget({
+            x: f.x,
+            z: f.z,
+            floor: f.floor || '4F',
+            hallId: f.hallId,
+            label: `${f.hallName} No.${f.code} ${f.name}`,
+            subtitle: '4F 企业免费无料',
+          });
+          this.el.sidebar.classList.remove('open');
+        });
+
+        listEl.appendChild(card);
+      }
+    }
   }
 
   _getCopilotStop() {
@@ -5125,7 +5231,7 @@ class C109App {
     this._renderDayPlan();
 
     if (!next) {
-      alert('🎉 已打卡最后一站，1日目全路线完成！');
+      alert(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`);
       return;
     }
     this.el.navEndInput.value = next.code;
