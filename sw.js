@@ -1,9 +1,10 @@
 /**
- * C109 Tokyo Big Sight 3D Navigator · Offline-First Service Worker
- * Pre-caches all app assets (including bundled Three.js) so the app works
- * smoothly inside Tokyo Big Sight even when mobile networks are congested!
+ * C109 Tokyo Big Sight 3D Navigator · Network-First + Offline-Fallback Service Worker (v30)
+ * - Always fetches fresh HTML/JS/CSS when online so updates appear on the VERY FIRST reload!
+ * - Keeps heavy vendor Three.js cache-first for instant loads, and seamlessly serves the full
+ *   offline cache inside Tokyo Big Sight when mobile signal drops.
  */
-const CACHE_NAME = 'c109-bigsight-3d-v29';
+const CACHE_NAME = 'c109-bigsight-3d-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -38,18 +39,35 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((resp) => {
+  const url = new URL(event.request.url);
+
+  // Heavy immutable vendor files: Cache-First
+  if (url.pathname.includes('/vendor/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((resp) => {
           if (resp && resp.status === 200 && resp.type === 'basic') {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return resp;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+        });
+      })
+    );
+    return;
+  }
+
+  // App HTML / JS / CSS: Network-First with immediate Offline Cache Fallback!
+  event.respondWith(
+    fetch(event.request)
+      .then((resp) => {
+        if (resp && resp.status === 200 && resp.type === 'basic') {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return resp;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

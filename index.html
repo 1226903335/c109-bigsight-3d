@@ -492,6 +492,46 @@
     </div>
   </div>
 
+  <!-- One-Thumb Floating Day Route Co-Pilot Bar (Mobile & Desktop, Zero Sidebar Needed!) -->
+  <div id="route-copilot-bar" class="route-copilot glass hidden">
+    <button id="cp-collapsed-pill" class="cp-collapsed-pill hidden" type="button">
+      <span id="cp-mini-badge" class="cp-badge">企1</span>
+      <span id="cp-mini-text" class="cp-mini-text">1日目 下一站：西3 No.1233 FAVORITE</span>
+      <span id="cp-mini-prog" class="cp-mini-prog">0/21</span>
+      <span class="cp-chev">▴</span>
+    </button>
+
+    <div id="cp-expanded-card" class="cp-expanded-card">
+      <div class="cp-top-row">
+        <div id="cp-phase-chips" class="cp-phase-chips"></div>
+        <div class="cp-top-right">
+          <span id="cp-prog-pill" class="cp-mini-prog">0/21</span>
+          <button id="btn-cp-collapse" class="cp-icon-btn" title="收起为单行">▾</button>
+        </div>
+      </div>
+
+      <div class="cp-stop-row">
+        <button id="btn-cp-prev" class="cp-step-btn" title="上一站">◀</button>
+        <div id="cp-stop-main" class="cp-stop-main" title="点击在 3D 地图中聚焦此摊位">
+          <div class="cp-stop-line1">
+            <span id="cp-stop-badge" class="cp-badge">企1</span>
+            <strong id="cp-stop-code">西3 No.1233</strong>
+            <span id="cp-stop-title" class="cp-stop-name">FAVORITE</span>
+            <span id="cp-stop-time" class="cp-stop-time">11:05–13:25</span>
+          </div>
+          <div id="cp-stop-sub" class="cp-stop-sub">仅限现金 · 画集 2,000円</div>
+        </div>
+        <button id="btn-cp-next" class="cp-step-btn" title="下一站">▶</button>
+      </div>
+
+      <div class="cp-action-row">
+        <button id="btn-cp-nav" class="cp-act-btn primary">🧭 导航去这</button>
+        <button id="btn-cp-done-next" class="cp-act-btn success">✅ 已去·下站</button>
+        <button id="btn-cp-list" class="cp-act-btn">📋 全清单</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Legend Bar (Bottom Left on Desktop) -->
   <div class="legend-bar glass">
     <span><i style="background:#2563eb"></i>东1–3 / 东7 社团</span>
@@ -503,6 +543,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
+    <span style="opacity:0.65;font-weight:700">v30</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
