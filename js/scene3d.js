@@ -153,14 +153,24 @@ export class BigSightScene3D {
     this.camera = new THREE.PerspectiveCamera(42, w / h, 1, 3500);
     this.camera.position.set(160, 410, 520);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.isMobileDevice = window.innerWidth < 900 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.isMobileDevice, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
     this.container.appendChild(this.renderer.domElement);
+
+    // Auto-recover cleanly if mobile browser reclaims WebGL context in background
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      if (this.activeRoute) this._rebuildRouteMeshes();
+      if (this.planData && this.planOverlayVisible) this._rebuildPlanMeshes();
+    });
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -199,13 +209,17 @@ export class BigSightScene3D {
   }
 
   _initLights() {
-    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#94a3b8', 0.95);
+    // Guaranteed ambient floor so NO 3D block face can ever collapse into pitch black on mobile GPUs
+    this.ambientLight = new THREE.AmbientLight('#ffffff', 0.68);
+    this.scene.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#cbd5e1', 0.85);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff8eb', 1.35);
+    this.sunLight = new THREE.DirectionalLight('#fff8eb', 0.95);
     this.sunLight.position.set(320, 520, 260);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.castShadow = !this.isMobileDevice;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.left = -450;
     this.sunLight.shadow.camera.right = 820;
     this.sunLight.shadow.camera.top = 520;
@@ -461,17 +475,17 @@ export class BigSightScene3D {
   _buildConferenceTower() {
     const towerGroup = new THREE.Group();
 
-    const podiumMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.65, metalness: 0.12 });
+    const podiumMat = new THREE.MeshLambertMaterial({ color: '#e2e8f0' });
     const titaniumMat = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
-      roughness: 0.3,
-      metalness: 0.62,
+      color: '#dce5f2',
+      roughness: 0.42,
+      metalness: 0.14,
       flatShading: true,
     });
     const glassDarkMat = new THREE.MeshStandardMaterial({
-      color: '#1e3a5f',
-      roughness: 0.18,
-      metalness: 0.65,
+      color: '#3b6ea5',
+      roughness: 0.28,
+      metalness: 0.18,
     });
 
     // Base Podium (1F Women's Changing Room / Central Terminal)
@@ -579,7 +593,7 @@ export class BigSightScene3D {
     // Giant Saw Sculpture (Big Sight famous plaza monument!)
     const sawBlade = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 16, 4.5),
-      new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.8, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.18, roughness: 0.32 })
     );
     sawBlade.position.set(-28, 7, -86);
     sawBlade.rotation.z = -0.32;
@@ -614,7 +628,7 @@ export class BigSightScene3D {
     f2.add(northGlass);
     this.roofShells.push(northGlass);
     // Moving walkway strips + stainless steel side handrails (recognizable Big Sight landmark in FPV!)
-    const railSteelMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.7, roughness: 0.25 });
+    const railSteelMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
     const mwNorth = new THREE.Mesh(new THREE.BoxGeometry(156, 0.25, 3.2), movingWalkMat);
     mwNorth.position.set(134, 0.15, 0);
     f2.add(mwNorth);
@@ -688,7 +702,7 @@ export class BigSightScene3D {
     this.roofShells.push(atriumGlass);
 
     // 7. South 2F Concourse Walkway (with metallic side guardrails so FPV clearly sees the elevated bridge!)
-    const guardrailMat = new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.55, roughness: 0.35 });
+    const guardrailMat = new THREE.MeshLambertMaterial({ color: '#64748b' });
     const buildWalkwaySegment = (p1, p2, width, group) => {
       const dx = p2[0] - p1[0];
       const dz = p2[1] - p1[1];
@@ -886,7 +900,7 @@ export class BigSightScene3D {
     buildWalkwaySegment([49, -410], [24, -225], 14, f2);
     buildWalkwaySegment([24, -225], [8, -108], 14, f2);
 
-    const stMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.35 });
+    const stMat = new THREE.MeshLambertMaterial({ color: '#475569' });
     const stAccentMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35 });
 
     // TFT West Hall (2F Changing Rooms Hall 500/1000 & Cloakroom, west of Big Sight Station — C109CtlgNotes P11/22/26)
@@ -1102,63 +1116,95 @@ export class BigSightScene3D {
    * All block head-letters & corporate signage are rendered physically ON the 3D booth models (no mid-air floating pills!)
    */
   _buildBooths() {
-    const legMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.65, roughness: 0.3 });
-    const frameDarkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+    // Mobile-safe shared texture atlas architecture (~5 GPU textures total instead of 700+!):
+    // Prevents Android/iOS WebGL texture pool exhaustion & pitch-black 3D blocks even with 70+ tabs open!
+    const legMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
+    const frameDarkMat = new THREE.MeshLambertMaterial({ color: '#334155' });
 
-    const makeBlockEndTexture = (block, isWall, accent) => {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 144;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = isWall ? '#c2410c' : '#0f172a';
-      ctx.fillRect(0, 0, 256, 144);
-      ctx.fillStyle = accent;
-      ctx.fillRect(0, 0, 256, 18);
-      ctx.strokeStyle = isWall ? '#fdba74' : accent;
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 4, 248, 136);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 76px "Noto Sans SC", "Hiragino Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(block.code, 128, 70);
-      ctx.fillStyle = isWall ? '#fef08a' : '#bae6fd';
-      ctx.font = '700 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
-      ctx.fillText(`${String(block.minSpace).padStart(2, '0')}–${String(block.maxSpace).padStart(2, '0')}${isWall ? ' 壁' : ''}`, 128, 120);
-      const tex = new THREE.CanvasTexture(c);
-      tex.anisotropy = 4;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
+    const makeAtlasPlaneGeo = (w, h, col, row, cols, rows) => {
+      const geo = new THREE.PlaneGeometry(w, h);
+      const uv = geo.attributes.uv;
+      const padX = 0.004;
+      const padY = 0.004;
+      const u0 = col / cols + padX;
+      const u1 = (col + 1) / cols - padX;
+      const v1 = 1 - row / rows - padY;
+      const v0 = 1 - (row + 1) / rows + padY;
+      uv.setXY(0, u0, v1);
+      uv.setXY(1, u1, v1);
+      uv.setXY(2, u0, v0);
+      uv.setXY(3, u1, v0);
+      uv.needsUpdate = true;
+      return geo;
     };
 
-    const makeBlockLongWallTexture = (block, isWall, accent, longLen) => {
+    // 1. Just TWO tiny 128x128 power-of-two textures shared across ALL 115 1F circle blocks!
+    const makeTableGridTex = (isWall) => {
       const c = document.createElement('canvas');
-      c.width = 320;
-      c.height = 96;
+      c.width = 128;
+      c.height = 128;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = isWall ? '#ea580c' : accent;
-      ctx.fillRect(0, 0, 320, 96);
-      ctx.fillStyle = isWall ? 'rgba(124, 45, 18, 0.72)' : 'rgba(15, 23, 42, 0.72)';
-      ctx.fillRect(0, 14, 320, 68);
-      // Crisp repeated head-letter badge along the booth skirt!
-      ctx.fillStyle = isWall ? '#fff7ed' : '#ffffff';
-      ctx.font = '900 44px "Noto Sans SC", "Hiragino Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        `${block.code}  ${String(block.minSpace).padStart(2, '0')}–${String(block.maxSpace).padStart(2, '0')}${isWall ? ' 壁' : ''}`,
-        160,
-        49,
-        296
-      );
+      ctx.fillStyle = isWall ? '#ffedd5' : '#eff6ff';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = isWall ? 'rgba(234, 88, 12, 0.42)' : 'rgba(37, 99, 235, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      ctx.lineWidth = 2;
+      for (let y = 32; y < 128; y += 32) {
+        ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(124, y); ctx.stroke();
+      }
+      if (!isWall) {
+        ctx.beginPath(); ctx.moveTo(64, 4); ctx.lineTo(64, 124); ctx.stroke();
+      }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.repeat.set(Math.max(1, Math.round(longLen / 13)), 1);
-      tex.anisotropy = 4;
+      tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     };
+    const wallTableTex = makeTableGridTex(true);
+    const islandTableTex = makeTableGridTex(false);
+
+    // 2. ONE single 1024x1024 Texture Atlas for ALL ~115 block head-letters (12x12 = 144 tiles)!
+    const uniqueLetters = [];
+    const letterIndexMap = new Map();
+    for (const block of CIRCLE_BLOCKS) {
+      const isWall = block.kind === 'wall';
+      const accent = isWall ? '#ea580c' : HALL_BY_ID[block.hallId].accent;
+      const key = `${block.code}_${isWall ? 'W' : accent}`;
+      if (!letterIndexMap.has(key)) {
+        letterIndexMap.set(key, uniqueLetters.length);
+        uniqueLetters.push({ code: block.code, isWall, accent });
+      }
+    }
+    const L_COLS = 12;
+    const L_ROWS = Math.max(1, Math.ceil(uniqueLetters.length / L_COLS));
+    const L_TILE = 84;
+    const letterCanvas = document.createElement('canvas');
+    letterCanvas.width = L_COLS * L_TILE;
+    letterCanvas.height = L_ROWS * L_TILE;
+    const lCtx = letterCanvas.getContext('2d');
+    lCtx.clearRect(0, 0, letterCanvas.width, letterCanvas.height);
+    uniqueLetters.forEach((item, idx) => {
+      const col = idx % L_COLS;
+      const row = Math.floor(idx / L_COLS);
+      const ox = col * L_TILE;
+      const oy = row * L_TILE;
+      lCtx.fillStyle = item.isWall ? '#ea580c' : '#1e293b';
+      this._roundRect(lCtx, ox + 4, oy + 4, L_TILE - 8, L_TILE - 8, 14);
+      lCtx.fill();
+      lCtx.strokeStyle = item.isWall ? '#fef08a' : item.accent;
+      lCtx.lineWidth = 4;
+      lCtx.stroke();
+      lCtx.fillStyle = '#ffffff';
+      lCtx.font = '900 48px "Noto Sans SC", "Hiragino Sans", sans-serif';
+      lCtx.textAlign = 'center';
+      lCtx.textBaseline = 'middle';
+      lCtx.fillText(item.code, ox + L_TILE / 2, oy + L_TILE / 2 + 2);
+    });
+    const letterAtlasTex = new THREE.CanvasTexture(letterCanvas);
+    letterAtlasTex.colorSpace = THREE.SRGBColorSpace;
+    const letterAtlasMat = new THREE.MeshBasicMaterial({ map: letterAtlasTex, side: THREE.DoubleSide });
 
     // --- A. Circle Blocks (1F) ---
     for (const block of CIRCLE_BLOCKS) {
@@ -1171,134 +1217,78 @@ export class BigSightScene3D {
       const isLongAlongZ = block.d >= block.w;
       const longLen = isLongAlongZ ? block.d : block.w;
 
-      const endTex = makeBlockEndTexture(block, isWall, baseColor);
-      const endMat = new THREE.MeshStandardMaterial({ map: endTex, color: '#ffffff', roughness: 0.4, metalness: 0.08 });
-      const longTex = makeBlockLongWallTexture(block, isWall, baseColor, longLen);
-      const longMat = new THREE.MeshStandardMaterial({ map: longTex, color: '#ffffff', roughness: 0.45, metalness: 0.08 });
-      const bottomMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.5 });
+      // Bright Lambert materials sharing the 2 tiny table textures (0 per-block texture allocations!)
+      const sideMat = new THREE.MeshLambertMaterial({ color: baseColor });
+      const topMat = new THREE.MeshLambertMaterial({
+        map: isWall ? wallTableTex : islandTableTex,
+        color: '#ffffff',
+      });
 
-      // Aspect-proportional top canvas with table segments AND bold head-letter badges printed directly ON the top surface!
-      const pxPerMeter = 8;
-      const cw = Math.max(64, Math.min(512, Math.round(block.w * pxPerMeter)));
-      const ch = Math.max(64, Math.min(512, Math.round(block.d * pxPerMeter)));
-      const topCanvas = document.createElement('canvas');
-      topCanvas.width = cw;
-      topCanvas.height = ch;
-      const ctx = topCanvas.getContext('2d');
-      ctx.fillStyle = isWall ? '#ffedd5' : '#eff6ff';
-      ctx.fillRect(0, 0, cw, ch);
-      ctx.strokeStyle = baseColor;
-      ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.12));
-      ctx.strokeRect(2, 2, cw - 4, ch - 4);
-
-      const spaceCount = Math.max(8, Math.min(36, Math.round((block.maxSpace - block.minSpace + 1) / 2)));
-      ctx.strokeStyle = isWall ? 'rgba(194, 65, 12, 0.28)' : 'rgba(30, 58, 138, 0.22)';
-      ctx.lineWidth = 2;
-      if (block.spaceAxis === 'z') {
-        const stepY = ch / spaceCount;
-        for (let i = 1; i < spaceCount; i++) {
-          ctx.beginPath(); ctx.moveTo(4, i * stepY); ctx.lineTo(cw - 4, i * stepY); ctx.stroke();
-        }
-        if (!isWall) {
-          ctx.beginPath(); ctx.moveTo(cw / 2, 4); ctx.lineTo(cw / 2, ch - 4); ctx.stroke();
-        }
-      } else {
-        const stepX = cw / spaceCount;
-        for (let i = 1; i < spaceCount; i++) {
-          ctx.beginPath(); ctx.moveTo(i * stepX, 4); ctx.lineTo(i * stepX, ch - 4); ctx.stroke();
-        }
-        if (!isWall) {
-          ctx.beginPath(); ctx.moveTo(4, ch / 2); ctx.lineTo(cw - 4, ch / 2); ctx.stroke();
-        }
-      }
-
-      // Print unstretched square head-letter badges directly onto the table top (readable from bird's-eye 3D view!)
-      const drawTopBadge = (bx, by, bw, bh) => {
-        ctx.fillStyle = isWall ? '#ea580c' : '#0f172a';
-        this._roundRect(ctx, bx - bw / 2, by - bh / 2, bw, bh, Math.min(bw, bh) * 0.22);
-        ctx.fill();
-        ctx.strokeStyle = isWall ? '#fef08a' : '#7dd3fc';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `900 ${Math.round(Math.min(bw, bh) * 0.68)}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(block.code, bx, by + 1);
-      };
-
-      const meterSize = Math.min(isWall ? 5.0 : Math.min(block.w, block.d) * 0.92, 5.2);
-      const badgeW = Math.max(24, Math.min(cw - 6, Math.round((meterSize / block.w) * cw)));
-      const badgeH = Math.max(24, Math.min(ch - 6, Math.round((meterSize / block.d) * ch)));
-      const badgeFracs = longLen < 18 ? [0.5] : longLen < 32 ? [0.28, 0.72] : [0.14, 0.5, 0.86];
-      if (isLongAlongZ) {
-        for (const f of badgeFracs) drawTopBadge(cw / 2, ch * f, badgeW, badgeH);
-      } else {
-        for (const f of badgeFracs) drawTopBadge(cw * f, ch / 2, badgeW, badgeH);
-      }
-
-      const topTex = new THREE.CanvasTexture(topCanvas);
-      topTex.anisotropy = 4;
-      topTex.colorSpace = THREE.SRGBColorSpace;
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, color: '#ffffff', roughness: 0.42 });
-
-      // BoxGeometry faces: [0:+X, 1:-X, 2:+Y(top), 3:-Y(bottom), 4:+Z, 5:-Z]
-      const mats = isLongAlongZ
-        ? [longMat, longMat, topMat, bottomMat, endMat, endMat]
-        : [endMat, endMat, topMat, bottomMat, longMat, longMat];
-
+      const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(block.w, height, block.d), mats);
       mesh.position.set(block.x, height / 2, block.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !this.isMobileDevice;
+      mesh.receiveShadow = !this.isMobileDevice;
       mesh.userData = { kind: 'booth', boothId: block.id, booth: block };
       blockGroup.add(mesh);
       this.interactableMeshes.push(mesh);
 
-      // Physical Comiket Tabletop End-Stand Signs mounted FLUSH onto BOTH ends of the table model (zero floating!)
-      const plaqueTex = this._makeTextTexture(block.code, {
-        bg: isWall ? '#c2410c' : '#0f172a',
-        border: isWall ? '#fde047' : baseColor,
-        color: '#ffffff',
-        fontSize: 74,
-        width: 128,
-        height: 112,
-        radius: 14,
-      });
-      const plaqueMat = new THREE.MeshBasicMaterial({ map: plaqueTex });
-      const standW = isWall ? 2.6 : Math.min(2.4, Math.min(block.w, block.d) * 0.72);
-      const standH = isWall ? 1.65 : 1.35;
-      const legH = 0.35;
+      // Map head-letter tiles from the SINGLE shared letter atlas onto flat tabletop & end stands
+      const key = `${block.code}_${isWall ? 'W' : baseColor}`;
+      const tileIdx = letterIndexMap.get(key) ?? 0;
+      const col = tileIdx % L_COLS;
+      const row = Math.floor(tileIdx / L_COLS);
+
+      // 1) Bird's-eye flush top-printed badges (1-3 spaced along block length)
+      const badgeSize = Math.min(isWall ? 3.8 : Math.min(block.w, block.d) * 0.92, 4.0);
+      const topBadgeGeo = makeAtlasPlaneGeo(badgeSize, badgeSize, col, row, L_COLS, L_ROWS);
+      const badgeFracs = longLen < 20 ? [0] : longLen < 38 ? [-0.26, 0.26] : [-0.34, 0, 0.34];
+      for (const f of badgeFracs) {
+        const badgeMesh = new THREE.Mesh(topBadgeGeo, letterAtlasMat);
+        badgeMesh.rotation.x = -Math.PI / 2;
+        badgeMesh.position.set(
+          block.x + (isLongAlongZ ? 0 : block.w * f),
+          height + 0.08,
+          block.z + (isLongAlongZ ? block.d * f : 0)
+        );
+        blockGroup.add(badgeMesh);
+      }
+
+      // 2) Physical Comiket Tabletop End-Stand Signs mounted FLUSH onto ends (reusing the SAME shared atlas!)
+      const standW = isWall ? 2.4 : Math.min(2.2, Math.min(block.w, block.d) * 0.72);
+      const standH = isWall ? 1.6 : 1.35;
+      const legH = 0.32;
+      const standFaceGeo = makeAtlasPlaneGeo(standW - 0.14, standH - 0.14, col, row, L_COLS, L_ROWS);
       const mountStand = (sx, sz, rotY) => {
         const sGrp = new THREE.Group();
         sGrp.position.set(sx, height, sz);
         sGrp.rotation.y = rotY;
-        for (const lx of [-standW * 0.32, standW * 0.32]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, legH, 0.14), legMat);
-          leg.position.set(lx, legH / 2, 0);
-          sGrp.add(leg);
-        }
-        const board = new THREE.Mesh(new THREE.BoxGeometry(standW, standH, 0.24), [
-          frameDarkMat, frameDarkMat, frameDarkMat, frameDarkMat, plaqueMat, plaqueMat,
-        ]);
-        board.position.set(0, legH + standH / 2, 0);
-        sGrp.add(board);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(standW * 0.65, legH, 0.14), legMat);
+        post.position.set(0, legH / 2, 0);
+        sGrp.add(post);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(standW, standH, 0.18), frameDarkMat);
+        frame.position.set(0, legH + standH / 2, 0);
+        sGrp.add(frame);
+        const faceFront = new THREE.Mesh(standFaceGeo, letterAtlasMat);
+        faceFront.position.set(0, legH + standH / 2, 0.11);
+        sGrp.add(faceFront);
+        const faceBack = new THREE.Mesh(standFaceGeo, letterAtlasMat);
+        faceBack.position.set(0, legH + standH / 2, -0.11);
+        faceBack.rotation.y = Math.PI;
+        sGrp.add(faceBack);
         blockGroup.add(sGrp);
       };
 
       if (!isWall) {
         if (isLongAlongZ) {
-          // East 1-3 & East 7 islands: mount flush tabletop stands at BOTH North & South ends!
           mountStand(block.x, block.z - block.d / 2 + 0.45, 0);
           mountStand(block.x, block.z + block.d / 2 - 0.45, 0);
         } else {
-          // West 1-2 & South 1-2 islands: mount flush tabletop stands at BOTH East & West ends!
           mountStand(block.x - block.w / 2 + 0.45, block.z, Math.PI / 2);
           mountStand(block.x + block.w / 2 - 0.45, block.z, Math.PI / 2);
         }
       } else {
-        // Wall blocks: mount flush tabletop stand signs spaced cleanly along the booth top
-        const count = longLen < 22 ? 1 : Math.max(2, Math.round(longLen / 34));
+        const count = longLen < 24 ? 1 : Math.max(2, Math.round(longLen / 38));
         for (let i = 0; i < count; i++) {
           const frac = count === 1 ? 0 : (i + 0.5) / count - 0.5;
           if (isLongAlongZ) {
@@ -1315,13 +1305,12 @@ export class BigSightScene3D {
         group: blockGroup,
         mesh,
         pill: null,
-        highlightMats: [endMat, longMat, topMat],
+        highlightMats: [sideMat, topMat],
         booth: block,
       });
     }
 
     // --- B. Corporate Booth Pavilions (4F: West 3-4 & South 3-4 — All 127 Official C109 Exhibitors!) ---
-    // Special Official Floor Zones: South 3 "ガールズエリア" pink carpet & West 4 "学校展示コーナー" marker
     const f4Group = this.floorGroups['4F'];
     if (f4Group) {
       const girlsFloor = new THREE.Mesh(
@@ -1339,9 +1328,9 @@ export class BigSightScene3D {
         subColor: '#fce7f3',
         fontSize: 34,
         subFontSize: 20,
-        width: 360,
-        height: 112,
-        radius: 18,
+        width: 256,
+        height: 96,
+        radius: 14,
       });
       const girlsSign = new THREE.Mesh(
         new THREE.PlaneGeometry(15, 4.6),
@@ -1356,102 +1345,118 @@ export class BigSightScene3D {
         border: '#fca5a5',
         color: '#ffffff',
         subColor: '#fee2e2',
-        fontSize: 30,
-        subFontSize: 20,
-        width: 320,
-        height: 100,
-        radius: 14,
+        fontSize: 26,
+        subFontSize: 18,
+        width: 256,
+        height: 96,
+        radius: 12,
       });
       const schoolMesh = new THREE.Mesh(
         new THREE.BoxGeometry(9.5, 2.8, 3.6),
-        new THREE.MeshStandardMaterial({ map: schoolTex, roughness: 0.45 })
+        new THREE.MeshLambertMaterial({ map: schoolTex })
       );
       schoolMesh.position.set(-80, 1.4, 211);
       f4Group.add(schoolMesh);
     }
 
-    const makeCorpWallTexture = (corp, isCompact) => {
-      const cw = isCompact ? 256 : 384;
-      const ch = isCompact ? 128 : 160;
-      const c = document.createElement('canvas');
-      c.width = cw;
-      c.height = ch;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, cw, ch);
-      // Colored top corporate header fascia
-      const hdrH = Math.round(ch * 0.30);
-      ctx.fillStyle = corp.color;
-      ctx.fillRect(0, 0, cw, hdrH);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${isCompact ? 24 : 28}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`No.${corp.code}`, cw / 2, hdrH / 2 + 1, cw - 16);
-      // Large booth name & IP line at eye level
-      ctx.fillStyle = '#fef08a';
-      ctx.font = `800 ${isCompact ? 26 : 34}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
-      ctx.fillText(corp.name, cw / 2, Math.round(ch * 0.56), cw - 18);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = `600 ${isCompact ? 15 : 19}px "Noto Sans SC", "Hiragino Sans", sans-serif`;
-      ctx.fillText(corp.ip, cw / 2, Math.round(ch * 0.82), cw - 18);
-      // Crisp frame border
-      ctx.strokeStyle = corp.color;
-      ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, cw - 6, ch - 6);
-      const tex = new THREE.CanvasTexture(c);
-      tex.anisotropy = 4;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    };
+    // Pack ALL 127 corporate booth labels into JUST TWO 1024x1024 bright high-contrast Texture Atlases (64 per atlas)!
+    const C_COLS = 8;
+    const C_ROWS = 8;
+    const C_PER_ATLAS = C_COLS * C_ROWS; // 64
+    const C_TILE = 128;
+    const corpAtlases = [];
+    const atlasCount = Math.ceil(CORPORATE_BOOTHS.length / C_PER_ATLAS);
 
-    for (const corp of CORPORATE_BOOTHS) {
+    for (let a = 0; a < atlasCount; a++) {
+      const c = document.createElement('canvas');
+      c.width = C_COLS * C_TILE;
+      c.height = C_ROWS * C_TILE;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const slice = CORPORATE_BOOTHS.slice(a * C_PER_ATLAS, (a + 1) * C_PER_ATLAS);
+      slice.forEach((corp, localIdx) => {
+        const col = localIdx % C_COLS;
+        const row = Math.floor(localIdx / C_COLS);
+        const ox = col * C_TILE;
+        const oy = row * C_TILE;
+
+        // Crisp bright white roof card with vibrant colored header bar (NEVER looks like a black brick!)
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(ox + 2, oy + 2, C_TILE - 4, C_TILE - 4);
+        ctx.fillStyle = corp.color || '#ea580c';
+        ctx.fillRect(ox + 3, oy + 3, C_TILE - 6, 36);
+        ctx.strokeStyle = corp.color || '#ea580c';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(ox + 3, oy + 3, C_TILE - 6, C_TILE - 6);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`No.${corp.code}`, ox + C_TILE / 2, oy + 22, C_TILE - 12);
+
+        ctx.fillStyle = '#0f172a';
+        const nm = corp.name || '';
+        if (nm.length <= 7) {
+          ctx.font = '800 24px "Noto Sans SC", "Hiragino Sans", sans-serif';
+          ctx.fillText(nm, ox + C_TILE / 2, oy + 78, C_TILE - 12);
+        } else {
+          const mid = Math.ceil(nm.length / 2);
+          ctx.font = '800 18px "Noto Sans SC", "Hiragino Sans", sans-serif';
+          ctx.fillText(nm.slice(0, mid), ox + C_TILE / 2, oy + 66, C_TILE - 12);
+          ctx.fillText(nm.slice(mid), ox + C_TILE / 2, oy + 92, C_TILE - 12);
+        }
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      corpAtlases.push(tex);
+    }
+
+    CORPORATE_BOOTHS.forEach((corp, idx) => {
       const parent = this.floorGroups[corp.floor];
       const footprint = corp.w * corp.d;
       const isCompact = footprint < 24;
       const height = footprint >= 110 ? 5.2 : isCompact ? 3.2 : 4.2;
 
-      const wallTex = makeCorpWallTexture(corp, isCompact);
-      const wallMat = new THREE.MeshStandardMaterial({
-        map: wallTex,
-        color: '#ffffff',
-        roughness: 0.35,
-        metalness: 0.08,
-      });
-      const bottomMat = new THREE.MeshStandardMaterial({ color: corp.color, roughness: 0.5 });
+      const aIdx = Math.floor(idx / C_PER_ATLAS);
+      const localIdx = idx % C_PER_ATLAS;
+      const col = localIdx % C_COLS;
+      const row = Math.floor(localIdx / C_COLS);
 
-      const topTex = this._makeTextTexture([`No.${corp.code}`, corp.name], {
-        bg: '#0f172a',
-        border: corp.color,
-        color: '#ffffff',
-        subColor: '#fde68a',
-        fontSize: isCompact ? 32 : 36,
-        subFontSize: isCompact ? 22 : 26,
-        width: isCompact ? 256 : 320,
-        height: isCompact ? 128 : 160,
-        radius: 14,
-      });
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, color: '#ffffff', roughness: 0.3 });
+      // Vibrant solid colored pavilion walls (zero unique texture allocation, works with freebie highlight dimming!)
+      const wallMat = new THREE.MeshLambertMaterial({ color: corp.color || '#ea580c' });
+      const roofMat = new THREE.MeshLambertMaterial({ map: corpAtlases[aIdx], color: '#ffffff' });
 
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(corp.w, height, corp.d),
-        [wallMat, wallMat, topMat, bottomMat, wallMat, wallMat]
-      );
+      const corpGroup = new THREE.Group();
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(corp.w, height, corp.d), wallMat);
       mesh.position.set(corp.x, height / 2, corp.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !this.isMobileDevice;
+      mesh.receiveShadow = !this.isMobileDevice;
       mesh.userData = { kind: 'booth', boothId: corp.id, booth: { ...corp, boothType: 'corporate' } };
-      parent.add(mesh);
+      corpGroup.add(mesh);
       this.interactableMeshes.push(mesh);
 
+      // Bright readable roof signage card mapped from the shared atlas
+      const roofGeo = makeAtlasPlaneGeo(Math.max(1.8, corp.w - 0.2), Math.max(1.8, corp.d - 0.2), col, row, C_COLS, C_ROWS);
+      const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+      roofMesh.rotation.x = -Math.PI / 2;
+      roofMesh.position.set(corp.x, height + 0.08, corp.z);
+      roofMesh.userData = { kind: 'booth', boothId: corp.id, booth: { ...corp, boothType: 'corporate' } };
+      corpGroup.add(roofMesh);
+
+      parent.add(corpGroup);
+
       this.boothVisuals.set(corp.id, {
-        group: mesh,
+        group: corpGroup,
         mesh,
         pill: null,
-        highlightMats: [wallMat, topMat],
+        highlightMats: [wallMat, roofMat],
         booth: { ...corp, boothType: 'corporate' },
       });
-    }
+    });
   }
 
   /**
@@ -2259,8 +2264,9 @@ export class BigSightScene3D {
     this.scene.background = new THREE.Color(bg);
     this.scene.fog = new THREE.Fog(bg, 850, 2200);
     this.landMat.color.set(dark ? '#172033' : '#e6edf4');
-    this.hemiLight.intensity = dark ? 0.65 : 0.95;
-    this.sunLight.intensity = dark ? 1.1 : 1.35;
+    this.ambientLight.intensity = dark ? 0.52 : 0.68;
+    this.hemiLight.intensity = dark ? 0.62 : 0.85;
+    this.sunLight.intensity = dark ? 0.82 : 0.95;
   }
 
   setPickLocationMode(active) {

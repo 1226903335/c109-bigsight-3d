@@ -101,6 +101,8 @@ class C109App {
     this.planDoneIds = this._loadPlanDoneIds();
     this.planOverlayVisible = true;
     this.planPhaseFilter = 'ALL';
+    this.planFocusStopId = null;
+    this.copilotCollapsed = false;
     this.lastPlanRouteStats = { totalDist: 0, normalMin: 0, crowdMin: 0 };
 
     this._cacheDom();
@@ -169,6 +171,26 @@ class C109App {
       dpPhasePills: document.getElementById('dp-phase-pills'),
       dpReminderList: document.getElementById('dp-reminder-list'),
       dpStopsContainer: document.getElementById('dp-stops-container'),
+      routeCopilotBar: document.getElementById('route-copilot-bar'),
+      cpCollapsedPill: document.getElementById('cp-collapsed-pill'),
+      cpExpandedCard: document.getElementById('cp-expanded-card'),
+      cpMiniBadge: document.getElementById('cp-mini-badge'),
+      cpMiniText: document.getElementById('cp-mini-text'),
+      cpMiniProg: document.getElementById('cp-mini-prog'),
+      cpPhaseChips: document.getElementById('cp-phase-chips'),
+      cpProgPill: document.getElementById('cp-prog-pill'),
+      btnCpCollapse: document.getElementById('btn-cp-collapse'),
+      btnCpPrev: document.getElementById('btn-cp-prev'),
+      btnCpNext: document.getElementById('btn-cp-next'),
+      cpStopMain: document.getElementById('cp-stop-main'),
+      cpStopBadge: document.getElementById('cp-stop-badge'),
+      cpStopCode: document.getElementById('cp-stop-code'),
+      cpStopTitle: document.getElementById('cp-stop-title'),
+      cpStopTime: document.getElementById('cp-stop-time'),
+      cpStopSub: document.getElementById('cp-stop-sub'),
+      btnCpNav: document.getElementById('btn-cp-nav'),
+      btnCpDoneNext: document.getElementById('btn-cp-done-next'),
+      btnCpList: document.getElementById('btn-cp-list'),
       officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
@@ -978,6 +1000,76 @@ class C109App {
     if (this.el.btnDpImportChk) {
       this.el.btnDpImportChk.addEventListener('click', () => this._importDayPlanToChecklist());
     }
+
+    // One-Thumb Floating Route Co-Pilot Bar bindings
+    if (this.el.cpCollapsedPill) {
+      this.el.cpCollapsedPill.addEventListener('click', () => {
+        this.copilotCollapsed = false;
+        this._renderCopilotBar();
+      });
+    }
+    if (this.el.btnCpCollapse) {
+      this.el.btnCpCollapse.addEventListener('click', () => {
+        this.copilotCollapsed = true;
+        this._renderCopilotBar();
+      });
+    }
+    if (this.el.btnCpPrev) {
+      this.el.btnCpPrev.addEventListener('click', () => this._stepCopilotStop(-1));
+    }
+    if (this.el.btnCpNext) {
+      this.el.btnCpNext.addEventListener('click', () => this._stepCopilotStop(1));
+    }
+    if (this.el.cpStopMain) {
+      this.el.cpStopMain.addEventListener('click', () => {
+        const stop = this._getCopilotStop();
+        if (stop && typeof stop.x === 'number') {
+          this._ensureFloorVisible(stop.floor || '1F');
+          this.scene3d.focusPoint(stop.x, stop.z, stop.floor || '1F', stop.floor === '4F' ? 68 : 48);
+          this.scene3d.showTargetPin({
+            x: stop.x,
+            z: stop.z,
+            floor: stop.floor || '1F',
+            title: `[${stop.badge}] ${stop.shortTitle}`,
+            subtitle: `${stop.code} · ${stop.timeSlot || ''}`,
+          });
+        }
+      });
+    }
+    if (this.el.btnCpNav) {
+      this.el.btnCpNav.addEventListener('click', () => {
+        const stop = this._getCopilotStop();
+        if (!stop || !stop.navTarget) return;
+        const alreadyRoutingThis =
+          this.activeRoute &&
+          this.activeTarget &&
+          this.activeTarget.label === stop.navTarget.label;
+        if (alreadyRoutingThis) {
+          this.startFPVGuidance(false);
+        } else {
+          this.el.navEndInput.value = stop.code;
+          this.navigateToTarget(stop.navTarget, true);
+          this._renderCopilotBar();
+        }
+      });
+    }
+    if (this.el.btnCpDoneNext) {
+      this.el.btnCpDoneNext.addEventListener('click', () => {
+        const stop = this._getCopilotStop();
+        if (stop) this._setStopAsStartAndNavNext(stop);
+      });
+    }
+    if (this.el.btnCpList) {
+      this.el.btnCpList.addEventListener('click', () => {
+        this._switchTab('list');
+        this.el.sidebar.classList.add('open');
+      });
+    }
+
+    // Keep Co-Pilot bar cleanly hidden whenever Inspector Card or FPV HUD is visible!
+    const copilotVisObserver = new MutationObserver(() => this._syncCopilotVisibility());
+    if (this.el.inspector) copilotVisObserver.observe(this.el.inspector, { attributes: true, attributeFilter: ['class'] });
+    if (this.el.fpvHud) copilotVisObserver.observe(this.el.fpvHud, { attributes: true, attributeFilter: ['class'] });
 
     // Checklist Actions
     document.getElementById('btn-add-chk').addEventListener('click', () => {
@@ -3183,6 +3275,7 @@ class C109App {
     if (route.unreachable) {
       this.activeRoute = null;
       this.scene3d.clearRoute();
+    this._renderCopilotBar();
       this.scene3d.showTargetPin({
         x: target.x,
         z: target.z,
@@ -3227,6 +3320,7 @@ class C109App {
     this.el.routeBlockedBox.classList.add('hidden');
     this.activeRoute = route;
     this.scene3d.renderRoute(route);
+    this._renderCopilotBar();
     this.scene3d.showTargetPin({
       x: target.x,
       z: target.z,
@@ -3321,6 +3415,7 @@ class C109App {
     this.activeRoute = null;
     this.activeTarget = null;
     this.scene3d.clearRoute();
+    this._renderCopilotBar();
     this.scene3d.clearTargetPin();
     this.el.routePanel.classList.add('hidden');
     this.el.routeBlockedBox.classList.add('hidden');
@@ -4595,6 +4690,7 @@ class C109App {
     if (!plan) {
       if (this.el.dayPlanQuickCard) this.el.dayPlanQuickCard.classList.add('hidden');
       if (this.el.dayPlanPanel) this.el.dayPlanPanel.classList.add('hidden');
+      this._renderCopilotBar();
       return;
     }
 
@@ -4750,6 +4846,135 @@ class C109App {
 
       container.appendChild(groupEl);
     }
+    this._renderCopilotBar();
+  }
+
+  _getCopilotStop() {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) return null;
+    const pool =
+      this.planPhaseFilter === 'ALL'
+        ? plan.stops
+        : plan.stops.filter((s) => s.phaseId === this.planPhaseFilter);
+    if (pool.length === 0) return null;
+    if (this.planFocusStopId) {
+      const hit = pool.find((s) => s.id === this.planFocusStopId);
+      if (hit) return hit;
+    }
+    return pool.find((s) => !s.optional && !this.planDoneIds.has(s.id)) || pool[0];
+  }
+
+  _stepCopilotStop(delta) {
+    const plan = getDayPlan(this.currentDay);
+    if (!plan) return;
+    const pool =
+      this.planPhaseFilter === 'ALL'
+        ? plan.stops
+        : plan.stops.filter((s) => s.phaseId === this.planPhaseFilter);
+    if (pool.length === 0) return;
+    const cur = this._getCopilotStop();
+    const curIdx = cur ? pool.findIndex((s) => s.id === cur.id) : 0;
+    const nextIdx = (curIdx + delta + pool.length) % pool.length;
+    const nextStop = pool[nextIdx];
+    this.planFocusStopId = nextStop.id;
+    this._renderCopilotBar();
+    if (typeof nextStop.x === 'number' && typeof nextStop.z === 'number') {
+      this._ensureFloorVisible(nextStop.floor || '1F');
+      this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
+      this.scene3d.showTargetPin({
+        x: nextStop.x,
+        z: nextStop.z,
+        floor: nextStop.floor || '1F',
+        title: `[${nextStop.badge}] ${nextStop.shortTitle}`,
+        subtitle: `${nextStop.code} · ${nextStop.timeSlot || ''}`,
+      });
+    }
+  }
+
+  _syncCopilotVisibility() {
+    const bar = this.el.routeCopilotBar;
+    if (!bar) return;
+    const plan = getDayPlan(this.currentDay);
+    const inspOpen = this.el.inspector && !this.el.inspector.classList.contains('hidden');
+    const fpvOpen = this.el.fpvHud && !this.el.fpvHud.classList.contains('hidden');
+    bar.classList.toggle('hidden', !plan || inspOpen || fpvOpen);
+  }
+
+  _renderCopilotBar() {
+    const plan = getDayPlan(this.currentDay);
+    this._syncCopilotVisibility();
+    if (!plan || !this.el.routeCopilotBar) return;
+
+    const mainStops = plan.stops.filter((s) => !s.optional);
+    const doneCount = mainStops.filter((s) => this.planDoneIds.has(s.id)).length;
+    const progTxt = `${doneCount}/${mainStops.length}`;
+
+    const stop = this._getCopilotStop();
+    if (!stop) return;
+    const ph = plan.phases.find((p) => p.id === stop.phaseId);
+    const isDone = this.planDoneIds.has(stop.id);
+    const badgeColor = isDone ? '#10b981' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
+
+    if (this.el.cpCollapsedPill) this.el.cpCollapsedPill.classList.toggle('hidden', !this.copilotCollapsed);
+    if (this.el.cpExpandedCard) this.el.cpExpandedCard.classList.toggle('hidden', this.copilotCollapsed);
+
+    if (this.el.cpMiniBadge) {
+      this.el.cpMiniBadge.textContent = stop.badge;
+      this.el.cpMiniBadge.style.background = badgeColor;
+    }
+    if (this.el.cpMiniText) {
+      this.el.cpMiniText.textContent = `${stop.code} · ${stop.shortTitle}`;
+    }
+    if (this.el.cpMiniProg) this.el.cpMiniProg.textContent = progTxt;
+    if (this.el.cpProgPill) this.el.cpProgPill.textContent = progTxt;
+
+    if (this.el.cpStopBadge) {
+      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : stop.badge;
+      this.el.cpStopBadge.style.background = badgeColor;
+    }
+    if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
+    if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
+    if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
+    if (this.el.cpStopSub) this.el.cpStopSub.textContent = stop.price || stop.note || '';
+
+    if (this.el.btnCpNav) {
+      const routingThis =
+        !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
+      this.el.btnCpNav.textContent = routingThis ? '👁️ 开启实景导引' : '🧭 导航去这';
+      this.el.btnCpNav.className = routingThis ? 'cp-act-btn fpv-ready' : 'cp-act-btn primary';
+    }
+
+    // Compact phase chips right inside the Co-Pilot bar
+    if (this.el.cpPhaseChips) {
+      this.el.cpPhaseChips.innerHTML = '';
+      const mkChip = (id, label, onClick) => {
+        const btn = document.createElement('button');
+        btn.className = `cp-phase-chip ${this.planPhaseFilter === id ? 'active' : ''}`;
+        btn.textContent = label;
+        btn.addEventListener('click', onClick);
+        this.el.cpPhaseChips.appendChild(btn);
+      };
+      mkChip('ALL', '全天', () => {
+        this.planPhaseFilter = 'ALL';
+        this.planFocusStopId = null;
+        this.planOverlayVisible = true;
+        this._setFloorView('ALL');
+        this._syncDayPlan3D();
+        this._renderDayPlan();
+        this.scene3d.resetOverview(true);
+      });
+      for (const p of plan.phases) {
+        mkChip(p.id, p.shortLabel, () => {
+          this.planPhaseFilter = p.id;
+          this.planFocusStopId = null;
+          this.planOverlayVisible = true;
+          this._setFloorView(p.floorHint || 'ALL');
+          this._syncDayPlan3D();
+          this._renderDayPlan();
+          if (p.focusWing) this.scene3d.focusWing(p.focusWing);
+        });
+      }
+    }
   }
 
   inspectPlanStop(stop) {
@@ -4886,6 +5111,7 @@ class C109App {
       plan.stops.slice(idx + 1).find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget) ||
       plan.stops.find((s) => !s.optional && !this.planDoneIds.has(s.id) && s.navTarget);
 
+    this.planFocusStopId = next ? next.id : null;
     this._syncDayPlan3D();
     this._renderDayPlan();
 
@@ -4893,7 +5119,6 @@ class C109App {
       alert('🎉 已打卡最后一站，1日目全路线完成！');
       return;
     }
-    this._switchTab('nav');
     this.el.navEndInput.value = next.code;
     this.navigateToTarget(next.navTarget);
     this.el.sidebar.classList.remove('open');
