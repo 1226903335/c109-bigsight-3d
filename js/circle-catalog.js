@@ -352,6 +352,22 @@ export const KNOWN_CIRCLES = [
     sourceUrl: 'https://www.melonbooks.co.jp/circle/index.php?circle_id=48706',
     sourceLabel: '蜜瓜社团页',
   },
+  {
+    id: 'c109_d1_e7_Q08ab',
+    day: 1,
+    hallId: 'east7',
+    block: 'Q',
+    spaceNum: 8,
+    ab: 'ab',
+    spaceCode: 'Q-08ab',
+    circleName: '凸完庄',
+    author: '凹一',
+    profileUrl: '',
+    tags: ['1日目路线#6', '双摊', '绝区零', '妄想天使', 'R-18', '百合'],
+    desc: '绝区零・妄想天使 R-18 百合新刊《ボクのおヘソさわるの禁止!! 2》（本文30P/全34P）单本 700円；新刊6点套 3,000円（含集合立牌/明信片3枚/A4文件夹/随机贴纸/12P红豆×千夏おまけ本）；既刊2种各 500円。',
+    sourceUrl: '',
+    sourceLabel: 'C109品书',
+  },
 
   // ==================== DAY 2 (12/30 水曜日) · PERSONAL ROUTE ALL 11 CIRCLES ====================
   {
