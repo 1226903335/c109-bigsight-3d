@@ -1,16 +1,16 @@
 /**
- * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (53 Booths)
+ * Comic Market 109 (C109) · Corporate Booth Freebies / No-Purchase Giveaways (54 Booths)
  * Strictly filtered to FREE items requiring NO purchase (excludes paid-only purchase bonuses & pre-order paid redemptions).
- * Source: https://akihabara-bc.jp/comiket-novelty-guide/ (updated 2026-12-27 09:45 JST),
+ * Source: https://akihabara-bc.jp/comiket-novelty-guide/ (updated 2026-12-28 14:20 JST),
  * aligned to official C109_Kigyou_Booth_Pamphlet.pdf 4F hall assignments (West 3/4, South 3/4).
  */
 import { CORPORATE_BOOTHS, HALL_BY_ID } from './venue-data.js';
 
 export const CORP_FREEBIES_META = {
-  updatedAt: '2026-12-27 09:45 JST',
+  updatedAt: '2026-12-28 14:20 JST',
   sourceUrl: 'https://akihabara-bc.jp/comiket-novelty-guide/',
   sourceLabel: 'AKIHABARA BASECAMP 无料汇总',
-  note: '已更新至 12/27 09:45 JST 最新版（53社，新增10社＋7社细则升级），仅收录零消费免费无料，均需持入场券/手环进场且限量发完即止；12/29–30 至 17:00、12/31 至 16:00。',
+  note: '已更新至 12/28 14:20 JST 最新版（54社：新增南3 2122 TOブックス，蜜瓜1231新增3,000枚附券贺年卡），仅收录零消费免费无料，均需持入场券/手环进场且限量发完即止；12/29–30 至 17:00、12/31 至 16:00。',
 };
 
 const TIER_META = {
@@ -80,9 +80,9 @@ const RAW_CORP_FREEBIES = [
     code: '1161',
     tier: 'easy',
     preAction: '',
-    summary: '战姬绝唱 暖宝宝（每日配布）',
+    summary: '战姬绝唱 暖宝宝（新台展示区每日配布）',
     items: [
-      { item: '特制暖宝宝（ホッカイロ）', condition: '各日展位免费配布（12/29–30 10:30–17:00，12/31 10:30–16:00，发完即止）', easy: true },
+      { item: '特制暖宝宝（ホッカイロ）', condition: '新台展示区 12/29–31 每日免费配布（配布时刻未公布，发完即止）', easy: true },
     ],
   },
   {
@@ -102,17 +102,18 @@ const RAW_CORP_FREEBIES = [
     items: [
       { item: '红包袋「ないしょのお年玉」（内含虎穴通贩满3,000円减300円优惠券）', condition: '会期中在展位及周边免费配布（优惠券有效期 12/29–1/31，限量）', easy: true },
       { item: '透明文件夹（1 种，ぽん/ツキギ/緋賀ゆかり绘）', condition: '参加「癖シチュつながりMAP」贴贴纸即可领取（先到先得）', easy: false },
-      { item: '「おぱんつステッカー」贴纸', condition: '参加 MAP 并拍摄展位照发 SNS（限量）', easy: false },
+      { item: '「おぱんつステッカー」贴纸', condition: '参加「癖シチュつながりMAP」或拍摄展位照发 X/SNS（二选一，限量）', easy: false },
     ],
   },
   {
     code: '1231',
     tier: 'easy',
-    preAction: '直领袋&胖次口罩 · 免费抽签赢口罩夹',
-    summary: '蜜瓜无纺布袋 + 胖次口罩(3种) + 开运抽签口罩夹',
+    preAction: '直领袋/口罩/3000枚附券贺年卡 · 免费抽签赢口罩夹',
+    summary: '蜜瓜无纺布袋 + 胖次口罩(3种) + 附券贺年卡 + 开运抽签口罩夹',
     items: [
       { item: 'Melonbooks 原创无纺布手提袋', condition: '展位直接免费配布（数量有限，发完即止）', easy: true },
       { item: '胖次口罩（パンツマスク，3 种花纹无纺布口罩）', condition: '展位直接免费配布（数量有限，发完即止）', easy: true },
+      { item: '附优惠券贺年卡（クーポン付き年賀カード · 通贩减300円 / 电子9折）', condition: '12/29–31 会场共免费配布 3,000 枚（每日先着，发完即止；满3,300円减300円、电子10%OFF上限3,000円，有效期至 2027/1/31，下单自动抽限定周边）', easy: true },
       { item: 'めろんちゃん口罩收纳夹（随机 2 种）', condition: '免费参加「開運パンツみくじ」抽中大吉即赠（每人限 1 次，发完即止）', easy: false },
     ],
   },
@@ -302,11 +303,11 @@ const RAW_CORP_FREEBIES = [
     summary: '纸袋 + 2027年历 + 展位扭蛋(毛毯/抱枕/御守/文件夹)',
     items: [
       { item: '纸袋（ショッパー）＋ 『MIRESI』2027 年历', condition: '关注官方 X（@Miresi_jp）并应募 CBT（先行测试）即可领取（特设站报酬①②）', easy: false },
-      { item: '展位扭蛋（ガチャ）：A赏 イツカ毛毯 / B赏 イツカ抱枕 / C赏 御守 / D赏 文件夹', condition: '参加展位扭蛋（具体条件与次数以现场为准）；⚠️整理券活动必带本人身份证件，截屏严禁修图或裁剪', easy: false },
+      { item: '展位扭蛋（ガチャ）：A赏 イツカ毛毯 / B赏 イツカ抱枕 / C赏 御守 / D赏 文件夹', condition: '参加展位扭蛋（具体条件与次数以现场为准）；⚠️整理券活动必带本人身份证件、截屏严禁裁剪修图或对外分享，12/31 东云海场次全区禁直播/录音', easy: false },
     ],
   },
 
-  // ==================== SOUTH 3 HALL (4F · 12 Booths) ====================
+  // ==================== SOUTH 3 HALL (4F · 13 Booths) ====================
   {
     code: '111',
     tier: 'tba',
@@ -345,6 +346,16 @@ const RAW_CORP_FREEBIES = [
     ],
   },
   {
+    code: '2122',
+    tier: 'easy',
+    preAction: '就在2121秋田书店隔壁',
+    summary: '《ダン活》暖活暖宝宝 + 《乙サバ》会场限定明信片',
+    items: [
+      { item: '《ゲーム世界転生〈ダン活〉》「暖活カイロ（暖宝宝）」', condition: '展位免费配布（配布时间与具体门槛官方页未注明，发完即止）', easy: true },
+      { item: '《乙サバ》会场限定先导视觉明信片（ティザービジュアルポストカード）', condition: '展位免费配布（配布时间与具体门槛官方页未注明，发完即止）', easy: true },
+    ],
+  },
+  {
     code: '2221',
     tier: 'easy',
     preAction: '',
@@ -356,10 +367,11 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2231',
     tier: 'task',
-    preAction: '注册推し旅账号+填问卷',
-    summary: 'JR东海「推し旅」原创购物袋',
+    preAction: '注册推し旅账号+填问卷 · 免费女仆合影',
+    summary: 'JR东海「推し旅」原创购物袋 + 免费女仆打卡合影',
     items: [
       { item: '原创购物袋（オリジナルショッパー）', condition: '注册「推し旅」账号（已注册亦可）并填写专设站问卷，向工作人员出示「乗車証明（サンプル）」画面（每人限 1 个，发完即止）', easy: false },
+      { item: '新干线座椅打卡点 ×「あっとほぉーむカフェ」女仆免费纪念合影', condition: '免费参加（每组约 30 秒 / 2 张，禁止自拍与录像；12/29–30 至 17:00，12/31 至 16:00）', easy: true },
     ],
   },
   {

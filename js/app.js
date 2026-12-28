@@ -454,7 +454,7 @@ class C109App {
       (f) => this.tracker.getCorpStatus(f.code, this.currentDay) !== 'done'
     );
     if (allPending.length === 0) {
-      this._flashGpsStatus('live', '🎉 全部 53 家免费企业摊均已标记为「已领」！');
+      this._flashGpsStatus('live', `🎉 全部 ${CORP_FREEBIES.length} 家免费企业摊均已标记为「已领」！`);
       return;
     }
 
@@ -570,7 +570,7 @@ class C109App {
       });
     }
     if (this.el.freebieDrawerNote) {
-      this.el.freebieDrawerNote.innerHTML = `51社跨3日全局同步，<code>1451</code>/<code>1324</code> 按日独立记录（截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
+      this.el.freebieDrawerNote.innerHTML = `${CORP_FREEBIES.length - 2}社跨3日全局同步，<code>1451</code>/<code>1324</code> 按日独立记录（截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
     }
 
     const q = (this.el.freebieFilterInput?.value || '').trim();
@@ -5650,7 +5650,7 @@ class C109App {
     }
 
     if (this.el.syncSummaryLine) {
-      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（51社跨3日全局同步；1451/1324按日独立）`;
+      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（${CORP_FREEBIES.length - 2}社跨3日全局同步；1451/1324按日独立）`;
     }
 
     if (this.el.syncGistId && this.tracker.gistCfg.gistId && !this.el.syncGistId.value) {
