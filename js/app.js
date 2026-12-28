@@ -570,7 +570,7 @@ class C109App {
       });
     }
     if (this.el.freebieDrawerNote) {
-      this.el.freebieDrawerNote.innerHTML = `${CORP_FREEBIES.length - 2}社跨3日全局同步，<code>1451</code>/<code>1324</code> 按日独立记录（截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
+      this.el.freebieDrawerNote.innerHTML = `全 ${CORP_FREEBIES.length} 社均按日独立打卡（支持 Day 2 二刷重领，自动提示他日领过；<code>1451</code>/<code>1324</code> 为日替奖品 · 截至 ${CORP_FREEBIES_META.updatedAt}，<a href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700">来源原站 ↗</a>）`;
     }
 
     const q = (this.el.freebieFilterInput?.value || '').trim();
@@ -599,6 +599,7 @@ class C109App {
       const shortHall = fb.hallName.replace(/\s*\(.*\)/g, '');
       const st = this.tracker.getCorpStatus(fb.code, this.currentDay);
       const daily = isDailyCorp(fb.code);
+      const prevDays = this.tracker.getCorpOtherDaysDone(fb.code, this.currentDay);
       const row = document.createElement('div');
       row.className = `freebie-row ${st === 'done' ? 'st-done' : st === 'skip' ? 'st-skip' : ''}`;
       const firstCond = fb.items[0]?.condition || '';
@@ -615,7 +616,8 @@ class C109App {
           <div class="freebie-row-head">
             <strong>${this._escHtml(fb.name)}</strong>
             <span class="freebie-tier-tag" style="background:${fb.tierColor}">${this._escHtml(fb.tierLabel)}</span>
-            ${daily ? `<span class="fb-daily-tag" title="每日奖品独立，按日分别打卡">📅${this.currentDay}日目独立</span>` : ''}
+            ${daily ? `<span class="fb-daily-tag" title="每日奖品/角色不同">📅日替</span>` : ''}
+            ${prevDays.length ? `<span class="fb-daily-tag" style="background:#eef2ff;color:#4338ca;border-color:#c7d2fe" title="其他日程已标记领过，今日仍可独立打卡二刷">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}
           </div>
           <div class="freebie-row-items">🎁 ${this._escHtml(fb.summary)}</div>
           <div class="freebie-row-cond">${this._escHtml(condSummary)}</div>
@@ -2177,12 +2179,14 @@ class C109App {
         : '';
       const corpSt = corpFreebie ? this.tracker.getCorpStatus(booth.code, this.currentDay) : null;
       const corpDaily = corpFreebie ? isDailyCorp(booth.code) : false;
+      const corpPrevDays = corpFreebie ? this.tracker.getCorpOtherDaysDone(booth.code, this.currentDay) : [];
       const corpStateHtml = corpFreebie
         ? `
           <div class="insp-link-row" style="margin-bottom:6px;align-items:center">
-            <button id="btn-insp-corp-done" class="${corpSt === 'done' ? 'btn-primary' : 'btn-secondary'} compact">${corpSt === 'done' ? '✅ 已领（点此取消）' : '⬜ 标记已领'}</button>
+            <button id="btn-insp-corp-done" class="${corpSt === 'done' ? 'btn-primary' : 'btn-secondary'} compact">${corpSt === 'done' ? `✅ ${this.currentDay}日目已领（取消）` : `⬜ 标记${this.currentDay}日目已领`}</button>
             <button id="btn-insp-corp-skip" class="btn-secondary compact" style="${corpSt === 'skip' ? 'background:#f59e0b;border-color:#d97706;color:#fff' : ''}">${corpSt === 'skip' ? '⏳ 暂跳中（取消）' : '⏳ 暂跳稍后'}</button>
-            ${corpDaily ? `<span class="fb-daily-tag">📅${this.currentDay}日目独立</span>` : `<span style="font-size:10.5px;color:var(--text-muted)">跨3日同步</span>`}
+            <span class="fb-daily-tag">${corpDaily ? '📅日替奖品' : `📅${this.currentDay}日目独立`}</span>
+            ${corpPrevDays.length ? `<span class="fb-daily-tag" style="background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${corpPrevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}
           </div>
         `
         : '';
@@ -5071,6 +5075,7 @@ class C109App {
         const isSkip = st === 'skip';
         const isCorpStop = !!(s.corpCode && s.kind !== 'event');
         const daily = isCorpStop && isDailyCorp(s.corpCode);
+        const prevDays = isCorpStop ? this.tracker.getCorpOtherDaysDone(s.corpCode, plan.day) : [];
         const card = document.createElement('div');
         card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${s.optional ? 'optional' : ''}`;
         const badgeBg = isDone ? '#10b981' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
@@ -5083,7 +5088,7 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅${plan.day}日目独立</span>` : ''}</div>
+            <div class="dp-stop-title">${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
             ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
@@ -5650,7 +5655,7 @@ class C109App {
     }
 
     if (this.el.syncSummaryLine) {
-      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（${CORP_FREEBIES.length - 2}社跨3日全局同步；1451/1324按日独立）`;
+      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（全 ${CORP_FREEBIES.length} 社按日独立打卡，支持多日二刷）`;
     }
 
     if (this.el.syncGistId && this.tracker.gistCfg.gistId && !this.el.syncGistId.value) {

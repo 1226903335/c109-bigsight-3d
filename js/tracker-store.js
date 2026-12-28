@@ -1,10 +1,11 @@
 /**
- * Comic Market 109 · Unified Persistent Progress & Cloud Sync Store (v39)
+ * Comic Market 109 · Unified Persistent Progress & Cloud Sync Store (v46)
  *
  * Features:
- * 1. Cross-day global 3-state corporate booth tracker ('todo' | 'skip' | 'done')
- *    - 51 corporate booths sync globally across Day 1 / Day 2 / Day 3, Day Route, Unscheduled list & Freebies ledger
- *    - 2 daily-specific booths ('1451' daily 2x lottery, '1324' daily character card) track cleanly per day
+ * 1. Per-day independent 3-state corporate booth tracker ('todo' | 'skip' | 'done')
+ *    - All 54 corporate booths track independently per day (`<code>@d<day>`) so Day 1 core booths
+ *      can be re-collected on Day 2 cleanly, while still showing cross-day "已领过" hints!
+ *    - Legacy cross-day bare keys (`<code>`) auto-migrate to Day 1 (`<code>@d1`).
  * 2. Local Dual-Write Persistence: synchronous localStorage + asynchronous IndexedDB mirror + navigator.storage.persist()
  * 3. Zero-Server Backup & Transfer: compact #sync=... recovery URL / code + JSON file export/import
  * 4. Private GitHub Gist Cloud Sync: token-only auto-discovery, conflict-free per-key timestamp merge, offline queue + online auto-flush
@@ -26,7 +27,13 @@ export function isDailyCorp(code) {
 
 export function getCorpKey(code, day = 1) {
   const c = String(code || '');
-  return DAILY_CORP_CODES.has(c) ? `${c}@d${day || 1}` : c;
+  return `${c}@d${day || 1}`;
+}
+
+function normalizeCorpStorageKey(k) {
+  const s = String(k || '');
+  if (!s) return s;
+  return s.includes('@d') ? s : `${s}@d1`;
 }
 
 function toBase64Url(str) {
@@ -142,11 +149,16 @@ export class TrackerStore {
     if (!raw || typeof raw !== 'object') return out;
     out.updatedAt = Number(raw.updatedAt) || 0;
     if (raw.corp && typeof raw.corp === 'object') {
-      for (const [k, v] of Object.entries(raw.corp)) {
+      for (const [rawKey, v] of Object.entries(raw.corp)) {
+        const k = normalizeCorpStorageKey(rawKey);
+        let entry = null;
         if (typeof v === 'string') {
-          if (v === 'done' || v === 'skip') out.corp[k] = { s: v, t: out.updatedAt || Date.now() };
+          if (v === 'done' || v === 'skip') entry = { s: v, t: out.updatedAt || Date.now() };
         } else if (v && typeof v === 'object' && (v.s === 'done' || v.s === 'skip' || v.s === 'todo')) {
-          out.corp[k] = { s: v.s, t: Number(v.t) || out.updatedAt || Date.now() };
+          entry = { s: v.s, t: Number(v.t) || out.updatedAt || Date.now() };
+        }
+        if (entry && (!out.corp[k] || entry.t >= (out.corp[k].t || 0))) {
+          out.corp[k] = entry;
         }
       }
     }
@@ -258,6 +270,16 @@ export class TrackerStore {
   getCorpStatus(code, day = 1) {
     const key = getCorpKey(code, day);
     return this.state.corp[key]?.s || 'todo';
+  }
+
+  getCorpOtherDaysDone(code, currentDay = 1) {
+    const cur = Number(currentDay) || 1;
+    const days = [];
+    for (const d of [1, 2, 3]) {
+      if (d === cur) continue;
+      if (this.getCorpStatus(code, d) === 'done') days.push(d);
+    }
+    return days;
   }
 
   setCorpStatus(code, status, day = 1) {
@@ -421,8 +443,8 @@ export class TrackerStore {
       const ts = Number(parsed.t) || Date.now();
       const out = this._emptyState();
       out.updatedAt = ts;
-      for (const k of parsed.d || []) out.corp[String(k)] = { s: 'done', t: ts };
-      for (const k of parsed.s || []) out.corp[String(k)] = { s: 'skip', t: ts };
+      for (const k of parsed.d || []) out.corp[normalizeCorpStorageKey(k)] = { s: 'done', t: ts };
+      for (const k of parsed.s || []) out.corp[normalizeCorpStorageKey(k)] = { s: 'skip', t: ts };
       for (const id of parsed.p || []) out.planDone[String(id)] = ts;
       return out;
     }
