@@ -980,6 +980,51 @@ export class BigSightScene3D {
     const stRinkaiTrim = new THREE.Mesh(new THREE.BoxGeometry(74, 1.6, 29), stAccentMat);
     stRinkaiTrim.position.set(49, 12.6, -415);
     f2.add(stRinkaiTrim);
+
+    // Official C109 eplus QR Ticket -> Wristband Exchange Booths (NEW C109 location west of Rinkai Station + Entrance Plaza PM/Next-Day)
+    const eplusDeckMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.78 });
+    const eplusWallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
+    const eplusRoofMat = new THREE.MeshStandardMaterial({
+      color: '#e11d48',
+      roughness: 0.35,
+      emissive: '#be123c',
+      emissiveIntensity: 0.22,
+    });
+    const eplusGoldMat = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      roughness: 0.3,
+      metalness: 0.35,
+    });
+    const addEplusPavilion = (lmId, x, z, w, d, h) => {
+      const lm = LANDMARKS.find((l) => l.id === lmId);
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(w + 8, 1.0, d + 8), eplusDeckMat);
+      pad.position.set(0, -0.5, 0);
+      grp.add(pad);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), eplusWallMat);
+      body.position.set(0, h / 2, 0);
+      body.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 2.6, 1.5, d + 2.6), eplusRoofMat);
+      roof.position.set(0, h + 0.75, 0);
+      roof.castShadow = true;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 3.0, 0.5, d + 3.0), eplusGoldMat);
+      trim.position.set(0, h + 1.75, 0);
+      if (lm) {
+        for (const m of [pad, body, roof, trim]) {
+          m.userData = { kind: 'landmark', landmark: lm };
+          this.interactableMeshes.push(m);
+        }
+      }
+      grp.add(body, roof, trim);
+      f2.add(grp);
+    };
+    // Morning eplus QR Exchange (8:00-12:30, immediately west of Rinkai Kokusai-Tenjijo Station, connected by promenade spur)
+    buildWalkwaySegment([49, -410], [-10, -386], 11, f2);
+    buildWalkwaySegment([-10, -386], [24, -225], 11, f2);
+    addEplusPavilion('lm_eplus_am', -10, -386, 20, 14, 7.5);
+    // Afternoon / Next-Day Advance eplus QR Exchange (12:30~ / 13:30~, Entrance Plaza below inverted pyramid)
+    addEplusPavilion('lm_eplus_pm', -18, -84, 13, 9, 5.5);
   }
 
   /**
@@ -1635,33 +1680,50 @@ export class BigSightScene3D {
         this.interactableMeshes.push(orb);
       }
 
-      if (lm.category === 'station' || lm.category === 'sphere' || lm.category === 'cosplay' || lm.id === 'lm_tft_changing' || lm.id === 'lm_west_east_crosswalk') {
+      if (
+        lm.category === 'station' ||
+        lm.category === 'sphere' ||
+        lm.category === 'cosplay' ||
+        lm.id === 'lm_tft_changing' ||
+        lm.id === 'lm_west_east_crosswalk' ||
+        lm.id === 'lm_eplus_am' ||
+        lm.id === 'lm_eplus_pm'
+      ) {
         const isCos = lm.category === 'cosplay';
         const isTft = lm.id === 'lm_tft_changing';
         const isCross = lm.id === 'lm_west_east_crosswalk';
-        const bg = lm.category === 'station'
-          ? 'rgba(3, 105, 161, 0.92)'
-          : isCross
-            ? 'rgba(15, 118, 110, 0.92)'
-            : isCos
-              ? 'rgba(190, 24, 93, 0.90)'
-              : isTft
-                ? 'rgba(71, 85, 105, 0.92)'
-                : 'rgba(30, 41, 59, 0.88)';
-        const border = lm.category === 'station'
-          ? '#7dd3fc'
-          : isCross
-            ? '#facc15'
-            : isCos || isTft
-              ? '#f472b6'
-              : sphereColors[lm.id] || '#e2e8f0';
+        const isEplus = lm.id === 'lm_eplus_am' || lm.id === 'lm_eplus_pm';
+        const bg = isEplus
+          ? 'rgba(190, 18, 60, 0.94)'
+          : lm.category === 'station'
+            ? 'rgba(3, 105, 161, 0.92)'
+            : isCross
+              ? 'rgba(15, 118, 110, 0.92)'
+              : isCos
+                ? 'rgba(190, 24, 93, 0.90)'
+                : isTft
+                  ? 'rgba(71, 85, 105, 0.92)'
+                  : 'rgba(30, 41, 59, 0.88)';
+        const border = isEplus
+          ? '#fde047'
+          : lm.category === 'station'
+            ? '#7dd3fc'
+            : isCross
+              ? '#facc15'
+              : isCos || isTft
+                ? '#f472b6'
+                : sphereColors[lm.id] || '#e2e8f0';
         const sp = this._makeLabelSprite(
           [lm.name, lm.jpName],
-          { bg, border, fontSize: 27, subFontSize: 18, width: 520, height: 120 },
-          lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
-          lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
+          { bg, border, fontSize: isEplus ? 25 : 27, subFontSize: 17, width: isEplus ? 600 : 520, height: 120 },
+          isEplus ? (lm.id === 'lm_eplus_am' ? 62 : 48) : lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
+          isEplus ? (lm.id === 'lm_eplus_am' ? 14 : 11) : lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
         );
-        sp.position.set(lm.x, lm.category === 'station' || isTft ? 22 : isCross ? 12.5 : isCos ? 11 : 14, isCross ? lm.z - 16 : lm.z);
+        sp.position.set(
+          lm.x,
+          isEplus ? (lm.id === 'lm_eplus_am' ? 21 : 17) : lm.category === 'station' || isTft ? 22 : isCross ? 12.5 : isCos ? 11 : 14,
+          isCross ? lm.z - 16 : lm.z
+        );
         parent.add(sp);
         this.landmarkLabels.push({ sprite: sp, landmark: lm });
       }

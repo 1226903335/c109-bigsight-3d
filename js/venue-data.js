@@ -621,6 +621,28 @@ export const LANDMARKS = [
     desc: '海鸥线最近车站，2F高架连廊直通入口广场（约3分）及西侧 TFT 西馆更衣室/寄存处。',
   },
   {
+    id: 'lm_eplus_am',
+    name: '🎟️ eplus 开场前取票/换手环 (8:00–12:30)',
+    jpName: 'eplus QR引換所 (当日8:00–12:30 · 国際展示場駅西側)',
+    category: 'hub',
+    floor: '2F',
+    x: -10,
+    z: -386,
+    nodeId: 'eplus_am_exchange',
+    desc: '⚠️ C109 官方变更的新位置！开场前（8:00–12:30）持海外 eplus QR 电子票须在此（临海线「国际展示场站 R03」出站正西侧、西午前待机列入口旁）兑换当日实体午前手环，戴上手腕后方可排队入场（官方强推乘临海线直达）。',
+  },
+  {
+    id: 'lm_eplus_pm',
+    name: '🎟️ eplus 午后/次日提前取票 (12:30~/13:30~)',
+    jpName: 'eplus QR引換所 (当日12:30~ / 翌日以降13:30~ · 入口广场)',
+    category: 'hub',
+    floor: '2F',
+    x: -18,
+    z: -84,
+    nodeId: 'eplus_pm_exchange',
+    desc: '位于 2F 入口广场（倒金字塔正下方、西南入场口/午后当日券旁）。① 12:30 后兑换当日 eplus 手环；② 💡省时神技：13:30 起可在此提前将 Day 2 / Day 3 的 eplus QR 码一次性换出实体手环，次日早上免排国际展示场站换票！',
+  },
+  {
     id: 'lm_plaza',
     name: '入口广场 (2F室外 · 7-11/Tully\'s)',
     jpName: 'エントランスプラザ (2F)',
@@ -1882,6 +1904,7 @@ export function inferSpaceAtPointInBlock(block, x, z) {
 export const NAV_NODES = {
   // ---- Stations & Outdoor Approach (2F elevated walkways) ----
   st_kokusai: { id: 'st_kokusai', name: '国际展示场站 (临海线)', jp: 'りんかい線 国際展示場駅', x: 49, z: -410, floor: '2F', type: 'station' },
+  eplus_am_exchange: { id: 'eplus_am_exchange', name: '🎟️ eplus 开场前取票/换手环 (8:00–12:30 · 国际展示场站西侧)', jp: 'eplus QR引換所 (当日8:00–12:30)', x: -10, z: -386, floor: '2F', type: 'outdoor' },
   yagura_bridge: { id: 'yagura_bridge', name: 'やぐら橋 (东步道桥)', jp: 'イーストプロムナード・やぐら橋', x: 24, z: -225, floor: '2F', type: 'outdoor' },
   st_bigsight: { id: 'st_bigsight', name: '东京Big Sight站 (海鸥线)', jp: 'ゆりかもめ 東京ビッグサイト駅', x: -175, z: -165, floor: '2F', type: 'station' },
   tft_west: { id: 'tft_west', name: 'TFT 西馆 2F (男女更衣室/寄存处)', jp: 'TFT西館2F (ホール500/1000・クローク)', x: -235, z: -185, floor: '2F', type: 'facility' },
@@ -1889,6 +1912,7 @@ export const NAV_NODES = {
 
   // ---- Central Conference Tower / Entrance Hub ----
   entrance_plaza: { id: 'entrance_plaza', name: '入口广场 (2F)', jp: 'エントランスプラザ (2F)', x: 0, z: -72, floor: '2F', type: 'hub' },
+  eplus_pm_exchange: { id: 'eplus_pm_exchange', name: '🎟️ eplus 午后/次日提前取票 (12:30~/13:30~ · 入口广场)', jp: 'eplus QR引換所 (12:30~/翌日13:30~)', x: -18, z: -84, floor: '2F', type: 'hub' },
   plaza_south_deck: { id: 'plaza_south_deck', name: '入口广场西侧 · 南展栋天桥口', jp: '南展示棟連絡通路入口 (2F)', x: -36, z: -66, floor: '2F', type: 'outdoor' },
   entrance_hall: { id: 'entrance_hall', name: '中央入口大厅 · 灰大玉 (2F)', jp: 'エントランスホール (灰大玉)', x: 0, z: 0, floor: '2F', type: 'hub' },
   conf_2f_esc_top: { id: 'conf_2f_esc_top', name: '中央大厅2F · 会议栋扶梯口', jp: '会議棟1Fエスカレーター(2F)', x: -24, z: 12, floor: '2F', type: 'corridor' },
@@ -1987,9 +2011,13 @@ export const NAV_NODES = {
 
 // Undirected weighted edges: [from, to, mode]
 export const NAV_EDGES = [
-  // Station approaches & TFT West Hall 2F bridge
+  // Station approaches, eplus QR exchange points & TFT West Hall 2F bridge
   ['st_kokusai', 'yagura_bridge', 'outdoor'],
+  ['st_kokusai', 'eplus_am_exchange', 'outdoor'],
+  ['eplus_am_exchange', 'yagura_bridge', 'outdoor'],
   ['yagura_bridge', 'entrance_plaza', 'outdoor'],
+  ['eplus_pm_exchange', 'entrance_plaza', 'outdoor'],
+  ['eplus_pm_exchange', 'plaza_south_deck', 'outdoor'],
   ['tft_west', 'st_bigsight', 'bridge'],
   ['st_bigsight', 'west_deck', 'outdoor'],
   ['west_deck', 'entrance_plaza', 'outdoor'],

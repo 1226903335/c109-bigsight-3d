@@ -3077,6 +3077,8 @@ class C109App {
         lm_tft_changing: '🏢',
         lm_kokusai: '🚃',
         lm_bigsight_st: '🚝',
+        lm_eplus_am: '🎟️',
+        lm_eplus_pm: '🎟️',
       };
       const sections = [
         { title: '大玉集合点 / 公共大厅 / 车站', sub: '一键锁定', cats: ['sphere', 'hub', 'station'] },
