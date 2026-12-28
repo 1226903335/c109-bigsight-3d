@@ -10,12 +10,12 @@
 import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data.js';
 
 export const CIRCLE_CATALOG_META = {
-  updatedAt: '2026-12-27',
-  note: '收录 C109 1日目（12/29）20社、2日目（12/30）个人路线全 11 社及 3日目（12/31）57 社，均已核验展馆与桌号。',
+  updatedAt: '2026-12-28',
+  note: '收录 C109 1日目（12/29）21社、2日目（12/30）个人路线全 11 社及 3日目（12/31）57 社，均已核验展馆与桌号。',
 };
 
 export const KNOWN_CIRCLES = [
-  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 20 CIRCLES (19 Active + 1 Optional) ====================
+  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 21 CIRCLES (20 Active + 1 Optional) ====================
   {
     id: 'c109_d1_w2_ko35b',
     day: 1,
@@ -271,6 +271,22 @@ export const KNOWN_CIRCLES = [
     desc: '蔚蓝档案爱丽丝 R-18 新刊《アリスは遊び人にジョブチェンジしました!!》（已开蜜瓜预约保底）。',
     sourceUrl: 'https://x.com/yanekouta/status/2129152263029739639',
     sourceLabel: 'X 预约原帖',
+  },
+  {
+    id: 'c109_d1_e1_e16a',
+    day: 1,
+    hallId: 'east1',
+    block: 'エ',
+    spaceNum: 16,
+    ab: 'a',
+    spaceCode: 'エ-16a',
+    circleName: '',
+    author: 'やみめ□',
+    profileUrl: 'https://www.pixiv.net/artworks/153817915',
+    tags: ['1日目路线#18', '蔚蓝档案', '山海经', 'R-18', '蜜瓜/DLsite申请中'],
+    desc: '新刊《山海經孕ませ協定》（碧蓝档案 龙华妃咲/春原心奈/春原旬 4P R-18）本文19P 预定500円；蜜瓜委托申请中、DLsite预告申请中。',
+    sourceUrl: 'https://www.pixiv.net/artworks/153817915',
+    sourceLabel: 'Pixiv 新刊样本',
   },
   {
     id: 'c109_d1_e1_u17b',
