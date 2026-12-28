@@ -11,11 +11,27 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-27',
-  note: '收录 C109 1日目（12/29）19社、2日目（12/30）个人路线全 11 社及 3日目（12/31）56 社，均已核验展馆与桌号。',
+  note: '收录 C109 1日目（12/29）20社、2日目（12/30）个人路线全 11 社及 3日目（12/31）57 社，均已核验展馆与桌号。',
 };
 
 export const KNOWN_CIRCLES = [
-  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 19 CIRCLES (18 Active + 1 Optional) ====================
+  // ==================== DAY 1 (12/29 火曜日) · PERSONAL ROUTE 20 CIRCLES (19 Active + 1 Optional) ====================
+  {
+    id: 'c109_d1_w2_ko35b',
+    day: 1,
+    hallId: 'west2',
+    block: 'こ',
+    spaceNum: 35,
+    ab: 'b',
+    spaceCode: 'こ-35b',
+    circleName: '放課後日和',
+    author: 'ちるろり (@Chiru_218MG)',
+    profileUrl: 'https://x.com/Chiru_218MG',
+    tags: ['1日目路线#1', '学园偶像大师', 'Pてま', '立牌/贴纸'],
+    desc: '1日目 西2下扶梯首站顺路！学园偶像大师（P×月村手毬）新刊 ＋ 玉虫色七彩亚克力立牌 ＋ 闪亮贴纸。',
+    sourceUrl: 'https://x.com/Chiru_218MG/status/2135234635407982697',
+    sourceLabel: 'X 新刊封面原帖',
+  },
   {
     id: 'c109_d1_w2_ta28a',
     day: 1,
@@ -564,6 +580,22 @@ export const KNOWN_CIRCLES = [
     desc: '新刊颁布预定（壁摊）',
     sourceUrl: 'https://kiokoi.livedoor.blog/archives/17843511.html',
     sourceLabel: '当落汇总',
+  },
+  {
+    id: 'c109_d3_e7_A14b',
+    day: 3,
+    hallId: 'east7',
+    block: 'A',
+    spaceNum: 14,
+    ab: 'b',
+    spaceCode: 'A-14b',
+    circleName: '銀河系PRIDE',
+    author: 'B-銀河@',
+    profileUrl: 'https://bginga.fanbox.cc/posts/13137829',
+    tags: ['壁摊', '⭐高优先', '孤独摇滚', '后藤一里', 'R-18', '漫画', '插画本'],
+    desc: '⭐高优先必去壁摊！《孤独摇滚！》后藤一里 R-18 新刊共 2 种：①漫画新刊（Pixiv 20h 4.9万阅/4,733收藏，蜜瓜预约 product_id=4020768）；②插画新刊（Pixiv 153764505）。详情见 FANBOX 13137829。',
+    sourceUrl: 'https://www.pixiv.net/artworks/153763821',
+    sourceLabel: 'Pixiv 新刊样本',
   },
   {
     id: 'c109_d3_e7_A15ab',
