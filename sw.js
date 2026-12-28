@@ -4,7 +4,7 @@
  * - Keeps heavy vendor Three.js cache-first for instant loads, and seamlessly serves the full
  *   offline cache inside Tokyo Big Sight when mobile signal drops.
  */
-const CACHE_NAME = 'c109-bigsight-3d-v42';
+const CACHE_NAME = 'c109-bigsight-3d-v43';
 const ASSETS = [
   './',
   './index.html',
