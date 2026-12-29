@@ -3817,6 +3817,21 @@ body.dark .cp-stop-line1 strong { color: #60a5fa; }
   font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Narrow phones: keep both lines inside the card (the full text is one tap away) */
+@media (max-width: 374px) {
+  .cp-more-word { display: none; }
+}
+@media (max-width: 359px) {
+  .cp-stop-line1 { gap: 3px; }
+  .cp-stop-line1 strong { font-size: 11px; }
+  .cp-stop-name { display: none; }
+  .cp-stop-row { gap: 4px; }
+  .cp-stop-row > .cp-step-btn { width: 34px; }
+  .cp-stop-main { padding: 4px; }
 }
 
 .cp-stop-route {
@@ -3873,13 +3888,32 @@ body.dark .cp-custom-text span { color: #fda4af; }
 }
 
 .cp-stop-sub {
+  display: flex;
+  align-items: center;
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
   white-space: nowrap;
+}
+.cp-stop-sub > * { flex-shrink: 0; }
+.cp-stop-sub > .cp-stop-route {
+  flex-shrink: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cp-stop-sub > .cp-stop-subtext {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cp-more {
+  margin-left: 6px;
+  color: #2563eb;
+  font-weight: 800;
+}
+body.dark .cp-more { color: #60a5fa; }
 
 .cp-action-row {
   display: flex;

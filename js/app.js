@@ -1633,14 +1633,9 @@ class C109App {
         if (stop && typeof stop.x === 'number') {
           this._ensureFloorVisible(stop.floor || '1F');
           this.scene3d.focusPoint(stop.x, stop.z, stop.floor || '1F', stop.floor === '4F' ? 68 : 48);
-          this.scene3d.showTargetPin({
-            x: stop.x,
-            z: stop.z,
-            floor: stop.floor || '1F',
-            title: `[${stop.badge}] ${stop.shortTitle}`,
-            subtitle: `${stop.code} · ${stop.timeSlot || ''}`,
-          });
         }
+        // The bar has room for two cut-off lines only: a tap opens the full card (it also sets the pin)
+        this.inspectPlanStop(stop);
       });
     }
     if (this.el.btnCpNav) {
@@ -7251,7 +7246,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v62 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v63 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -7329,12 +7324,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v62').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v63').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v62').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v63').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);

@@ -23,6 +23,23 @@ import {
 import { KNOWN_CIRCLES } from './circle-catalog.js';
 import { CORP_FREEBIE_BY_CODE } from './corp-freebies.js';
 
+/** Short names for landmarks seen from far away */
+const LANDMARK_TAGS = {
+  lm_kokusai: '国际展示场站',
+  lm_bigsight_st: 'Big Sight站',
+  lm_eplus_am: '早上换手环',
+  lm_eplus_pm: '下午换手环',
+  lm_entrance_hall: '灰大玉',
+  lm_red_sphere: '红大玉',
+  lm_blue_sphere: '蓝大玉',
+  lm_west_east_crosswalk: '1F 过马路',
+  lm_garden_cosplay: '庭园 Cosplay',
+  lm_e7_antenna: '天线广场 Cosplay',
+  lm_tft_changing: 'TFT 更衣室',
+  lm_west3_outdoor_yard: '西3屋外',
+  lm_west4_outdoor_yard: '西4屋外',
+};
+
 export class BigSightScene3D {
   constructor(container, callbacks = {}) {
     this.container = container;
@@ -127,6 +144,12 @@ export class BigSightScene3D {
     this._drawnHeading = 0;
     this._pageZoomed = false;
     this._tmpLabelPos = new THREE.Vector3();
+    this._drawnCamPos = new THREE.Vector3();
+    this._drawnCamQuat = new THREE.Quaternion();
+    this._camMovedAt = 0;
+    this._movingRatioCap = 2;
+    this._slowFrames = 0;
+    this.plaques = [];
 
     this._initRenderer();
     this._initLights();
@@ -151,6 +174,35 @@ export class BigSightScene3D {
     this.resetOverview(false);
     this._redrawAfterPublicCalls();
     this._animate();
+  }
+
+  /** Real screen resolution (3x on most phones), so that text on the map is as sharp as text on the page */
+  _stillPixelRatio() {
+    return Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+  }
+
+  /** Full resolution while the camera stands still; fewer pixels while it moves, when nobody reads signs */
+  _updatePixelRatio(now, frameGap) {
+    const cam = this.camera;
+    const moved =
+      this._drawnCamPos.distanceToSquared(cam.position) > 1e-6 || 8 * (1 - Math.abs(this._drawnCamQuat.dot(cam.quaternion))) > 1e-6;
+    if (moved) {
+      this._drawnCamPos.copy(cam.position);
+      this._drawnCamQuat.copy(cam.quaternion);
+      // A phone that cannot keep up gets a lighter moving picture
+      if (now - this._camMovedAt < 200) {
+        this._slowFrames = Math.max(0, this._slowFrames + (frameGap > 45 ? 1 : -1));
+        if (this._slowFrames > 12 && this._movingRatioCap > 1.25) {
+          this._movingRatioCap = this._movingRatioCap > 1.5 ? 1.5 : 1.25;
+          this._slowFrames = 0;
+        }
+      }
+      this._camMovedAt = now;
+    }
+    const still = now - this._camMovedAt > 150;
+    if (!still) this._dirty = true; // one more frame is due: the sharp one
+    const want = still && !this.fpv.active ? this._stillPixelRatio() : Math.min(this._stillPixelRatio(), this._movingRatioCap);
+    if (want !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(want);
   }
 
   /** Keep drawing at full frame rate for a moment (touches, camera moves) */
@@ -197,7 +249,9 @@ export class BigSightScene3D {
     this.isMobileDevice = window.innerWidth < 900 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.isMobileDevice, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.5 : 2));
+    this.renderer.setPixelRatio(this._stillPixelRatio());
+    // Signs are mostly seen at a slant: without this filter their text smears
+    this._anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     this.renderer.shadowMap.enabled = !this.isMobileDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -294,12 +348,14 @@ export class BigSightScene3D {
       height = 160,
       radius = 22,
       align = 'center',
+      scale = 2, // canvas pixels per layout unit
     } = opts;
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
     const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
 
     if (bg !== 'transparent') {
       ctx.fillStyle = bg;
@@ -330,7 +386,7 @@ export class BigSightScene3D {
     }
 
     const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = 4;
+    tex.anisotropy = this._anisotropy;
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -379,11 +435,174 @@ export class BigSightScene3D {
       transparent: true,
       depthTest: !alwaysOnTop,
       depthWrite: false,
+      // Distance haze and film toning turned white text into grey on grey
+      fog: false,
+      toneMapped: false,
     });
     const sp = new THREE.Sprite(mat);
     sp.scale.set(scaleW, scaleH, 1);
     sp.renderOrder = alwaysOnTop ? 45 : 10;
     return sp;
+  }
+
+  // ---------- Signs that stay readable: a full plaque when near, a short tag of fixed screen size when far ----------
+
+  /** One-line tag, drawn at 3x the size it has on screen */
+  _makeTagTexture(text, { bg, border }) {
+    const h = 72;
+    const pad = 24;
+    const font = `800 43px "Noto Sans SC", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", sans-serif`;
+    const canvas = document.createElement('canvas');
+    let ctx = canvas.getContext('2d');
+    ctx.font = font;
+    const w = Math.ceil(ctx.measureText(text).width) + pad * 2;
+    canvas.width = w;
+    canvas.height = h;
+    ctx = canvas.getContext('2d');
+    ctx.fillStyle = bg.replace(/[\d.]+\)$/, '0.96)');
+    this._roundRect(ctx, 3, 3, w - 6, h - 6, 20);
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.font = font;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 2);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, aspect: w / h };
+  }
+
+  /**
+   * Register a sprite so that it turns into a short tag when its full plaque would be too small to read.
+   * rank: 0 is always shown; higher ranks give way when tags would overlap. px: tag height on screen.
+   */
+  _addPlaque(sprite, { text, bg, border, rank, px = 21, minFullPx = 170 }) {
+    sprite.userData.plaque = {
+      sprite,
+      text,
+      bg,
+      border,
+      rank,
+      px,
+      minFullPx,
+      full: {
+        map: sprite.material.map,
+        w: sprite.scale.x,
+        h: sprite.scale.y,
+        depthTest: sprite.material.depthTest,
+        renderOrder: sprite.renderOrder,
+      },
+      tag: null,
+      asTag: false,
+      tagOnly: false,
+    };
+    this.plaques.push(sprite.userData.plaque);
+    this.plaques.sort((a, b) => a.rank - b.rank);
+  }
+
+  /** New content for a registered sprite */
+  _setPlaqueContent(sprite, map, { text, bg, border }) {
+    const p = sprite.userData.plaque;
+    this._showFullPlaque(p);
+    p.full.map?.dispose();
+    p.tag?.tex.dispose();
+    p.tag = null;
+    p.full.map = map;
+    Object.assign(p, { text, bg, border });
+    sprite.material.map = map;
+    sprite.material.needsUpdate = true;
+  }
+
+  _showFullPlaque(p) {
+    const mat = p.sprite.material;
+    mat.visible = true;
+    if (!p.asTag) return;
+    p.asTag = false;
+    mat.map = p.full.map;
+    mat.depthTest = p.full.depthTest;
+    p.sprite.renderOrder = p.full.renderOrder;
+    p.sprite.center.set(0.5, 0.5);
+    p.sprite.scale.set(p.full.w, p.full.h, 1);
+  }
+
+  /** Runs after the distance rules decided which signs are visible at all */
+  _layoutPlaques(pxPerUnit, viewW, viewH) {
+    const shown = [];
+    for (const p of [...this.plaques]) {
+      let visible = p.sprite.visible;
+      let root = p.sprite;
+      while (root.parent) {
+        root = root.parent;
+        visible = visible && root.visible;
+      }
+      if (root !== this.scene) {
+        // Pins and route tags are thrown away with their group
+        p.tag?.tex.dispose();
+        p.full.map?.dispose();
+        p.sprite.material.dispose();
+        this.plaques.splice(this.plaques.indexOf(p), 1);
+        continue;
+      }
+      if (!visible) continue;
+      if (this.fpv.active) {
+        this._showFullPlaque(p);
+        continue;
+      }
+      const pos = p.sprite.getWorldPosition(this._tmpLabelPos);
+      const depth = -pos.applyMatrix4(this.camera.matrixWorldInverse).z;
+      if (depth <= this.camera.near) continue;
+      pos.applyMatrix4(this.camera.projectionMatrix);
+      const x = ((pos.x + 1) / 2) * viewW;
+      const y = ((1 - pos.y) / 2) * viewH;
+      const unitPx = pxPerUnit / depth;
+      p.wantsTag = p.tagOnly || p.full.w * unitPx < p.minFullPx;
+      if (!p.wantsTag) {
+        this._showFullPlaque(p);
+        const w = p.sprite.scale.x * unitPx;
+        const h = p.sprite.scale.y * unitPx;
+        shown.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+      } else {
+        p.at = { x, y, unitPx };
+        if (!p.tag) p.tag = this._makeTagTexture(p.text, p);
+      }
+      p.laidOut = true;
+    }
+    for (const p of this.plaques) {
+      if (!p.laidOut) continue;
+      p.laidOut = false;
+      if (!p.wantsTag) continue;
+      const mat = p.sprite.material;
+      const h = p.px;
+      const w = h * p.tag.aspect;
+      const { x, y, unitPx } = p.at;
+      const gap = mat.visible && p.asTag ? 0 : 3; // a tag already on screen keeps its place, so tags do not flicker
+      let spot = null;
+      for (const up of [0, 1.1, -1.1]) {
+        const cy = y - up * h;
+        const box = [x - w / 2 - gap, cy - h / 2 - gap, x + w / 2 + gap, cy + h / 2 + gap];
+        if (!shown.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) {
+          spot = { up, box };
+          break;
+        }
+      }
+      if (!spot && p.rank > 0) {
+        mat.visible = false;
+        continue;
+      }
+      if (!spot) spot = { up: 0, box: [x - w / 2, y - h / 2, x + w / 2, y + h / 2] };
+      shown.push(spot.box);
+      mat.visible = true;
+      mat.map = p.tag.tex;
+      mat.opacity = 1;
+      mat.depthTest = false;
+      p.asTag = true;
+      p.sprite.renderOrder = 60 - p.rank;
+      p.sprite.center.set(0.5, 0.5 - spot.up);
+      p.sprite.scale.set(w / unitPx, h / unitPx, 1);
+    }
   }
 
   _buildEnvironment() {
@@ -476,6 +695,7 @@ export class BigSightScene3D {
     eastQueueLbl.position.set(780, 14, -80);
     this.staticGroup.add(eastQueueLbl);
     this.macroLabels.push(eastQueueLbl);
+    this._addPlaque(eastQueueLbl, { text: '东停车场待机列', bg: 'rgba(15, 118, 110, 0.85)', border: '#5eead4', rank: 3 });
 
     // Symbol Promenade Park (西南待机列)
     const westQueue = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), parkMat);
@@ -491,6 +711,7 @@ export class BigSightScene3D {
     westQueueLbl.position.set(-140, 14, -280);
     this.staticGroup.add(westQueueLbl);
     this.macroLabels.push(westQueueLbl);
+    this._addPlaque(westQueueLbl, { text: '西南待机列', bg: 'rgba(15, 118, 110, 0.85)', border: '#5eead4', rank: 3 });
 
     // Elevated Yurikamome Monorail Viaduct
     const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65, metalness: 0.2 });
@@ -600,6 +821,7 @@ export class BigSightScene3D {
     confLabel.position.set(0, 69, 0);
     towerGroup.add(confLabel);
     this.macroLabels.push(confLabel);
+    this._addPlaque(confLabel, { text: '会议栋', bg: 'rgba(15, 23, 42, 0.86)', border: '#94a3b8', rank: 2 });
 
     this.staticGroup.add(towerGroup);
   }
@@ -1202,7 +1424,7 @@ export class BigSightScene3D {
             });
 
         shellMesh = new THREE.Mesh(new THREE.BoxGeometry(hall.w, hall.h, hall.d), shellMat);
-        shellMesh.position.y = hall.h / 2;
+        shellMesh.position.y = hall.h / 2 + 0.06; // its underside must not share a plane with the floor: that flickers
         if (!isClosed) shellMesh.renderOrder = 2;
         if (isClosed) {
           shellMesh.userData = { kind: 'hall', hallId: hall.id };
@@ -1245,7 +1467,7 @@ export class BigSightScene3D {
 
       const labelSprite = this._makeLabelSprite(
         [`${cleanName} · ${cleanJp}`, subText],
-        { bg: badgeBg, border: badgeBorder, fontSize: 28, subFontSize: 18, width: 520, height: 132 },
+        { bg: badgeBg, border: badgeBorder, fontSize: 36, subFontSize: 23, width: 520, height: 136 },
         46,
         12
       );
@@ -1256,6 +1478,13 @@ export class BigSightScene3D {
       labelSprite.position.set(lblOffsetX, lblY, lblOffsetZ);
       hallGroup.add(labelSprite);
       this.hallLabels.push({ sprite: labelSprite, hall });
+      this._addPlaque(labelSprite, {
+        text: isClosed ? `${cleanName} 闭馆` : cleanName,
+        bg: badgeBg,
+        border: badgeBorder,
+        rank: isClosed ? 2 : 1,
+        px: isClosed ? 21 : 25,
+      });
 
       parent.add(hallGroup);
       this.hallVisuals.set(hall.id, { group: hallGroup, floorSlab, shellMesh, wireMesh, labelSprite, hall });
@@ -1268,7 +1497,7 @@ export class BigSightScene3D {
    * All block head-letters & corporate signage are rendered physically ON the 3D booth models (no mid-air floating pills!)
    */
   _buildBooths() {
-    // Mobile-safe shared texture atlas architecture (~5 GPU textures total instead of 700+!):
+    // Shared texture atlases (a handful of GPU textures instead of 700+):
     // Prevents Android/iOS WebGL texture pool exhaustion & pitch-black 3D blocks even with 70+ tabs open!
     const legMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
     const frameDarkMat = new THREE.MeshLambertMaterial({ color: '#334155' });
@@ -1332,11 +1561,12 @@ export class BigSightScene3D {
     const L_COLS = 12;
     const L_ROWS = Math.max(1, Math.ceil(uniqueLetters.length / L_COLS));
     const L_TILE = 84;
+    const L_SCALE = 2;
     const letterCanvas = document.createElement('canvas');
-    letterCanvas.width = L_COLS * L_TILE;
-    letterCanvas.height = L_ROWS * L_TILE;
+    letterCanvas.width = L_COLS * L_TILE * L_SCALE;
+    letterCanvas.height = L_ROWS * L_TILE * L_SCALE;
     const lCtx = letterCanvas.getContext('2d');
-    lCtx.clearRect(0, 0, letterCanvas.width, letterCanvas.height);
+    lCtx.scale(L_SCALE, L_SCALE);
     uniqueLetters.forEach((item, idx) => {
       const col = idx % L_COLS;
       const row = Math.floor(idx / L_COLS);
@@ -1356,7 +1586,8 @@ export class BigSightScene3D {
     });
     const letterAtlasTex = new THREE.CanvasTexture(letterCanvas);
     letterAtlasTex.colorSpace = THREE.SRGBColorSpace;
-    const letterAtlasMat = new THREE.MeshBasicMaterial({ map: letterAtlasTex, side: THREE.DoubleSide });
+    letterAtlasTex.anisotropy = this._anisotropy;
+    const letterAtlasMat = new THREE.MeshBasicMaterial({ map: letterAtlasTex, side: THREE.DoubleSide, toneMapped: false });
 
     // --- A. Circle Blocks (1F) ---
     for (const block of CIRCLE_BLOCKS) {
@@ -1483,6 +1714,7 @@ export class BigSightScene3D {
         width: 256,
         height: 96,
         radius: 14,
+        scale: 4,
       });
       const girlsSign = new THREE.Mesh(
         new THREE.PlaneGeometry(15, 4.6),
@@ -1502,6 +1734,7 @@ export class BigSightScene3D {
         width: 256,
         height: 96,
         radius: 12,
+        scale: 4,
       });
       const schoolMesh = new THREE.Mesh(
         new THREE.BoxGeometry(9.5, 2.8, 3.6),
@@ -1511,76 +1744,21 @@ export class BigSightScene3D {
       f4Group.add(schoolMesh);
     }
 
-    // Pack ALL 127 corporate booth labels into JUST TWO 1024x1024 bright high-contrast Texture Atlases (64 per atlas)!
-    const C_COLS = 8;
-    const C_ROWS = 8;
-    const C_PER_ATLAS = C_COLS * C_ROWS; // 64
-    const C_TILE = 128;
-    const corpAtlases = [];
-    const atlasCount = Math.ceil(CORPORATE_BOOTHS.length / C_PER_ATLAS);
+    // Corporate roof signs: every sign has the true proportions of its roof, so its text is not stretched, and enough
+    // pixels to be read from close by. They are packed into a few shared 2048 px sheets.
+    const roofSigns = this._makeRoofSigns(CORPORATE_BOOTHS);
 
-    for (let a = 0; a < atlasCount; a++) {
-      const c = document.createElement('canvas');
-      c.width = C_COLS * C_TILE;
-      c.height = C_ROWS * C_TILE;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, c.width, c.height);
-
-      const slice = CORPORATE_BOOTHS.slice(a * C_PER_ATLAS, (a + 1) * C_PER_ATLAS);
-      slice.forEach((corp, localIdx) => {
-        const col = localIdx % C_COLS;
-        const row = Math.floor(localIdx / C_COLS);
-        const ox = col * C_TILE;
-        const oy = row * C_TILE;
-
-        // Crisp bright white roof card with vibrant colored header bar (NEVER looks like a black brick!)
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(ox + 2, oy + 2, C_TILE - 4, C_TILE - 4);
-        ctx.fillStyle = corp.color || '#ea580c';
-        ctx.fillRect(ox + 3, oy + 3, C_TILE - 6, 36);
-        ctx.strokeStyle = corp.color || '#ea580c';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(ox + 3, oy + 3, C_TILE - 6, C_TILE - 6);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 22px "Noto Sans SC", "Hiragino Sans", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`No.${corp.code}`, ox + C_TILE / 2, oy + 22, C_TILE - 12);
-
-        ctx.fillStyle = '#0f172a';
-        const nm = corp.name || '';
-        if (nm.length <= 7) {
-          ctx.font = '800 24px "Noto Sans SC", "Hiragino Sans", sans-serif';
-          ctx.fillText(nm, ox + C_TILE / 2, oy + 78, C_TILE - 12);
-        } else {
-          const mid = Math.ceil(nm.length / 2);
-          ctx.font = '800 18px "Noto Sans SC", "Hiragino Sans", sans-serif';
-          ctx.fillText(nm.slice(0, mid), ox + C_TILE / 2, oy + 66, C_TILE - 12);
-          ctx.fillText(nm.slice(mid), ox + C_TILE / 2, oy + 92, C_TILE - 12);
-        }
-      });
-
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      corpAtlases.push(tex);
-    }
-
-    CORPORATE_BOOTHS.forEach((corp, idx) => {
+    CORPORATE_BOOTHS.forEach((corp) => {
       const parent = this.floorGroups[corp.floor];
       const footprint = corp.w * corp.d;
       const isCompact = footprint < 24;
       const height = footprint >= 110 ? 5.2 : isCompact ? 3.2 : 4.2;
 
-      const aIdx = Math.floor(idx / C_PER_ATLAS);
-      const localIdx = idx % C_PER_ATLAS;
-      const col = localIdx % C_COLS;
-      const row = Math.floor(localIdx / C_COLS);
-
       // Vibrant solid colored pavilion walls (zero unique texture allocation, works with freebie highlight dimming!)
       const wallMat = new THREE.MeshLambertMaterial({ color: corp.color || '#ea580c' });
-      const roofMat = new THREE.MeshLambertMaterial({ map: corpAtlases[aIdx], color: '#ffffff' });
+      const sign = roofSigns.get(corp.id);
+      const roofMat = new THREE.MeshLambertMaterial({ map: sign.tex, toneMapped: false });
+      roofMat.color.setScalar(1.35); // the scene light alone leaves white paper beige
 
       const corpGroup = new THREE.Group();
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(corp.w, height, corp.d), wallMat);
@@ -1592,7 +1770,12 @@ export class BigSightScene3D {
       this.interactableMeshes.push(mesh);
 
       // Bright readable roof signage card mapped from the shared atlas
-      const roofGeo = makeAtlasPlaneGeo(Math.max(1.8, corp.w - 0.2), Math.max(1.8, corp.d - 0.2), col, row, C_COLS, C_ROWS);
+      const roofGeo = new THREE.PlaneGeometry(sign.w, sign.d);
+      const [u0, v0, u1, v1] = sign.uv;
+      roofGeo.attributes.uv.setXY(0, u0, v1);
+      roofGeo.attributes.uv.setXY(1, u1, v1);
+      roofGeo.attributes.uv.setXY(2, u0, v0);
+      roofGeo.attributes.uv.setXY(3, u1, v0);
       const roofMesh = new THREE.Mesh(roofGeo, roofMat);
       roofMesh.rotation.x = -Math.PI / 2;
       roofMesh.position.set(corp.x, height + 0.08, corp.z);
@@ -1609,6 +1792,128 @@ export class BigSightScene3D {
         booth: { ...corp, boothType: 'corporate' },
       });
     });
+  }
+
+  /** Largest font size (and line breaks) at which a name fits into a box; breaks between words where possible */
+  _fitText(ctx, text, fontOf, maxW, maxH, maxSize) {
+    ctx.font = fontOf(100);
+    const words = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(text)].map((s) => s.segment)
+      : [...text];
+    // Closing marks stay with the word before them, opening marks with the word after them
+    const parts = [];
+    for (const w of words) {
+      const last = parts[parts.length - 1];
+      if (last !== undefined && (/^[)）」』】。、・：:!！?？ー〜～／/＆&×＋+.\-－'’\s]+$/.test(w) || /[(（「『【]$/.test(last))) parts[parts.length - 1] += w;
+      else parts.push(w);
+    }
+    const width = (t) => ctx.measureText(t.trim()).width;
+    const wrap = (limit) => {
+      const lines = [];
+      for (const part of parts) {
+        const joined = lines.length ? lines[lines.length - 1] + part : part;
+        if (lines.length && width(joined) <= limit) lines[lines.length - 1] = joined;
+        else lines.push(part);
+      }
+      return lines;
+    };
+    let best = null;
+    const total = width(text);
+    for (let n = 1; n <= Math.min(4, parts.length); n++) {
+      let lo = Math.max(...parts.map(width));
+      let hi = Math.max(lo, total);
+      for (let i = 0; i < 9; i++) {
+        const mid = (lo + hi) / 2;
+        if (wrap(mid).length <= n) hi = mid;
+        else lo = mid;
+      }
+      const lines = wrap(hi + 0.5);
+      const size = Math.min(maxSize, (maxW / Math.max(...lines.map(width))) * 100, maxH / (lines.length * 1.14));
+      // More lines only when the text gets clearly larger
+      if (!best || size > best.size * 1.15) best = { size, lines: lines.map((l) => l.trim()) };
+    }
+    return best;
+  }
+
+  /** Roof signs of the corporate booths: Map booth id → { tex, uv: [u0, v0, u1, v1], w, d } */
+  _makeRoofSigns(booths) {
+    const SHEET = 2048;
+    const GAP = 6;
+    const fontOf = (weight) => (px) => `${weight} ${px}px "Noto Sans SC", "Hiragino Sans", "Yu Gothic", "Microsoft YaHei", sans-serif`;
+    const signs = booths
+      .map((corp) => {
+        const w = Math.max(1.8, corp.w - 0.2);
+        const d = Math.max(1.8, corp.d - 0.2);
+        const density = w * d < 26 ? 84 : 50; // pixels per metre: small roofs carry small letters
+        return { corp, w, d, density, pw: Math.round(w * density), ph: Math.round(d * density) };
+      })
+      .sort((a, b) => b.ph - a.ph);
+
+    const sheets = [];
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    for (const s of signs) {
+      if (x + s.pw > SHEET) {
+        x = 0;
+        y += rowH + GAP;
+        rowH = 0;
+      }
+      if (!sheets.length || y + s.ph > SHEET) {
+        const canvas = document.createElement('canvas');
+        canvas.width = SHEET;
+        canvas.height = SHEET;
+        sheets.push(canvas);
+        x = 0;
+        y = 0;
+        rowH = 0;
+      }
+      Object.assign(s, { sheet: sheets.length - 1, x, y });
+      x += s.pw + GAP;
+      rowH = Math.max(rowH, s.ph);
+    }
+
+    for (const { corp, density, pw, ph, sheet, x: ox, y: oy } of signs) {
+      const ctx = sheets[sheet].getContext('2d');
+      const color = corp.color || '#ea580c';
+      const edge = Math.max(4, Math.round(density * 0.07));
+      const head = Math.round(Math.min(ph * 0.34, density * 2.1));
+      ctx.fillStyle = color;
+      ctx.fillRect(ox, oy, pw, ph);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox + edge, oy + head, pw - edge * 2, ph - head - edge);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const code = this._fitText(ctx, `No.${corp.code}`, fontOf(900), pw - edge * 4, head * 0.96, head);
+      ctx.font = fontOf(900)(code.size);
+      ctx.fillText(code.lines.join(''), ox + pw / 2, oy + head / 2 + code.size * 0.04);
+      ctx.fillStyle = '#0f172a';
+      const boxH = ph - head - edge;
+      const name = this._fitText(ctx, corp.name || '', fontOf(800), pw - edge * 4, boxH * 0.94, density * 3);
+      if (!name) continue;
+      ctx.font = fontOf(800)(name.size);
+      name.lines.forEach((line, i) => {
+        ctx.fillText(line, ox + pw / 2, oy + head + boxH / 2 + (i - (name.lines.length - 1) / 2) * name.size * 1.12 + name.size * 0.04);
+      });
+    }
+
+    const textures = sheets.map((canvas) => {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this._anisotropy;
+      return tex;
+    });
+    return new Map(
+      signs.map((s) => [
+        s.corp.id,
+        {
+          tex: textures[s.sheet],
+          uv: [s.x / SHEET, 1 - (s.y + s.ph) / SHEET, (s.x + s.pw) / SHEET, 1 - s.y / SHEET],
+          w: s.w,
+          d: s.d,
+        },
+      ])
+    );
   }
 
   /**
@@ -1833,7 +2138,7 @@ export class BigSightScene3D {
                   : sphereColors[lm.id] || '#e2e8f0';
         const sp = this._makeLabelSprite(
           [lm.name, lm.jpName],
-          { bg, border, fontSize: isEplus || isYard ? 24 : 27, subFontSize: 17, width: isEplus || isYard ? 620 : 520, height: 120 },
+          { bg, border, fontSize: isEplus || isYard ? 30 : 34, subFontSize: 22, width: isEplus || isYard ? 620 : 520, height: 124 },
           isEplus ? (lm.id === 'lm_eplus_am' ? 62 : 48) : isYard ? 48 : lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
           isEplus ? (lm.id === 'lm_eplus_am' ? 14 : 11) : isYard ? 10.5 : lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
         );
@@ -1844,6 +2149,12 @@ export class BigSightScene3D {
         );
         parent.add(sp);
         this.landmarkLabels.push({ sprite: sp, landmark: lm, baseScale: sp.scale.clone() });
+        this._addPlaque(sp, {
+          text: LANDMARK_TAGS[lm.id] || lm.name.replace(/\s*[(（·].*$/, ''),
+          bg,
+          border,
+          rank: isEplus || lm.category === 'station' ? 2 : 4,
+        });
       }
     }
   }
@@ -1853,21 +2164,25 @@ export class BigSightScene3D {
    */
   _makeGateBadgeTexture(text, bg, border) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 72;
+    const k = 2;
+    const w = 256;
+    const h = 72;
+    c.width = w * k;
+    c.height = h * k;
     const ctx = c.getContext('2d');
+    ctx.scale(k, k);
     ctx.fillStyle = bg;
     ctx.strokeStyle = border;
     ctx.lineWidth = 5;
     const r = 22;
     ctx.beginPath();
     ctx.moveTo(r + 4, 4);
-    ctx.lineTo(c.width - r - 4, 4);
-    ctx.quadraticCurveTo(c.width - 4, 4, c.width - 4, r + 4);
-    ctx.lineTo(c.width - 4, c.height - r - 4);
-    ctx.quadraticCurveTo(c.width - 4, c.height - 4, c.width - r - 4, c.height - 4);
-    ctx.lineTo(r + 4, c.height - 4);
-    ctx.quadraticCurveTo(4, c.height - 4, 4, c.height - r - 4);
+    ctx.lineTo(w - r - 4, 4);
+    ctx.quadraticCurveTo(w - 4, 4, w - 4, r + 4);
+    ctx.lineTo(w - 4, h - r - 4);
+    ctx.quadraticCurveTo(w - 4, h - 4, w - r - 4, h - 4);
+    ctx.lineTo(r + 4, h - 4);
+    ctx.quadraticCurveTo(4, h - 4, 4, h - r - 4);
     ctx.lineTo(4, r + 4);
     ctx.quadraticCurveTo(4, 4, r + 4, 4);
     ctx.closePath();
@@ -1878,8 +2193,9 @@ export class BigSightScene3D {
     ctx.font = '800 30px "Noto Sans SC", "Hiragino Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, c.width / 2, c.height / 2 + 1);
+    ctx.fillText(text, w / 2, h / 2 + 1, w - 28);
     const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = this._anisotropy;
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -1960,12 +2276,13 @@ export class BigSightScene3D {
       group.add(openRing);
 
       // 4. Floating clickable pill sprite (respects true 3D depth occlusion!)
-      const pillMat = new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false });
+      const pillMat = new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false, fog: false, toneMapped: false });
       const pill = new THREE.Sprite(pillMat);
       pill.position.set(0, 7.6, 0);
       pill.scale.set(17, 4.8, 1);
       pill.renderOrder = 10;
       group.add(pill);
+      this._addPlaque(pill, { text: '', bg: '', border: '', rank: 5, px: 18, minFullPx: 90 });
 
       // 5. Generous invisible hit sphere for easy clicking/tapping on mobile & desktop
       const hitMesh = new THREE.Mesh(
@@ -2034,9 +2351,7 @@ export class BigSightScene3D {
         border = '#fde68a';
       }
 
-      if (entry.pillMat.map) entry.pillMat.map.dispose();
-      entry.pillMat.map = this._makeGateBadgeTexture(badgeText, bg, border);
-      entry.pillMat.needsUpdate = true;
+      this._setPlaqueContent(entry.pill, this._makeGateBadgeTexture(badgeText, bg, border), { text: badgeText, bg, border });
     }
   }
 
@@ -2494,6 +2809,7 @@ export class BigSightScene3D {
     this.userLabel.material.depthTest = false;
     this.userLabel.renderOrder = 44;
     this.userGroup.add(this.userLabel);
+    this._addPlaque(this.userLabel, { text: '我的位置', bg: 'rgba(37, 99, 235, 0.95)', border: '#bfdbfe', rank: 0, px: 23, minFullPx: 150 });
     this._lastUserLabelKey = '';
 
     this.userGroup.visible = false;
@@ -2622,15 +2938,18 @@ export class BigSightScene3D {
       const tex = this._makeTextTexture([`起点 · ${shortLabel}`, floor], {
         bg: 'rgba(37, 99, 235, 0.95)',
         border: '#bfdbfe',
-        fontSize: 26,
-        subFontSize: 19,
+        fontSize: 30,
+        subFontSize: 23,
         width: 400,
         height: 112,
       });
-      if (this.userLabel.material.map) this.userLabel.material.map.dispose();
-      this.userLabel.material.map = tex;
-      this.userLabel.material.needsUpdate = true;
       this.userLabel.scale.set(28, 7.8, 1);
+      Object.assign(this.userLabel.userData.plaque.full, { w: 28, h: 7.8 });
+      this._setPlaqueContent(this.userLabel, tex, {
+        text: `起点 · ${this.userState.label.replace(/\s*[(（].*$/, '').slice(0, 12)}`,
+        bg: 'rgba(37, 99, 235, 0.95)',
+        border: '#bfdbfe',
+      });
     }
 
     if (this.userState.followCamera && visible) {
@@ -2683,13 +3002,21 @@ export class BigSightScene3D {
 
     const lbl = this._makeLabelSprite(
       subtitle ? [title, subtitle] : [title],
-      { bg: 'rgba(190, 18, 60, 0.95)', border: '#fda4af', fontSize: 28, subFontSize: 19, width: 420, height: 112 },
+      { bg: 'rgba(190, 18, 60, 0.95)', border: '#fda4af', fontSize: 32, subFontSize: 23, width: 420, height: 116 },
       24,
       6.6,
       true
     );
     lbl.position.set(0, 16.2, 0);
     pinMeshGroup.add(lbl);
+    this._addPlaque(lbl, {
+      text: title.length > 18 ? `${title.slice(0, 17)}…` : title,
+      bg: 'rgba(190, 18, 60, 0.95)',
+      border: '#fda4af',
+      rank: 0,
+      px: 25,
+      minFullPx: 150,
+    });
 
     this.pinGroup.add(pinMeshGroup);
     this.activePinGroup = pinMeshGroup;
@@ -2900,6 +3227,16 @@ export class BigSightScene3D {
         );
         tag.position.set(mid.x, mid.y + (isFpv ? 4.2 : 7), mid.z);
         this.routeGroup.add(tag);
+        if (!isFpv) {
+          this._addPlaque(tag, {
+            text: `${a.floor} → ${b.floor}`,
+            bg: 'rgba(5, 150, 105, 0.95)',
+            border: '#6ee7b7',
+            rank: 2,
+            px: 20,
+            minFullPx: 70,
+          });
+        }
       }
     }
 
@@ -2982,10 +3319,10 @@ export class BigSightScene3D {
 
   _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false) {
     const c = document.createElement('canvas');
-    c.width = 160;
-    c.height = 96;
+    c.width = 320;
+    c.height = 192;
     const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.scale(2, 2);
 
     // Drop shadow pill
     ctx.save();
@@ -3777,6 +4114,7 @@ export class BigSightScene3D {
     this._headingDirty = false;
     this._drawnHeading = this.userState.heading;
     this._lastRenderAt = now;
+    this.camera.updateMatrixWorld();
 
     // 1. Smoothly animate Exploded Vertical View
     const targetExplode = this.exploded ? 1 : 0;
@@ -3830,17 +4168,26 @@ export class BigSightScene3D {
 
     // 3. Distance-adaptive visibility for Macro Hall Signs (Booth signage is physically printed/mounted on 3D models!)
     const camDist = this.fpv.active ? 75 : this.camera.position.distanceTo(this.controls.target);
+    // Thin floor layers flicker through each other when the depth range is too wide for the distance
+    const near = Math.min(20, Math.max(1, camDist * 0.05));
+    if (!this.fpv.active && Math.abs(this.camera.near - near) > near * 0.1) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
 
     const showAllFloors = this.floorFilter === 'ALL';
     const hasRoute = !!this.activeRoute;
     const baseHallOpacity = this.fpv.active ? 0.0 : camDist < 220 ? Math.max(0.0, (camDist - 125) / 95) : 1.0;
     const hallLabelOpacity = hasRoute ? baseHallOpacity * 0.78 : baseHallOpacity;
-    for (const item of this.hallLabels) {
-      const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
-      // The pin's own tag already names the hall: two plaques on top of each other are both unreadable
-      const underPin = !!this.targetPinData && item.hall.id === this._pinHallId && camDist < 650;
-      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12 && !underPin;
-      item.sprite.material.opacity = hallLabelOpacity;
+    for (const { sprite, hall } of this.hallLabels) {
+      // Zoomed in on one floor, the name of the hall above or below it would be misleading
+      const otherFloor = camDist < 240 && Math.abs(this._getCurrentFloorY(hall.floor) - this.controls.target.y) > 12;
+      const floorAllowed = (showAllFloors || hall.floor === this.floorFilter) && !otherFloor;
+      sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12;
+      sprite.material.opacity = hallLabelOpacity;
+      // Close to the booths, or under the pin's own plaque, a wide plaque would cover what it names
+      const underPin = !!this.targetPinData && hall.id === this._pinHallId;
+      sprite.userData.plaque.tagOnly = camDist < 240 || underPin;
     }
 
     // Dim/hide Conference Tower & macro queue labels when zoomed in or viewing an active route so they never block paths
@@ -3895,6 +4242,9 @@ export class BigSightScene3D {
       }
     }
 
+    // 3c. Signs too small to read become short tags that keep clear of each other
+    this._layoutPlaques(pxPerUnit, viewW, viewH);
+
     // 4. Animate Target Pin & Known Circle Tabletop Gems
     if (this.activePinGroup) {
       const d = this.activePinGroup.getObjectByName('pinDiamond');
@@ -3944,6 +4294,7 @@ export class BigSightScene3D {
       this.callbacks.onCameraUpdate(this.getCameraAzimuth(), camDist);
     }
 
+    this._updatePixelRatio(now, idleFor);
     this.renderer.render(this.scene, this.camera);
   }
 }
