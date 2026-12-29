@@ -47,6 +47,11 @@ const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
 const UI_STORAGE_KEY = 'c109_bigsight_ui_v1';
 
+// No GPS callback for this long while the page is visible → restart the watch
+const GPS_SILENCE_MS = 45000;
+// After a signal loss, only a fix at least this precise may replace a position the user set by hand
+const GPS_TAKEOVER_ACCURACY_M = 25;
+
 const EVENT_DATE_TO_DAY = { '2026-12-29': 1, '2026-12-30': 2, '2026-12-31': 3 };
 
 /** Current date & minute-of-day at the venue (always Japan time, whatever timezone the phone uses). */
@@ -57,6 +62,7 @@ function getVenueClock(nowMs = Date.now()) {
     dateKey,
     day: EVENT_DATE_TO_DAY[dateKey] || null,
     minutes: jst.getUTCHours() * 60 + jst.getUTCMinutes(),
+    timeText: jst.toISOString().slice(11, 16),
   };
 }
 
@@ -248,8 +254,12 @@ class C109App {
     // GPS / step-counter positions change too often to save each time: store the latest one when the page is left
     window.addEventListener('pagehide', () => this._saveUiState());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this._saveUiState();
-      else this._onVenueClockTick();
+      if (document.visibilityState === 'hidden') {
+        this._saveUiState();
+        return;
+      }
+      this._onVenueClockTick();
+      if (this.gpsWatchId !== null) this._beginGpsWatch();
     });
   }
 
@@ -1762,6 +1772,7 @@ class C109App {
    *  - Without hall number: "東ア", "东ア-05a", "东B", "东b12a", "西あ", "西め-22ab", "南a", "南a40a", "南k-05b"
    *  - Bare block/space:    "ア-45b", "ユ", "B-12a", "め22a", "d-16b"
    *  - With hall/day/weekday prefix: "1日目 東ア-05a", "火曜 东B12", "東2 ア-45a", "西1 め-22ab", "南2 d-16b"
+   *  - With wall wording, as the day plans write it: "东7壁 A-14b", "东1西壁 ア-19", "西壁 め-66ab" (the number alone decides the wall)
    * Automatically maps wing + letter/kana to the exact hall(s) (and fixes accidental case/kana shifts when wing is given!).
    */
   _parseCircleQuery(raw) {
@@ -1771,7 +1782,7 @@ class C109App {
       .trim();
     if (!norm) return null;
 
-    const re = /^(?:(?:[1-3]\s*日目|[火水木金土日]曜?日?|day\s*[1-3])\s*)?(?:(東|东|西|南)\s*([1-8])?\s*(?:ホール|馆|館|地区)?\s*)?([ア-ユあ-ゆA-Za-z])(?:\s*-?\s*(\d{1,2})\s*(ab|a|b)?)?$/iu;
+    const re = /^(?:(?:[1-3]\s*日目|[火水木金土日]曜?日?|day\s*[1-3])\s*)?(?:(東|东|西|南)(?!\s*壁)\s*([1-8])?\s*(?:ホール|馆|館|地区)?\s*)?(?:(?:[東东西南北前后後]|中庭)?\s*壁\s*)?([ア-ユあ-ゆA-Za-z])(?:\s*-?\s*(\d{1,2})\s*(ab|a|b)?)?$/iu;
     const m = norm.match(re);
     if (!m) return null;
 
@@ -2923,14 +2934,7 @@ class C109App {
 
   _toggleGPS() {
     if (this.gpsWatchId !== null) {
-      navigator.geolocation.clearWatch(this.gpsWatchId);
-      this.gpsWatchId = null;
-      if (this._gpsOrientHandler) {
-        window.removeEventListener('deviceorientationabsolute', this._gpsOrientHandler, true);
-        window.removeEventListener('deviceorientation', this._gpsOrientHandler, true);
-        this._gpsOrientHandler = null;
-      }
-      this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
+      this._stopGPS();
       this._flashGpsStatus('idle', '已关闭实时 GPS，仍可使用预设点或点击地图设定起点。');
       return;
     }
@@ -2963,53 +2967,124 @@ class C109App {
       window.addEventListener('deviceorientation', this._gpsOrientHandler, true);
     }
 
+    this._gpsWeak = null;
+    this._gpsLastFixText = '';
+    this._beginGpsWatch();
+    this._gpsWatchdog = setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - this._gpsAliveAt > GPS_SILENCE_MS) this._beginGpsWatch();
+    }, 10000);
+  }
+
+  _stopGPS() {
+    this._gpsWatchToken = null;
+    if (this.gpsWatchId !== null) navigator.geolocation.clearWatch(this.gpsWatchId);
+    this.gpsWatchId = null;
+    clearInterval(this._gpsWatchdog);
+    if (this._gpsOrientHandler) {
+      window.removeEventListener('deviceorientationabsolute', this._gpsOrientHandler, true);
+      window.removeEventListener('deviceorientation', this._gpsOrientHandler, true);
+      this._gpsOrientHandler = null;
+    }
+    this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
+  }
+
+  /** (Re)start the position watch: some phones silently stop delivering after a timeout, a screen lock or an app switch */
+  _beginGpsWatch() {
+    if (this.gpsWatchId !== null) navigator.geolocation.clearWatch(this.gpsWatchId);
+    const token = {};
+    this._gpsWatchToken = token;
+    this._gpsAliveAt = Date.now();
     this.gpsWatchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        const pt = latLonToScene(latitude, longitude);
-        const distFromVenue = Math.hypot(pt.x - 200, pt.z - 50);
-
-        if (distFromVenue > 1500) {
-          this._flashGpsStatus(
-            'warn',
-            `已获取GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})，当前距离东京Big Sight约 ${(distFromVenue / 1000).toFixed(1)} km。到达会场后将自动实时追踪！现在可先用「点地图定位」或预设点测试导航。`
-          );
-          return;
-        }
-
-        const inferredFloor = this._inferFloorAtPosition(pt.x, pt.z, this.userPos.floor);
-        const hall = detectHallAtPosition(pt.x, pt.z, inferredFloor);
-        this.userPos = {
-          x: pt.x,
-          z: pt.z,
-          floor: inferredFloor,
-          hallId: hall?.id || null,
-          label: hall ? `GPS · ${hall.name}内` : `GPS实时位置 (${inferredFloor})`,
-          source: 'gps',
-          accuracy: accuracy || 10,
-        };
-        this._syncUserFloorUI(inferredFloor);
-        this.el.navStartInput.value = this.userPos.label;
-        this.el.navStartSelect.value = '__CURRENT__';
-        this.scene3d.setUserPosition({ ...this.userPos, visible: true });
-        this._flashGpsStatus(
-          'live',
-          `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name} (${inferredFloor})` : `东京Big Sight (${inferredFloor})`}`
-        );
-        if (this.activeTarget) {
-          this.navigateToTarget(this.activeTarget, false, { preserveCustomFlag: true, keepInspector: true });
-        } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
-          this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
-        }
+        if (token === this._gpsWatchToken) this._onGpsFix(pos);
       },
       (err) => {
-        this._flashGpsStatus('warn', `GPS 获取失败 (${err.message})。提示：手机端需 HTTPS 或 localhost 访问才能开启 GPS，现在可点击地图或选择预设地标作为起点。`);
-        navigator.geolocation.clearWatch(this.gpsWatchId);
-        this.gpsWatchId = null;
-        this.el.btnGps.textContent = '🛰️ 开启实时 GPS';
+        if (token === this._gpsWatchToken) this._onGpsError(err);
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
     );
+  }
+
+  _onGpsFix(pos) {
+    this._gpsAliveAt = Date.now();
+    const { latitude, longitude, accuracy } = pos.coords;
+    const pt = latLonToScene(latitude, longitude);
+    const distFromVenue = Math.hypot(pt.x - 200, pt.z - 50);
+
+    if (distFromVenue > 1500) {
+      this._gpsWeak = null;
+      this._flashGpsStatus(
+        'warn',
+        `已获取GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})，当前距离东京Big Sight约 ${(distFromVenue / 1000).toFixed(1)} km。到达会场后将自动实时追踪！现在可先用「点地图定位」或预设点测试导航。`
+      );
+      return;
+    }
+
+    // The user placed themselves (or walked with the step counter) while the signal was lost:
+    // a rough indoor fix must not throw that away, a precise one may take over again
+    const weak = this._gpsWeak;
+    const movedByHand = weak && Math.hypot(this.userPos.x - weak.x, this.userPos.z - weak.z) > 0.5;
+    if (movedByHand && !(accuracy <= GPS_TAKEOVER_ACCURACY_M)) {
+      if (!weak.roughNoticeShown && !this.pdr.active) {
+        weak.roughNoticeShown = true;
+        this._flashGpsStatus(
+          'sim',
+          `GPS 目前只有粗略定位 (±${Math.round(accuracy)}m)，先保留你手动设定的位置；信号变准后会自动恢复实时追踪。`
+        );
+      }
+      return;
+    }
+    this._gpsWeak = null;
+    this._gpsLastFixText = getVenueClock().timeText;
+
+    const inferredFloor = this._inferFloorAtPosition(pt.x, pt.z, this.userPos.floor);
+    const hall = detectHallAtPosition(pt.x, pt.z, inferredFloor);
+    this.userPos = {
+      x: pt.x,
+      z: pt.z,
+      floor: inferredFloor,
+      hallId: hall?.id || null,
+      label: hall ? `GPS · ${hall.name}内` : `GPS实时位置 (${inferredFloor})`,
+      source: 'gps',
+      accuracy: accuracy || 10,
+    };
+    this._syncUserFloorUI(inferredFloor);
+    this.el.navStartInput.value = this.userPos.label;
+    this.el.navStartSelect.value = '__CURRENT__';
+    this.scene3d.setUserPosition({ ...this.userPos, visible: true });
+    this._flashGpsStatus(
+      'live',
+      `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name} (${inferredFloor})` : `东京Big Sight (${inferredFloor})`}`
+    );
+    if (this.activeTarget) {
+      this.navigateToTarget(this.activeTarget, false, { preserveCustomFlag: true, keepInspector: true });
+    } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+    }
+  }
+
+  _onGpsError(err) {
+    // 1 = PERMISSION_DENIED: the only error that waiting cannot fix
+    if (err.code === 1) {
+      this._stopGPS();
+      this._flashGpsStatus(
+        'warn',
+        `无法使用 GPS：定位权限未开启 (${err.message})。请在手机设置和浏览器的网站设置里允许「位置」后再点一次（需 HTTPS 或 localhost 访问）；现在可点击地图或选择预设地标作为起点。`
+      );
+      return;
+    }
+    // Timeout / position unavailable is normal inside the halls: keep the watch running, say so once
+    if (this._gpsWeak) return;
+    this._gpsWeak = { x: this.userPos.x, z: this.userPos.z, roughNoticeShown: false };
+    if (this.pdr.active) return; // the step counter keeps the position (and this status line) up to date
+    this._flashGpsStatus(
+      'warn',
+      `GPS 信号弱，仍在持续搜索，恢复后自动继续。${this._gpsLastFixText ? `地图上是 ${this._gpsLastFixText} 的位置；` : ''}你也可以先点击地图或选择预设地标设定位置。`
+    );
+    if (Date.now() - (this._gpsWeakToastAt || 0) > 120000) {
+      this._gpsWeakToastAt = Date.now();
+      this._showMapToast('📡 GPS 信号弱，仍在搜索 · 可点地图手动定位', 4000);
+    }
   }
 
   _flashGpsStatus(kind, msg) {
@@ -6581,7 +6656,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v57 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v58 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -6659,12 +6734,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v57').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v58').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v57').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v58').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
