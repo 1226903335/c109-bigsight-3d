@@ -44,6 +44,7 @@ import { getDayPlan, buildDayPlanRouteLegs } from './day-plans.js';
 import { TrackerStore, isDailyCorp } from './tracker-store.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
+const CHECKLIST_DELETED_KEY = 'c109_bigsight_checklist_deleted_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
 const UI_STORAGE_KEY = 'c109_bigsight_ui_v1';
 
@@ -143,6 +144,12 @@ class C109App {
     this.freebieHighlight = false;
     this.lastCheckedCorpPos = null;
     this.tracker = new TrackerStore();
+    this._snapshotChecklist();
+    this.tracker.bindFavourites({
+      exportFull: () => ({ checklist: this.checklist, checklistDeleted: this.checklistDeleted }),
+      exportCompact: () => this._exportChecklistCompact(),
+      merge: (raw) => this._mergeChecklist(raw),
+    });
     this._bootImportNotice = this._checkIncomingSyncHash();
     this.planOverlayVisible = false;
     this.planPhaseFilter = 'ALL';
@@ -176,7 +183,8 @@ class C109App {
     this.tracker.subscribe((reason) => this._onTrackerUpdated(reason));
     this.tracker.initAsync();
     if (this._bootImportNotice) {
-      this._flashGpsStatus('live', this._bootImportNotice);
+      this._flashGpsStatus(this._bootImportNotice.startsWith('⚠️') ? 'warn' : 'live', this._bootImportNotice);
+      this._showMapToast(this._bootImportNotice, 6000);
     }
 
     // Initialize user marker at Entrance Plaza 2F so user immediately sees where they enter Big Sight
@@ -1116,7 +1124,11 @@ class C109App {
       if (target) {
         jumpToStartTarget(target);
       } else {
-        this._flashGpsStatus('warn', '未识别该起点，请输入如「東1 ア-05a」「1111」「红大玉」或经纬度「35.6312,139.7971」');
+        this._flashGpsStatus(
+          'warn',
+          this._boothInputWarning(this.el.navStartInput.value) ||
+            '未识别该起点，请输入如「東1 ア-05a」「1111」「红大玉」或经纬度「35.6312,139.7971」'
+        );
       }
     };
     document.getElementById('btn-set-start').addEventListener('click', applyStartInput);
@@ -1192,6 +1204,11 @@ class C109App {
             startResolved.hallId || null
           );
           this.el.startSuggest.classList.add('hidden');
+        } else if (this._boothInputWarning(rawStart)) {
+          // Never route from the previous position when the typed start does not exist
+          this._flashGpsStatus('warn', `起点有误：${this._boothInputWarning(rawStart)}`);
+          this.el.startSuggest.classList.remove('hidden'); // on phones the status line is scrolled away: keep the hint under the input
+          return;
         }
       }
       const target = this.resolveQueryToTarget(this.el.navEndInput.value);
@@ -1199,7 +1216,9 @@ class C109App {
       if (target) {
         this.navigateToTarget(target);
       } else {
-        this._flashGpsStatus('warn', '未识别该目标，请输入如「東1 ア-05a」「1111」「Yostar」「南4」等');
+        const warning = this._boothInputWarning(this.el.navEndInput.value);
+        this._flashGpsStatus('warn', warning || '未识别该目标，请输入如「東1 ア-05a」「1111」「Yostar」「南4」等');
+        if (warning) this.el.endSuggest.classList.remove('hidden');
       }
     });
     this.el.navEndInput.addEventListener('keydown', (e) => {
@@ -1300,7 +1319,8 @@ class C109App {
     const applyLocDirect = (targetOverride = null) => {
       const target = targetOverride || this.resolveQueryToTarget(this.el.locDirectInput.value);
       if (!target) {
-        this._showMapToast('⚠️ 未识别位置，可输入如「1461」「东7 Q-08ab」「红大玉」「eplus」');
+        const warning = this._boothInputWarning(this.el.locDirectInput.value);
+        this._showMapToast(warning ? `⚠️ ${warning}` : '⚠️ 未识别位置，可输入如「1461」「东7 Q-08ab」「红大玉」「eplus」', warning ? 5000 : 2200);
         return;
       }
       this.el.locDirectSuggest.classList.add('hidden');
@@ -1413,6 +1433,12 @@ class C109App {
           this.inspectedItem.data = sibling;
           this.scene3d.highlightBooth(sibling.id);
         }
+      }
+      if (!(num >= block.minSpace && num <= block.maxSpace)) {
+        const hallShort = HALL_BY_ID[block.hallId].name.replace(/馆.*/, '');
+        const warning = this._boothInputWarning(`${hallShort} ${block.code}-${num}`);
+        this._showMapToast(`⚠️ ${warning || `没有这个桌号（${block.code}区编号：${block.minSpace}–${block.maxSpace}）`}`, 5000);
+        return;
       }
       const pos = getSpacePositionInBlock(block, num, ab);
       const hall = HALL_BY_ID[block.hallId];
@@ -1639,6 +1665,11 @@ class C109App {
       const code = this.el.chkCode.value.trim();
       const note = this.el.chkNote.value.trim();
       if (!code) return;
+      const warning = this._boothInputWarning(code);
+      if (warning) {
+        alert(`${warning}\n请改正后再添加。`);
+        return;
+      }
       this._addChecklistItem(code, note);
       this.el.chkCode.value = '';
       this.el.chkNote.value = '';
@@ -1656,7 +1687,7 @@ class C109App {
         this.el.navEndInput.value = next.code;
         this.navigateToTarget(target);
       } else {
-        alert(`无法解析摊位「${next.code}」，请检查格式（例如：東1 ア-05a 或 1111）`);
+        alert(this._boothInputWarning(next.code) || `无法解析摊位「${next.code}」，请检查格式（例如：東1 ア-05a 或 1111）`);
       }
     });
   }
@@ -1776,6 +1807,11 @@ class C109App {
    * Automatically maps wing + letter/kana to the exact hall(s) (and fixes accidental case/kana shifts when wing is given!).
    */
   _parseCircleQuery(raw) {
+    const hit = this._parseCircleCode(raw);
+    return hit && hit.kind !== 'invalid' ? hit : null;
+  }
+
+  _parseCircleCode(raw) {
     const norm = (raw || '')
       .normalize('NFKC')
       .replace(/[ー－—―‐−]/g, '-')
@@ -1824,6 +1860,7 @@ class C109App {
     }
 
     // Filter by explicit hall number if provided (e.g., "東2 ア" -> east2)
+    const anyHall = candidates;
     if (hallNum && wingFamily) {
       const expectedId = `${wingFamily}${hallNum}`;
       const exactHall = candidates.filter((b) => b.hallId === expectedId);
@@ -1831,29 +1868,49 @@ class C109App {
     }
 
     if (hasSpaceNum) {
+      const hasSpace = (b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace;
+      const spaceTarget = (b) => {
+        const hall = HALL_BY_ID[b.hallId];
+        const pos = getSpacePositionInBlock(b, spaceNum, ab);
+        return {
+          kind: 'space',
+          booth: b,
+          candidates,
+          spaceNum,
+          ab,
+          x: pos.x,
+          z: pos.z,
+          floor: b.floor,
+          hallId: b.hallId,
+          label: `${hall.name} ${b.code}-${String(spaceNum).padStart(2, '0')}${ab}`,
+          subtitle: `${hall.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'} (${b.minSpace}–${b.maxSpace})`,
+        };
+      };
       // Pick the exact hall segment containing this space number (e.g. ア01-39=east1, 40-56=east2, 57-95=east3; a01-32=south2, 33-54=south1!)
-      const chosen =
-        candidates.find((b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace) ||
-        candidates.reduce((best, b) => {
-          const distBest = spaceNum < best.minSpace ? best.minSpace - spaceNum : spaceNum > best.maxSpace ? spaceNum - best.maxSpace : 0;
-          const distCur = spaceNum < b.minSpace ? b.minSpace - spaceNum : spaceNum > b.maxSpace ? spaceNum - b.maxSpace : 0;
-          return distCur < distBest ? b : best;
-        }, candidates[0]);
-      const hall = HALL_BY_ID[chosen.hallId];
-      const pos = getSpacePositionInBlock(chosen, spaceNum, ab);
-      const codeLabel = `${hall.name} ${chosen.code}-${String(spaceNum).padStart(2, '0')}${ab}`;
+      const chosen = candidates.find(hasSpace);
+      if (chosen) return spaceTarget(chosen);
+
+      // No such space: say which numbers exist instead of sending the user to the nearest booth
+      const code = `${blockChar}-${String(spaceNum).padStart(2, '0')}${ab}`;
+      const pad = (n) => String(n).padStart(2, '0');
+      const ranges = new Map();
+      for (const b of candidates) {
+        const list = ranges.get(b.hallId) || [];
+        const last = list[list.length - 1];
+        if (last && b.minSpace <= last[1] + 1) last[1] = Math.max(last[1], b.maxSpace);
+        else list.push([b.minSpace, b.maxSpace]);
+        ranges.set(b.hallId, list);
+      }
+      const rangeText = [...ranges]
+        .map(([id, list]) => `${HALL_BY_ID[id].name} ${list.map(([from, to]) => `${pad(from)}–${pad(to)}`).join('、')}`)
+        .join('，');
+      const elsewhere = anyHall.find(hasSpace);
+      const hallText = hallNum && ranges.size === 1 ? `${HALL_BY_ID[candidates[0].hallId].name} ` : '';
       return {
-        kind: 'space',
-        booth: chosen,
-        candidates,
-        spaceNum,
-        ab,
-        x: pos.x,
-        z: pos.z,
-        floor: chosen.floor,
-        hallId: chosen.hallId,
-        label: codeLabel,
-        subtitle: `${hall.jpName} · ${chosen.kind === 'wall' ? '壁摊位' : '岛摊位'} (${chosen.minSpace}–${chosen.maxSpace})`,
+        kind: 'invalid',
+        title: `没有 ${hallText}${code} 这个摊位`,
+        detail: `${blockChar}区编号：${rangeText}${elsewhere ? `；${code} 在${HALL_BY_ID[elsewhere.hallId].name}` : ''}`,
+        alt: elsewhere ? spaceTarget(elsewhere) : null,
       };
     }
 
@@ -1871,6 +1928,36 @@ class C109App {
       label: `${pHall.name} ${primary.code}区`,
       subtitle: `${pHall.jpName} · 编号 ${primary.minSpace}–${primary.maxSpace}`,
     };
+  }
+
+  /**
+   * Booth numbers that are well-formed but do not exist ("ア-99", "东2 ア-10", "1399").
+   * Returns { title, detail, alt } or null when the input is fine or is not a booth number at all.
+   */
+  _checkBoothInput(raw) {
+    const circle = this._parseCircleCode(raw);
+    if (circle) return circle.kind === 'invalid' ? circle : null;
+    const m = (raw || '')
+      .normalize('NFKC')
+      .trim()
+      .match(/^(?:[東东西南]\s*[1-8]\s*(?:[馆館]|ホール)?\s*(?:\(企业摊\)\s*)?)?(?:no\.?\s*|#)?([1-9]\d{3})$/i);
+    if (!m || CORPORATE_BOOTHS.some((c) => c.code === m[1])) return null;
+    const near = CORPORATE_BOOTHS.map((c) => c.code)
+      .filter((c) => c.length === 4 && Math.abs(c - m[1]) <= 100)
+      .sort((x, y) => Math.abs(x - m[1]) - Math.abs(y - m[1]))
+      .slice(0, 4)
+      .sort();
+    return {
+      kind: 'invalid',
+      title: `没有企业摊 ${m[1]}`,
+      detail: near.length ? `相近的编号：${near.join('、')}` : '请核对摊位号',
+      alt: null,
+    };
+  }
+
+  _boothInputWarning(raw) {
+    const bad = this._checkBoothInput(raw);
+    return bad ? `${bad.title}（${bad.detail}）` : '';
   }
 
   /**
@@ -1921,6 +2008,9 @@ class C109App {
         };
       }
     }
+
+    // 0b. A booth number that does not exist must not fall through to a text match somewhere else
+    if (this._checkBoothInput(q)) return null;
 
     // 1. Exact corporate booth number (e.g., "1111", "2621", "112")
     const numMatch = q.match(/\b(\d{3,4})\b/);
@@ -2073,6 +2163,20 @@ class C109App {
     // Check direct circle space / block code parse first (works WITHOUT typing hall number, e.g. "東ア", "东B-12a", "西め", "南a")!
     const addedCircleIds = new Set();
     const addedKnownCircleIds = new Set();
+    const badBooth = this._checkBoothInput(q);
+    if (badBooth) {
+      results.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', onClick: null });
+      if (badBooth.alt) {
+        const alt = badBooth.alt;
+        results.push({
+          title: `🎯 是不是要找：${alt.label}`,
+          sub: alt.subtitle,
+          tag: alt.floor,
+          color: '#2563eb',
+          onClick: () => this._selectResolvedTarget(alt, true),
+        });
+      }
+    }
     const circleParsed = this._parseCircleQuery(q);
     if (circleParsed && circleParsed.kind === 'space') {
       addedCircleIds.add(circleParsed.booth.id);
@@ -2255,11 +2359,15 @@ class C109App {
           </div>
           <span class="search-tag" style="background:${r.color}">${r.tag}</span>
         `;
-        item.addEventListener('click', () => {
-          r.onClick();
-          box.classList.add('hidden');
-          this.el.sidebar.classList.remove('open');
-        });
+        if (r.onClick) {
+          item.addEventListener('click', () => {
+            r.onClick();
+            box.classList.add('hidden');
+            this.el.sidebar.classList.remove('open');
+          });
+        } else {
+          item.style.cursor = 'default';
+        }
         box.appendChild(item);
       }
     }
@@ -3126,6 +3234,19 @@ class C109App {
 
     const addedNavBlockIds = new Set();
     const addedNavCircleIds = new Set();
+    const badBooth = this._checkBoothInput(q);
+    if (badBooth) {
+      items.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', resolved: null });
+      if (badBooth.alt) {
+        items.push({
+          title: `🎯 是不是要找：${badBooth.alt.label}`,
+          sub: badBooth.alt.subtitle,
+          tag: badBooth.alt.floor,
+          color: '#2563eb',
+          resolved: badBooth.alt,
+        });
+      }
+    }
     const circleParsed = this._parseCircleQuery(q);
     if (circleParsed && circleParsed.kind === 'space') {
       addedNavBlockIds.add(circleParsed.booth.id);
@@ -3309,7 +3430,8 @@ class C109App {
         <div><strong>${it.title}</strong><small>${it.sub}</small></div>
         <span class="search-tag" style="background:${it.color}">${it.tag}</span>
       `;
-      row.addEventListener('click', () => onPick(it.resolved));
+      if (it.resolved) row.addEventListener('click', () => onPick(it.resolved));
+      else row.style.cursor = 'default';
       container.appendChild(row);
     }
     container.classList.remove('hidden');
@@ -4326,7 +4448,7 @@ class C109App {
         .map((b) => `<li><strong>${b.gate.name}</strong>：${this._formatGateStatusText(b.gate, b.status)}</li>`)
         .join('');
       this.el.routeBlockedBox.innerHTML = `
-        <strong>⛔ 当前「${phaseName}」管制下无法到达 ${target.label}</strong>
+        <strong>⛔ 当前「${phaseName}」管制下无法到达 ${this._escHtml(target.label)}</strong>
         <ul class="route-blocked-list">${blockerHtml || '<li>通往该区域的出入口均处于封锁或反向单行状态</li>'}</ul>
         <div class="route-blocked-actions">
           <button id="btn-unlock-blockers" class="btn-primary compact">🔓 临时放开受阻通道</button>
@@ -4918,8 +5040,8 @@ class C109App {
       const dir = this._relativeDirLabel(c.target.x, c.target.z);
       row.innerHTML = `
         <div class="fpv-nb-info">
-          <strong>${c.item.code}</strong>
-          <small>${dir} · 约 ${c.dist}m · ${c.target.floor}${c.item.note ? ` · ${c.item.note}` : ''}</small>
+          <strong>${this._escHtml(c.item.code)}</strong>
+          <small>${dir} · 约 ${c.dist}m · ${c.target.floor}${c.item.note ? ` · ${this._escHtml(c.item.note)}` : ''}</small>
         </div>
         <button class="fpv-nb-go">🧭 导航</button>
       `;
@@ -5535,6 +5657,8 @@ class C109App {
   _normalizeChecklistKey(rawCode) {
     const clean = String(rawCode || '').normalize('NFKC').trim();
     if (!clean) return '';
+    // 0. On-site markers ("📌 西4馆 No.1351 (14:05)") are places of their own, not the booth they mention
+    if (clean.startsWith('📌')) return clean;
     // 1. Circle space canonical key (e.g. "東1 ア-05a" === "东1馆 ア-05a")
     const circleParsed = this._parseCircleQuery(clean);
     if (circleParsed) {
@@ -5586,6 +5710,12 @@ class C109App {
 
   _loadChecklist() {
     try {
+      const del = JSON.parse(localStorage.getItem(CHECKLIST_DELETED_KEY) || '{}');
+      this.checklistDeleted = del && typeof del === 'object' && !Array.isArray(del) ? del : {};
+    } catch (_) {
+      this.checklistDeleted = {};
+    }
+    try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -5614,10 +5744,173 @@ class C109App {
     ];
   }
 
+  /** Save after a change made on this device: stamps what changed so that backups and syncs know which version is newer */
   _saveChecklist() {
+    const now = Date.now();
+    const before = this._checklistSaved;
+    const seen = new Set();
+    let changed = false;
+    for (const item of this.checklist) {
+      const key = this._normalizeChecklistKey(item.code);
+      seen.add(key);
+      const old = before.get(key);
+      if (old && old.sig === this._checklistSig(item)) continue;
+      item.t = Math.max(now, (item.t || 0) + 1, (this.checklistDeleted[key] || 0) + 1);
+      delete this.checklistDeleted[key];
+      changed = true;
+    }
+    for (const [key, old] of before) {
+      if (seen.has(key)) continue;
+      this.checklistDeleted[key] = Math.max(now, old.t + 1);
+      changed = true;
+    }
+    this._storeChecklist();
+    if (changed) this.tracker.noteFavouritesChanged();
+  }
+
+  _checklistSig(item) {
+    return `${item.done ? 1 : 0}|${item.note || ''}`;
+  }
+
+  _snapshotChecklist() {
+    this._checklistSaved = new Map(
+      this.checklist.map((it) => [this._normalizeChecklistKey(it.code), { sig: this._checklistSig(it), t: it.t || 0 }])
+    );
+  }
+
+  _storeChecklist() {
+    this._snapshotChecklist();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.checklist));
+      localStorage.setItem(CHECKLIST_DELETED_KEY, JSON.stringify(this.checklistDeleted));
     } catch (_) {}
+  }
+
+  // ---------- favourites in backups (JSON / recovery link) and Gist sync ----------
+
+  _isUntouchedSample(item) {
+    return /^s[123]$/.test(item.id) && !item.t && !item.done;
+  }
+
+  _planStopNote(stop) {
+    return `[${stop.badge}] ${stop.title}${stop.price ? ` · ${stop.price}` : ''}`;
+  }
+
+  /** Short form for the recovery link: [code, done, time, note | day number of the plan the note comes from, position?] */
+  _exportChecklistCompact() {
+    return this.checklist.map((item) => {
+      const day = [1, 2, 3].find((d) =>
+        (getDayPlan(d)?.stops || []).some((s) => s.code === item.code && this._planStopNote(s) === item.note)
+      );
+      const row = [item.code, item.done ? 1 : 0, (item.t || 0).toString(36), day || item.note || ''];
+      if (item.pos && !day) {
+        const { x, z, floor, hallId } = item.pos;
+        row.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, floor, hallId || '']);
+      }
+      if (this._isUntouchedSample(item)) row[2] = item.id;
+      return row;
+    });
+  }
+
+  _readChecklistBackup(raw) {
+    if (Array.isArray(raw?.checklist)) return { items: raw.checklist, deleted: raw.checklistDeleted };
+    if (!Array.isArray(raw?.c)) return null;
+    const items = raw.c.filter(Array.isArray).map(([code, done, t36, note, pos]) => {
+      const sample = /^s[123]$/.test(t36) ? t36 : null;
+      const item = { id: sample, code, done: !!done, t: sample ? 0 : parseInt(t36, 36), note };
+      if (typeof note === 'number') {
+        const stop = (getDayPlan(note)?.stops || []).find((s) => s.code === code);
+        item.note = stop ? this._planStopNote(stop) : '';
+        item.pos = stop?.navTarget || null;
+      } else if (Array.isArray(pos)) {
+        item.pos = { x: pos[0], z: pos[1], floor: pos[2], hallId: pos[3] };
+      }
+      return item;
+    });
+    return { items, deleted: null };
+  }
+
+  /** Backups can come from a link someone else made: keep known fields only, and no characters that could form HTML */
+  _cleanChecklistItem(it) {
+    if (!it || typeof it !== 'object') return null;
+    const text = (v, max) =>
+      (typeof v === 'string' ? v : '')
+        .replace(/[<>"]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
+        .slice(0, max)
+        .trim();
+    const code = text(it.code, 120);
+    if (!code) return null;
+    const out = { id: text(it.id, 40), code, note: text(it.note, 400), done: it.done === true };
+    const t = Number(it.t);
+    if (Number.isFinite(t) && t > 0) out.t = t;
+    const p = it.pos;
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.z) && typeof FLOOR_Y[p.floor] === 'number') {
+      out.pos = {
+        x: p.x,
+        z: p.z,
+        floor: p.floor,
+        hallId: HALL_BY_ID[p.hallId]?.id === p.hallId ? p.hallId || null : null,
+        label: text(p.label, 160) || code,
+      };
+      if (p.subtitle) out.pos.subtitle = text(p.subtitle, 200);
+      if (typeof p.nodeId === 'string' && NAV_NODES[p.nodeId]?.floor) out.pos.nodeId = p.nodeId;
+    }
+    return out;
+  }
+
+  /** Merge favourites from a backup or another device: per booth, the latest change (or deletion) wins */
+  _mergeChecklist(raw) {
+    const incoming = this._readChecklistBackup(raw);
+    if (!incoming) return { total: this.checklist.length, kept: 0 };
+
+    // A new device still showing the three built-in samples takes over the backed-up list as it is
+    const fresh = this.checklist.length === 3 && this.checklist.every((it) => this._isUntouchedSample(it));
+    if (fresh) this.checklist = [];
+    const byKey = new Map(this.checklist.map((it) => [this._normalizeChecklistKey(it.code), it]));
+    const ids = new Set(this.checklist.map((it) => it.id));
+    let kept = 0;
+
+    for (const rawItem of incoming.items.slice(0, 1000)) {
+      const it = this._cleanChecklistItem(rawItem);
+      if (!it) continue;
+      const key = this._normalizeChecklistKey(it.code);
+      const mine = byKey.get(key);
+      const t = it.t || 0;
+      if (mine) {
+        if (t > (mine.t || 0)) {
+          mine.done = it.done;
+          mine.note = it.note;
+          mine.t = t;
+        } else if (t === (mine.t || 0)) {
+          mine.done = mine.done || it.done;
+        } else if (mine.done !== it.done) {
+          kept++;
+        }
+        continue;
+      }
+      if (!fresh && this._isUntouchedSample(it)) continue;
+      if (this.checklistDeleted[key] && this.checklistDeleted[key] >= t) {
+        kept++;
+        continue;
+      }
+      delete this.checklistDeleted[key];
+      if (!it.id || ids.has(it.id)) it.id = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      ids.add(it.id);
+      byKey.set(key, it);
+      this.checklist.push(it);
+    }
+
+    for (const [key, value] of Object.entries(incoming.deleted || {})) {
+      const ts = Number(value) || 0;
+      const mine = byKey.get(key);
+      if (ts <= (this.checklistDeleted[key] || 0) || (mine && (mine.t || 0) >= ts)) continue;
+      if (mine) this.checklist = this.checklist.filter((it) => it !== mine);
+      this.checklistDeleted[key] = ts;
+    }
+
+    this._storeChecklist();
+    if (this.el) this._renderChecklist();
+    return { total: this.checklist.length, kept };
   }
 
   _addChecklistItem(code, note = '') {
@@ -5671,8 +5964,8 @@ class C109App {
       row.innerHTML = `
         <input type="checkbox" ${item.done ? 'checked' : ''} />
         <div class="chk-info">
-          <strong>${item.code}</strong>
-          <small>${item.note || '点击定位并导航'}</small>
+          <strong>${this._escHtml(item.code)}</strong>
+          <small>${this._escHtml(item.note || '点击定位并导航')}</small>
         </div>
         <button class="btn-secondary compact nav-one" title="导航到此摊位">🧭</button>
         <button class="btn-ghost compact del-one" title="删除">✕</button>
@@ -5694,6 +5987,8 @@ class C109App {
             this._selectResolvedTarget(t, true);
           }
           this.el.sidebar.classList.remove('open');
+        } else if (this._boothInputWarning(item.code)) {
+          alert(this._boothInputWarning(item.code));
         }
       });
 
@@ -5703,6 +5998,8 @@ class C109App {
           this._switchTab('nav');
           this.el.navEndInput.value = item.code;
           this.navigateToTarget(t);
+        } else if (this._boothInputWarning(item.code)) {
+          alert(this._boothInputWarning(item.code));
         }
       });
 
@@ -6418,7 +6715,7 @@ class C109App {
     for (const s of plan.stops) {
       if (s.kind === 'hub' || s.optional) continue;
       if (this._isInChecklist(s.code)) continue;
-      const note = `[${s.badge}] ${s.title}${s.price ? ` · ${s.price}` : ''}`;
+      const note = this._planStopNote(s);
       this.checklist.push({
         id: `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         code: s.code,
@@ -6445,10 +6742,16 @@ class C109App {
       } catch {
         // ignore
       }
-      return `☁️ 已从恢复链接合并进度：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`;
+      return `☁️ 已从恢复链接合并：${this._importSummary(res)}`;
     } catch {
-      return '';
+      return '⚠️ 恢复链接不完整或已损坏，没有导入任何内容。请重新复制完整链接，或改用「导出 / 导入 JSON」。';
     }
+  }
+
+  _importSummary(res) {
+    return `企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone} · 收藏 ${res.favourites}${
+      res.keptLocal ? `（另有 ${res.keptLocal} 项本机后来改过，保留本机状态）` : ''
+    }`;
   }
 
   _updateSyncButtonBadges() {
@@ -6510,7 +6813,7 @@ class C109App {
     }
 
     if (this.el.syncSummaryLine) {
-      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt}（全 ${CORP_FREEBIES.length} 社按日独立打卡，支持多日二刷）`;
+      this.el.syncSummaryLine.textContent = `当前（${this.currentDay}日目视图）：企业已领 ${counts.done}/${counts.total} · 暂跳 ${counts.skip} · 同人/路线打卡 ${planDoneCnt} · 收藏清单 ${this.checklist.length}（全 ${CORP_FREEBIES.length} 社按日独立打卡，支持多日二刷）`;
     }
 
     if (this.el.syncGistId && this.tracker.gistCfg.gistId && !this.el.syncGistId.value) {
@@ -6573,12 +6876,12 @@ class C109App {
         try {
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             await navigator.clipboard.writeText(url);
-            this._setSyncFeedback('✅ 恢复链接已复制到剪贴板！发到微信/备忘录即可随时秒恢复或换机同步。', 'ok');
+            this._setSyncFeedback(`✅ 恢复链接已复制（含打卡和收藏，共 ${url.length} 字符）！发到微信/备忘录即可换机恢复；要粘贴完整，不能缺尾。`, 'ok');
           } else {
-            window.prompt('请复制以下完整恢复链接（含你的全部打卡记录）：', url);
+            window.prompt('请复制以下完整恢复链接（含你的全部打卡记录和收藏清单）：', url);
           }
         } catch {
-          window.prompt('请复制以下完整恢复链接（含你的全部打卡记录）：', url);
+          window.prompt('请复制以下完整恢复链接（含你的全部打卡记录和收藏清单）：', url);
         }
       });
     }
@@ -6609,7 +6912,7 @@ class C109App {
           try {
             const res = this.tracker.importFromText(String(reader.result || ''), 'merge');
             this._renderSyncModalStatus();
-            this._setSyncFeedback(`✅ JSON 合并成功：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`, 'ok');
+            this._setSyncFeedback(`✅ JSON 合并成功：${this._importSummary(res)}`, 'ok');
           } catch (err) {
             this._setSyncFeedback(`⚠️ 导入失败：${err.message || 'JSON 格式不正确'}`, 'err');
           }
@@ -6626,7 +6929,7 @@ class C109App {
           const res = this.tracker.importFromText(raw, 'merge');
           if (this.el.syncImportText) this.el.syncImportText.value = '';
           this._renderSyncModalStatus();
-          this._setSyncFeedback(`✅ 已合并恢复：企业已领 ${res.corpDone} · 暂跳 ${res.corpSkip} · 路线 ${res.planDone}`, 'ok');
+          this._setSyncFeedback(`✅ 已合并恢复：${this._importSummary(res)}`, 'ok');
         } catch (err) {
           this._setSyncFeedback(`⚠️ 恢复失败：${err.message || '请检查链接或进度码'}`, 'err');
         }
@@ -6683,7 +6986,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v59 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v60 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -6761,12 +7064,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v59').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v59').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);

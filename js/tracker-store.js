@@ -110,6 +110,7 @@ export class TrackerStore {
     this.pendingCloudSync = false;
     this._syncTimer = null;
     this._listeners = new Set();
+    this._favourites = null; // { exportFull(), exportCompact(), merge(raw) } – the booth list kept by the app
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
@@ -123,6 +124,15 @@ export class TrackerStore {
   subscribe(fn) {
     this._listeners.add(fn);
     return () => this._listeners.delete(fn);
+  }
+
+  /** Let the app's favourites travel with every backup and sync */
+  bindFavourites(adapter) {
+    this._favourites = adapter;
+  }
+
+  noteFavouritesChanged() {
+    this._scheduleAutoSync();
   }
 
   _emit(reason = 'change') {
@@ -141,6 +151,7 @@ export class TrackerStore {
       updatedAt: 0,
       corp: {}, // { [corpKey]: { s: 'todo'|'skip'|'done', t: ms } }
       planDone: {}, // { [stopId]: ms } (non-corporate stops)
+      planUndone: {}, // { [stopId]: ms } un-checked stops: without this record a merge would bring the old check-off back
     };
   }
 
@@ -169,6 +180,15 @@ export class TrackerStore {
         for (const [k, v] of Object.entries(raw.planDone)) {
           if (v) out.planDone[k] = Number(v) || out.updatedAt || Date.now();
         }
+      }
+    }
+    if (raw.planUndone && typeof raw.planUndone === 'object') {
+      for (const [k, v] of Object.entries(raw.planUndone)) {
+        const ts = Number(v) || 0;
+        if (ts <= 0) continue;
+        if ((out.planDone[k] || 0) > ts) continue;
+        delete out.planDone[k];
+        out.planUndone[k] = ts;
       }
     }
     return out;
@@ -287,7 +307,8 @@ export class TrackerStore {
     const key = getCorpKey(code, day);
     const prev = this.state.corp[key]?.s || 'todo';
     if (prev === valid) return false;
-    this.state.corp[key] = { s: valid, t: Date.now() };
+    // Always later than the state it replaces, even if that came from a device whose clock runs ahead
+    this.state.corp[key] = { s: valid, t: Math.max(Date.now(), (this.state.corp[key]?.t || 0) + 1) };
     this._persistLocal();
     this._scheduleAutoSync();
     this._emit('corp_change');
@@ -346,8 +367,15 @@ export class TrackerStore {
       this.setCorpStatus(stop.corpCode, isDone ? 'done' : 'todo', stop.day || day);
       return;
     }
-    if (isDone) this.state.planDone[stop.id] = Date.now();
-    else delete this.state.planDone[stop.id];
+    const { planDone, planUndone } = this.state;
+    const ts = Math.max(Date.now(), (planDone[stop.id] || 0) + 1, (planUndone[stop.id] || 0) + 1);
+    if (isDone) {
+      planDone[stop.id] = ts;
+      delete planUndone[stop.id];
+    } else if (planDone[stop.id]) {
+      delete planDone[stop.id];
+      planUndone[stop.id] = ts;
+    }
     this._persistLocal();
     this._scheduleAutoSync();
     this._emit('plan_change');
@@ -372,6 +400,7 @@ export class TrackerStore {
   // ==================== MERGE / BACKUP LINK / JSON EXPORT-IMPORT ====================
 
   _mergeIntoLocal(incoming) {
+    this._lastMergeKept = 0; // incoming check-offs that lost to a later change made on this device
     if (!incoming || typeof incoming !== 'object') return false;
     let changed = false;
 
@@ -380,13 +409,28 @@ export class TrackerStore {
       if (!local || (v.t || 0) > (local.t || 0)) {
         if (!local || local.s !== v.s) changed = true;
         this.state.corp[k] = { s: v.s, t: v.t || Date.now() };
+      } else if (v.s !== 'todo' && v.s !== local.s) {
+        this._lastMergeKept++;
       }
     }
+    // Plan stops: whichever happened last wins, checking off or un-checking
+    const { planDone, planUndone } = this.state;
     for (const [k, ts] of Object.entries(incoming.planDone || {})) {
-      if (!this.state.planDone[k] || ts > this.state.planDone[k]) {
-        if (!this.state.planDone[k]) changed = true;
-        this.state.planDone[k] = ts || Date.now();
+      if (planUndone[k] && ts <= planUndone[k]) {
+        this._lastMergeKept++;
+        continue;
       }
+      if (!planDone[k] || ts > planDone[k]) {
+        if (!planDone[k]) changed = true;
+        planDone[k] = ts || Date.now();
+        delete planUndone[k];
+      }
+    }
+    for (const [k, ts] of Object.entries(incoming.planUndone || {})) {
+      if (ts <= (planUndone[k] || 0) || (planDone[k] || 0) > ts) continue;
+      if (planDone[k]) changed = true;
+      delete planDone[k];
+      planUndone[k] = ts;
     }
     if ((incoming.updatedAt || 0) > (this.state.updatedAt || 0)) {
       this.state.updatedAt = incoming.updatedAt;
@@ -403,6 +447,7 @@ export class TrackerStore {
     }
     const p = Object.keys(this.state.planDone);
     const obj = { v: 2, t: this.state.updatedAt || Date.now(), d, s, p };
+    if (this._favourites) obj.c = this._favourites.exportCompact();
     return toBase64Url(JSON.stringify(obj));
   }
 
@@ -418,13 +463,14 @@ export class TrackerStore {
         app: 'c109-bigsight-3d',
         exportedAt: new Date().toISOString(),
         ...this.state,
+        ...(this._favourites ? this._favourites.exportFull() : {}),
       },
       null,
       2
     );
   }
 
-  parseImportText(rawText) {
+  _decodeImportText(rawText) {
     const txt = (rawText || '').trim();
     if (!txt) throw new Error('请输入恢复链接、进度码或 JSON 内容');
 
@@ -437,7 +483,10 @@ export class TrackerStore {
     } else {
       parsed = JSON.parse(fromBase64Url(txt));
     }
+    return parsed;
+  }
 
+  _stateFromImport(parsed) {
     // Handle compact format { v: 2, t, d: [], s: [], p: [] }
     if (parsed && (Array.isArray(parsed.d) || Array.isArray(parsed.s) || Array.isArray(parsed.p))) {
       const ts = Number(parsed.t) || Date.now();
@@ -452,13 +501,16 @@ export class TrackerStore {
   }
 
   importFromText(rawText, mode = 'merge') {
-    const incoming = this.parseImportText(rawText);
+    const raw = this._decodeImportText(rawText);
+    const incoming = this._stateFromImport(raw);
+    this._lastMergeKept = 0;
     if (mode === 'replace') {
       this.state = incoming;
     } else {
       // For merge, bump imported timestamps slightly if needed so imported non-todo entries win over untouched local defaults
       this._mergeIntoLocal(incoming);
     }
+    const fav = this._favourites ? this._favourites.merge(raw) : null;
     this._persistLocal();
     this._scheduleAutoSync();
     this._emit('import');
@@ -472,11 +524,19 @@ export class TrackerStore {
       corpDone: doneCnt,
       corpSkip: skipCnt,
       planDone: Object.keys(this.state.planDone).length,
+      favourites: fav ? fav.total : 0,
+      keptLocal: this._lastMergeKept + (fav ? fav.kept : 0),
     };
   }
 
   resetAll() {
-    this.state = this._emptyState();
+    // Record every item as un-checked, or the next sync would restore it all
+    const next = this._emptyState();
+    const now = Date.now();
+    for (const [k, v] of Object.entries(this.state.corp)) next.corp[k] = { s: 'todo', t: Math.max(now, (v.t || 0) + 1) };
+    next.planUndone = { ...this.state.planUndone };
+    for (const [k, ts] of Object.entries(this.state.planDone)) next.planUndone[k] = Math.max(now, ts + 1);
+    this.state = next;
     this._persistLocal();
     this._scheduleAutoSync();
     this._emit('reset');
@@ -588,12 +648,16 @@ export class TrackerStore {
           const gistData = await getResp.json();
           const fileObj = gistData.files && gistData.files[GIST_FILENAME];
           if (fileObj && fileObj.content) {
+            let remoteRaw = null;
             try {
-              const remoteState = this._normalizeState(JSON.parse(fileObj.content));
-              this._mergeIntoLocal(remoteState);
-              this._persistLocal();
+              remoteRaw = JSON.parse(fileObj.content);
             } catch {
               // Ignore malformed remote JSON, will overwrite cleanly below
+            }
+            if (remoteRaw) {
+              this._mergeIntoLocal(this._normalizeState(remoteRaw));
+              if (this._favourites) this._favourites.merge(remoteRaw);
+              this._persistLocal();
             }
           }
         }
