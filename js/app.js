@@ -14,6 +14,7 @@ import {
   CORPORATE_BOOTHS,
   ACCESS_GATES,
   ACCESS_GATE_BY_ID,
+  NAV_NODES,
   TRAFFIC_PHASES,
   buildGateStateMap,
   latLonToScene,
@@ -44,11 +45,45 @@ import { TrackerStore, isDailyCorp } from './tracker-store.js';
 
 const STORAGE_KEY = 'c109_bigsight_checklist_v1';
 const TRAFFIC_STORAGE_KEY = 'c109_bigsight_traffic_v1';
+const UI_STORAGE_KEY = 'c109_bigsight_ui_v1';
+
+const EVENT_DATE_TO_DAY = { '2026-12-29': 1, '2026-12-30': 2, '2026-12-31': 3 };
+
+/** Current date & minute-of-day at the venue (always Japan time, whatever timezone the phone uses). */
+function getVenueClock(nowMs = Date.now()) {
+  const jst = new Date(nowMs + 9 * 60 * 60 * 1000);
+  const dateKey = jst.toISOString().slice(0, 10);
+  return {
+    dateKey,
+    day: EVENT_DATE_TO_DAY[dateKey] || null,
+    minutes: jst.getUTCHours() * 60 + jst.getUTCMinutes(),
+  };
+}
+
+/**
+ * Traffic phase in force right now, read from each phase's own timeRange ("12:30–15:30").
+ * Falls back to 'peak' outside opening hours, or when the viewed day is not today (= planning ahead).
+ */
+function getTrafficPhaseForClock(clock, viewedDay) {
+  if (clock.day !== null && clock.day === viewedDay) {
+    for (const phase of Object.values(TRAFFIC_PHASES)) {
+      const m = /(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/.exec(phase.timeRange || '');
+      if (!m) continue;
+      const from = Number(m[1]) * 60 + Number(m[2]);
+      const to = Number(m[3]) * 60 + Number(m[4]);
+      if (clock.minutes >= from && clock.minutes < to) return phase.id;
+    }
+  }
+  return 'peak';
+}
 
 class C109App {
   constructor() {
-    this.currentDay = 1;
-    this.userPos = {
+    const clock = getVenueClock();
+    this.venueDateKey = clock.dateKey;
+    const savedUi = this._loadUiState(clock);
+    this.currentDay = savedUi.day;
+    this.userPos = savedUi.pos || {
       x: 0,
       z: -72,
       floor: '2F',
@@ -92,6 +127,7 @@ class C109App {
     const savedTraffic = this._loadTrafficState();
     this.trafficPhase = savedTraffic.phase;
     this.gateOverrides = savedTraffic.overrides;
+    this.trafficManual = savedTraffic.manual; // true = user picked a phase / gate by hand today, so never auto-switch
     this.showAllGates = false;
     this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
     this.circleCatalogZone = 'ALL';
@@ -117,7 +153,13 @@ class C109App {
     this._bindUI();
     this._bindSyncModal();
     this._initOfflineSupport();
-    this._applyDayUI(1);
+    if (savedUi.dark) this._setDarkMode(true);
+    if (savedUi.pos) {
+      this.el.navStartInput.value = this.userPos.label;
+      this.el.navStartSelect.value = '__CURRENT__';
+      this._syncUserFloorUI(this.userPos.floor);
+    }
+    this._applyDayUI(this.currentDay);
     this._renderCorpFreebies();
     this._renderCircleCatalog();
     this._renderChecklist();
@@ -143,6 +185,118 @@ class C109App {
 
     // Default clean route view: show ONLY the single route from Current Location -> bottom Co-Pilot destination
     this._syncDefaultCopilotRoute({ focusView: false });
+    this._startVenueClock();
+  }
+
+  // ==================== VENUE CLOCK (JST) & UI STATE PERSISTENCE ====================
+
+  _loadUiState(clock) {
+    const out = { day: clock.day || 1, dark: false, pos: null };
+    try {
+      const saved = JSON.parse(localStorage.getItem(UI_STORAGE_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return out;
+      out.dark = saved.dark === true;
+      // Selected day & position only make sense within the same calendar day at the venue
+      if (saved.dateKey !== clock.dateKey) return out;
+      if (C109_DAYS[saved.day]) out.day = Number(saved.day);
+      const p = saved.pos;
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.z) && FLOOR_Y[p.floor] !== undefined) {
+        const wasLive = p.source === 'gps' || p.source === 'pdr';
+        const hall = p.hallId ? HALL_BY_ID[p.hallId] : null;
+        out.pos = {
+          x: p.x,
+          z: p.z,
+          floor: p.floor,
+          label: wasLive
+            ? `上次定位 · ${hall ? `${hall.name} ` : ''}(${p.floor})`
+            : String(p.label || `上次位置 (${p.floor})`),
+          nodeId: NAV_NODES[p.nodeId] ? p.nodeId : null,
+          hallId: hall ? hall.id : null,
+          source: 'manual',
+          accuracy: 8,
+        };
+      }
+    } catch { /* ignore */ }
+    return out;
+  }
+
+  _saveUiState() {
+    const u = this.userPos;
+    try {
+      localStorage.setItem(
+        UI_STORAGE_KEY,
+        JSON.stringify({
+          dateKey: this.venueDateKey,
+          day: this.currentDay,
+          dark: document.body.classList.contains('dark'),
+          pos: {
+            x: u.x,
+            z: u.z,
+            floor: u.floor,
+            label: u.label,
+            nodeId: u.nodeId || null,
+            hallId: u.hallId || null,
+            source: u.source,
+          },
+        })
+      );
+    } catch { /* ignore */ }
+  }
+
+  _startVenueClock() {
+    setInterval(() => this._onVenueClockTick(), 30000);
+    // GPS / step-counter positions change too often to save each time: store the latest one when the page is left
+    window.addEventListener('pagehide', () => this._saveUiState());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this._saveUiState();
+      else this._onVenueClockTick();
+    });
+  }
+
+  _onVenueClockTick() {
+    // Never swap routes under a running first-person guidance / walk preview: retried on the next tick
+    if (this.fpvState.active || this.simTimer) return;
+    const clock = getVenueClock();
+    if (clock.dateKey !== this.venueDateKey) {
+      // Page stayed open overnight: move on to today, and drop yesterday's hand-set gates
+      this.venueDateKey = clock.dateKey;
+      this.trafficManual = false;
+      if (clock.day && clock.day !== this.currentDay) {
+        this._applyDayUI(clock.day);
+        this._showMapToast(`📅 已自动切换到今天：${C109_DAYS[clock.day].label}`, 3200);
+      }
+    }
+    // When the new phase blocks the current target, keep the "cannot reach" message on screen instead
+    if (this._syncAutoTrafficPhase() && !this._lastBlockedKey) {
+      this._showMapToast(`🕒 已按当前时间切换管制：${TRAFFIC_PHASES[this.trafficPhase].name}`, 3200);
+    }
+  }
+
+  _autoTrafficPhase() {
+    return getTrafficPhaseForClock(getVenueClock(), this.currentDay);
+  }
+
+  /** Follow the clock unless the user chose a phase / gate by hand. Returns true when the phase changed. */
+  _syncAutoTrafficPhase() {
+    const auto = this._autoTrafficPhase();
+    const inSync = auto === this.trafficPhase && Object.keys(this.gateOverrides).length === 0;
+    if (inSync) {
+      if (this.trafficManual) {
+        this.trafficManual = false;
+        this._saveTrafficState();
+      }
+      return false;
+    }
+    if (this.trafficManual) return false;
+    const phaseChanged = auto !== this.trafficPhase;
+    this._setTrafficPhase(auto);
+    return phaseChanged;
+  }
+
+  _setDarkMode(dark) {
+    document.body.classList.toggle('dark', dark);
+    this.scene3d.setDarkMode(dark);
+    document.getElementById('btn-theme').textContent = dark ? '☀️' : '🌙';
   }
 
   _cacheDom() {
@@ -870,12 +1024,9 @@ class C109App {
       btnXray.classList.toggle('active', next);
     });
 
-    const btnTheme = document.getElementById('btn-theme');
-    btnTheme.addEventListener('click', () => {
-      const dark = !document.body.classList.contains('dark');
-      document.body.classList.toggle('dark', dark);
-      this.scene3d.setDarkMode(dark);
-      btnTheme.textContent = dark ? '☀️' : '🌙';
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      this._setDarkMode(!document.body.classList.contains('dark'));
+      this._saveUiState();
     });
 
     // Compass reset click
@@ -1529,6 +1680,8 @@ class C109App {
       if (!this.hasCustomDestination) {
         this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
       }
+      this._syncAutoTrafficPhase();
+      this._saveUiState();
     }
 
     // Keep open inspector card live-synced with selected day!
@@ -1975,6 +2128,7 @@ class C109App {
     }
 
     // Hall & Day Genre matches (search current day + all 3 days + hall notes!)
+    let hallNameHits = 0;
     for (const h of HALLS) {
       const curGenres = (h.genres[this.currentDay] || []).join(' / ');
       const curHit =
@@ -1989,7 +2143,9 @@ class C109App {
       if (curHit || matchedOtherDay) {
         const showDay = matchedOtherDay || this.currentDay;
         const showGenres = (h.genres[showDay] || []).join(' / ');
-        results.push({
+        // Searching a hall by name ("东3", "西4"): list the hall itself first, or its booths push it past the 12-row cap
+        const isNameHit = h.name.toLowerCase().startsWith(qLower) || h.jpName.toLowerCase().startsWith(qLower);
+        results.splice(isNameHit ? hallNameHits++ : results.length, 0, {
           title: `${h.name} (${h.jpName})`,
           sub: `${showDay}日目：${showGenres}`,
           tag: matchedOtherDay ? `${matchedOtherDay}日目` : h.floor,
@@ -2013,33 +2169,6 @@ class C109App {
       service: '#4f46e5',
       facility: '#7c3aed',
     };
-    for (const h of HALLS) {
-      if (h.status !== 'active') continue;
-      if (
-        h.name.toLowerCase().includes(qLower) ||
-        h.jpName.toLowerCase().includes(qLower) ||
-        h.blockRange.toLowerCase().includes(qLower)
-      ) {
-        items.push({
-          title: `${h.name} (${h.jpName})`,
-          sub: `${h.floor} · ${h.blockRange}`,
-          tag: h.floor,
-          color: h.color,
-          resolved: {
-            kind: 'hall',
-            hall: h,
-            x: h.x,
-            z: h.z,
-            floor: h.floor,
-            hallId: h.id,
-            nodeId: h.entryNode,
-            label: `${h.name} (${h.floor})`,
-            subtitle: `${h.jpName} · ${h.floor}`,
-          },
-        });
-      }
-    }
-
     for (const lm of LANDMARKS) {
       if (
         lm.name.toLowerCase().includes(qLower) ||
@@ -2583,22 +2712,25 @@ class C109App {
 
   _loadTrafficState() {
     try {
-      const raw = localStorage.getItem(TRAFFIC_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const phase = TRAFFIC_PHASES[parsed.phase] ? parsed.phase : 'peak';
+      const parsed = JSON.parse(localStorage.getItem(TRAFFIC_STORAGE_KEY) || 'null');
+      // Restore only what the user set by hand today; otherwise follow the clock
+      if (parsed && parsed.manualDate === this.venueDateKey && TRAFFIC_PHASES[parsed.phase]) {
         const overrides = parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {};
-        return { phase, overrides };
+        return { phase: parsed.phase, overrides, manual: true };
       }
     } catch { /* ignore */ }
-    return { phase: 'peak', overrides: {} };
+    return { phase: this._autoTrafficPhase(), overrides: {}, manual: false };
   }
 
   _saveTrafficState() {
     try {
       localStorage.setItem(
         TRAFFIC_STORAGE_KEY,
-        JSON.stringify({ phase: this.trafficPhase, overrides: this.gateOverrides })
+        JSON.stringify({
+          phase: this.trafficPhase,
+          overrides: this.gateOverrides,
+          manualDate: this.trafficManual ? this.venueDateKey : null,
+        })
       );
     } catch { /* ignore */ }
   }
@@ -2631,6 +2763,9 @@ class C109App {
 
   _applyGateStatesAndReroute() {
     this.gateStates = buildGateStateMap(this.trafficPhase, this.gateOverrides);
+    // Picking the phase that matches the clock (with no gate overrides) hands control back to auto mode
+    this.trafficManual =
+      Object.keys(this.gateOverrides).length > 0 || this.trafficPhase !== this._autoTrafficPhase();
     this._saveTrafficState();
     this.scene3d.updateAccessGates(this.gateStates, this.showAllGates);
     this._refreshTrafficUI();
@@ -3218,6 +3353,7 @@ class C109App {
       this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
     }
     this._showMapToast(`↕️ 当前楼层已切换为 ${floor}${hall ? ` · ${hall.name}` : ''}`);
+    this._saveUiState();
   }
 
   _setUserPoint(x, z, floor, label, nodeId = null, source = 'manual', hallId = null) {
@@ -3238,6 +3374,7 @@ class C109App {
       'sim',
       `起点已精准锁定：${label} (${resolvedFloor} · ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`
     );
+    this._saveUiState();
   }
 
   _showMapToast(msg, ms = 2200) {
@@ -4111,9 +4248,16 @@ class C109App {
       if (btnAft) {
         btnAft.addEventListener('click', () => this._setTrafficPhase('afternoon'));
       }
+      // The box above sits in the (collapsed on mobile) sidebar, so also say it on the map - once, not on every GPS update
+      const blockedKey = `${this.trafficPhase}|${target.label}`;
+      if (focusView || blockedKey !== this._lastBlockedKey) {
+        this._showMapToast(`⛔「${phaseName}」管制下到不了 ${target.label}，可在「位置 & 导航」临时放开`, 4200);
+      }
+      this._lastBlockedKey = blockedKey;
       return;
     }
 
+    this._lastBlockedKey = null;
     this.el.routeBlockedBox.classList.add('hidden');
     this.activeRoute = route;
     if (route.floorChanges > 0) {
@@ -6139,6 +6283,7 @@ class C109App {
         accuracy: 4,
         visible: !this.fpvState.active,
       });
+      this._saveUiState();
     }
     const idx = plan.stops.findIndex((s) => s.id === stop.id);
     const next =
@@ -6436,7 +6581,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v56 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v57 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -6514,12 +6659,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v56').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v57').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v56').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v57').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
