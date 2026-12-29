@@ -1,10 +1,11 @@
 /**
- * C109 Tokyo Big Sight 3D Navigator · Network-First + Offline-Fallback Service Worker (v30)
- * - Always fetches fresh HTML/JS/CSS when online so updates appear on the VERY FIRST reload!
- * - Keeps heavy vendor Three.js cache-first for instant loads, and seamlessly serves the full
- *   offline cache inside Tokyo Big Sight when mobile signal drops.
+ * C109 Tokyo Big Sight 3D Navigator · Comiket Lie-Fi & Airplane-Mode Bulletproof Service Worker (v56)
+ * - Cache-First with instant local disk serving (<10ms even in Airplane Mode or Big Sight 4G congestion!).
+ * - Ignores query strings (?v=56 etc.) on cache lookup and falls back to ./index.html for navigations.
+ * - Quietly revalidates in the background with a strict 4-second abort timeout so flaky venue signal
+ *   NEVER blocks or hangs page reloads.
  */
-const CACHE_NAME = 'c109-bigsight-3d-v55';
+const CACHE_NAME = 'c109-bigsight-3d-v56';
 const ASSETS = [
   './',
   './index.html',
@@ -24,18 +25,94 @@ const ASSETS = [
   './js/app.js',
 ];
 
+async function precacheAll(forceReload = true) {
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(
+    ASSETS.map(async (asset) => {
+      const req = forceReload ? new Request(asset, { cache: 'reload' }) : new Request(asset);
+      const resp = await fetch(req);
+      if (resp && resp.status === 200) {
+        await cache.put(new Request(asset), resp.clone());
+      }
+    })
+  );
+  return cache;
+}
+
+async function getCacheStatus() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    return {
+      cacheName: CACHE_NAME,
+      cached: keys.length,
+      total: ASSETS.length,
+      ready: keys.length >= ASSETS.length,
+    };
+  } catch {
+    return { cacheName: CACHE_NAME, cached: 0, total: ASSETS.length, ready: false };
+  }
+}
+
+async function broadcastToClients(msg) {
+  const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+  for (const client of clients) {
+    client.postMessage(msg);
+  }
+}
+
+function fetchWithTimeout(request, timeoutMs = 4000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    precacheAll(true)
+      .catch(() => caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+      .then(() => getCacheStatus())
+      .then((st) => broadcastToClients({ type: 'SW_OFFLINE_READY', ...st }))
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (data.type === 'GET_CACHE_STATUS') {
+    event.waitUntil(
+      getCacheStatus().then((st) => {
+        if (event.source) event.source.postMessage({ type: 'SW_CACHE_STATUS', ...st });
+        else broadcastToClients({ type: 'SW_CACHE_STATUS', ...st });
+      })
+    );
+  } else if (data.type === 'FORCE_PRECACHE') {
+    event.waitUntil(
+      precacheAll(true)
+        .then(() => getCacheStatus())
+        .then((st) => broadcastToClients({ type: 'SW_PRECACHE_DONE', ok: true, ...st }))
+        .catch(async (err) => {
+          const st = await getCacheStatus();
+          await broadcastToClients({
+            type: 'SW_PRECACHE_DONE',
+            ok: false,
+            error: err?.message || 'offline',
+            ...st,
+          });
+        })
+    );
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -43,33 +120,63 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Heavy immutable vendor files: Cache-First
-  if (url.pathname.includes('/vendor/')) {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((resp) => {
-          if (resp && resp.status === 200 && resp.type === 'basic') {
-            const clone = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return resp;
-        });
-      })
-    );
-    return;
-  }
+  // Let direct download of the standalone single-file HTML go straight to network
+  if (url.pathname.endsWith('c109-offline.html')) return;
 
-  // App HTML / JS / CSS: Network-First with immediate Offline Cache Fallback!
+  const isNavigate = event.request.mode === 'navigate';
+  const isVendor = url.pathname.includes('/vendor/');
+
   event.respondWith(
-    fetch(event.request)
-      .then((resp) => {
+    (async () => {
+      // 1. Instant local Cache-First lookup (ignoring ?v=xx query strings!)
+      let cached = await caches.match(event.request, { ignoreSearch: true });
+      if (!cached && isNavigate) {
+        cached =
+          (await caches.match('./index.html', { ignoreSearch: true })) ||
+          (await caches.match('./', { ignoreSearch: true }));
+      }
+
+      if (cached) {
+        // Silently revalidate non-vendor assets in the background with a strict 4s timeout
+        // so Comiket Lie-Fi NEVER slows down or breaks reloads!
+        if (!isVendor) {
+          const bgReq = isNavigate ? new Request('./index.html') : new Request(url.origin + url.pathname);
+          event.waitUntil(
+            fetchWithTimeout(bgReq, 4000)
+              .then(async (resp) => {
+                if (resp && resp.status === 200 && resp.type === 'basic') {
+                  const cache = await caches.open(CACHE_NAME);
+                  await cache.put(bgReq, resp.clone());
+                  if (isNavigate) await cache.put(new Request('./'), resp.clone());
+                }
+              })
+              .catch(() => {})
+          );
+        }
+        return cached;
+      }
+
+      // 2. Cache miss (e.g. very first load before SW install completes): fetch & populate cache
+      try {
+        const resp = await fetchWithTimeout(event.request, 10000);
         if (resp && resp.status === 200 && resp.type === 'basic') {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          const cache = await caches.open(CACHE_NAME);
+          const storeKey = isNavigate ? new Request('./index.html') : new Request(url.origin + url.pathname);
+          cache.put(storeKey, resp.clone());
         }
         return resp;
-      })
-      .catch(() => caches.match(event.request))
+      } catch {
+        if (isNavigate) {
+          const fallback =
+            (await caches.match('./index.html', { ignoreSearch: true })) ||
+            (await caches.match('./', { ignoreSearch: true }));
+          if (fallback) return fallback;
+        }
+        return new Response('Offline cache not ready yet. Please open once with Wi-Fi.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+    })()
   );
 });

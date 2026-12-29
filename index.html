@@ -99,9 +99,22 @@
           <span id="dpq-progress" class="dpq-pill">0/39</span>
         </div>
         <div class="dpq-actions">
-          <button id="btn-dpq-toggle-3d" class="btn-primary compact">👁️ 3D全线已开</button>
+          <button id="btn-dpq-toggle-3d" class="btn-secondary compact">👁️ 显示3D全线</button>
           <button id="btn-dpq-next" class="btn-secondary compact">🧭 去下一站</button>
           <button id="btn-dpq-open-list" class="btn-secondary compact">📋 逐站路径</button>
+        </div>
+      </div>
+
+      <!-- Offline Local Mode & Standalone HTML Download Card -->
+      <div id="offline-ready-card" class="offline-ready-card">
+        <div class="offline-head">
+          <span id="offline-status-dot" class="offline-dot"></span>
+          <span id="offline-status-text" class="offline-status-text">⏳ 正在检测本机离线缓存…</span>
+        </div>
+        <div class="offline-actions">
+          <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
+          <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v56-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -578,7 +591,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v55</span>
+    <span style="opacity:0.65;font-weight:700">v56</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -731,6 +744,19 @@
       </div>
       <div class="sync-modal-body">
         <div class="sync-section">
+          <div class="sync-sec-title">0. 会场完全离线运行（断网秒开 + 单文件离线包）</div>
+          <div id="sync-offline-status" class="sync-status-pill">⏳ 正在检测离线缓存状态…</div>
+          <div class="sync-sub">
+            已在酒店 Wi-Fi 打开后即自动缓存在手机本地（<strong>Cache-First</strong>，馆内弱网/飞行模式 0.1 秒秒开且保留 GPS/罗盘）；也可额外下载单文件 HTML 存手机作终极离线兜底。
+          </div>
+          <div class="sync-btn-row">
+            <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
+            <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v56-offline.html">⬇️ 下载单文件离线版</a>
+          </div>
+        </div>
+
+        <div class="sync-section">
           <div class="sync-sec-title">1. 本机离线双写保护（断网可用）</div>
           <div id="sync-local-status" class="sync-status-pill">💾 localStorage + IndexedDB 双写已开启</div>
           <div id="sync-summary-line" class="sync-sub">当前已记：企业已领 0 · 暂跳 0 · 路线打卡 0（全54社按日独立打卡，支持多日二刷）</div>
@@ -777,9 +803,7 @@
   <script type="module" src="./js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+      window.__c109SwRegPromise = navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => null);
     }
   </script>
 </body>

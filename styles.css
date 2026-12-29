@@ -4144,6 +4144,56 @@ body.dark .sync-cloud-msg.ok { color: #6ee7b7; }
 body.dark .sync-cloud-msg.err { color: #fca5a5; }
 body.dark .sync-cloud-msg.warn { color: #fcd34d; }
 
+/* ==================== OFFLINE READY & STANDALONE BUNDLE CARD ==================== */
+.offline-ready-card {
+  margin: 0 0 12px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(37, 99, 235, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+body.dark .offline-ready-card {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(37, 99, 235, 0.1));
+}
+.offline-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+.offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+.offline-dot.ready {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+.offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.offline-actions a,
+.sync-btn-row a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 @media (max-width: 920px) {
   .route-copilot {
     left: 10px;

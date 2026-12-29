@@ -116,6 +116,7 @@ class C109App {
     this._renderOfficialGuide();
     this._bindUI();
     this._bindSyncModal();
+    this._initOfflineSupport();
     this._applyDayUI(1);
     this._renderCorpFreebies();
     this._renderCircleCatalog();
@@ -234,6 +235,15 @@ class C109App {
       btnSyncGistNow: document.getElementById('btn-sync-gist-now'),
       btnSyncGistClear: document.getElementById('btn-sync-gist-clear'),
       syncCloudMsg: document.getElementById('sync-cloud-msg'),
+      offlineStatusDot: document.getElementById('offline-status-dot'),
+      offlineStatusText: document.getElementById('offline-status-text'),
+      syncOfflineStatus: document.getElementById('sync-offline-status'),
+      btnInstallPwa: document.getElementById('btn-install-pwa'),
+      btnSyncInstallPwa: document.getElementById('btn-sync-install-pwa'),
+      btnRefreshOffline: document.getElementById('btn-refresh-offline'),
+      btnSyncRefreshOffline: document.getElementById('btn-sync-refresh-offline'),
+      linkDownloadOffline: document.getElementById('link-download-offline'),
+      linkSyncDownloadOffline: document.getElementById('link-sync-download-offline'),
       officialGuideBody: document.getElementById('official-guide-body'),
       searchInput: document.getElementById('search-input'),
       btnClearSearch: document.getElementById('btn-clear-search'),
@@ -6411,8 +6421,151 @@ class C109App {
       });
     }
   }
+
+  // ==================== OFFLINE PWA CACHE-FIRST & STANDALONE STATUS ====================
+
+  _initOfflineSupport() {
+    this._deferredInstallPrompt = null;
+    this._setOfflineBadge = (ready, msg) => {
+      if (this.el.offlineStatusDot) {
+        this.el.offlineStatusDot.classList.toggle('ready', !!ready);
+      }
+      if (this.el.offlineStatusText) this.el.offlineStatusText.textContent = msg;
+      if (this.el.syncOfflineStatus) this.el.syncOfflineStatus.textContent = msg;
+    };
+
+    const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
+    if (isStandaloneHtml) {
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v56 · 0 联网运行)');
+      for (const el of [
+        this.el.btnInstallPwa,
+        this.el.btnSyncInstallPwa,
+        this.el.btnRefreshOffline,
+        this.el.btnSyncRefreshOffline,
+        this.el.linkDownloadOffline,
+        this.el.linkSyncDownloadOffline,
+      ]) {
+        if (el) el.classList.add('hidden');
+      }
+      return;
+    }
+
+    const isInstalledPwa =
+      window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isInstalledPwa) {
+      if (this.el.btnInstallPwa) this.el.btnInstallPwa.textContent = '✅ 已装至桌面';
+      if (this.el.btnSyncInstallPwa) this.el.btnSyncInstallPwa.textContent = '✅ 已装至桌面';
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this._deferredInstallPrompt = e;
+      if (this.el.btnInstallPwa) this.el.btnInstallPwa.textContent = '📲 一键装到桌面';
+      if (this.el.btnSyncInstallPwa) this.el.btnSyncInstallPwa.textContent = '📲 一键装到桌面';
+    });
+
+    const handleInstallClick = async () => {
+      if (this._deferredInstallPrompt) {
+        this._deferredInstallPrompt.prompt();
+        const choice = await this._deferredInstallPrompt.userChoice.catch(() => null);
+        this._deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          this._showMapToast('✅ 已添加到桌面！进会场直接点桌面图标即可离线秒开');
+        }
+        return;
+      }
+      const isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent);
+      this._showMapToast(
+        isIOS
+          ? '📲 Safari 点底部「分享」图标 → 选择「添加到主屏幕」即可离线秒开'
+          : '📲 Chrome 点右上角「⋮」菜单 → 选择「安装应用 / 添加到主屏幕」即可离线秒开',
+        4200
+      );
+    };
+    if (this.el.btnInstallPwa) this.el.btnInstallPwa.addEventListener('click', handleInstallClick);
+    if (this.el.btnSyncInstallPwa) this.el.btnSyncInstallPwa.addEventListener('click', handleInstallClick);
+
+    const checkLocalCache = async () => {
+      if (!('caches' in window)) {
+        this._setOfflineBadge(false, '⚠️ 当前浏览器不支持离线缓存，请下载单文件离线版');
+        return;
+      }
+      try {
+        const names = await caches.keys();
+        const activeName = names.filter((n) => n.startsWith('c109-bigsight-3d-')).sort().pop();
+        if (!activeName) {
+          this._setOfflineBadge(false, '⏳ 正在写入本地离线缓存（请保持联网数秒）…');
+          return;
+        }
+        const cache = await caches.open(activeName);
+        const keys = await cache.keys();
+        const ver = activeName.replace('c109-bigsight-3d-', '');
+        if (keys.length >= 14) {
+          this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${keys.length} 项 · 断网/飞行模式秒开)`);
+        } else {
+          this._setOfflineBadge(false, `⏳ 离线缓存写入中 (${keys.length}/16)…`);
+        }
+      } catch {
+        this._setOfflineBadge(false, '⏳ 正在检测本机离线缓存…');
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (ev) => {
+        const d = ev.data || {};
+        if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
+          const ver = (d.cacheName || 'v56').replace('c109-bigsight-3d-', '');
+          if (d.ready) {
+            this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
+          }
+        } else if (d.type === 'SW_PRECACHE_DONE') {
+          const ver = (d.cacheName || 'v56').replace('c109-bigsight-3d-', '');
+          if (d.ok) {
+            this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
+            this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
+          } else {
+            this._showMapToast('⚠️ 当前网络不通，已保留现有本地离线缓存（正常可用）', 3000);
+          }
+        }
+      });
+
+      const handleRefreshCache = async () => {
+        this._showMapToast('🔄 正在检查并锁定最新离线缓存…', 2000);
+        try {
+          const reg = (await window.__c109SwRegPromise) || (await navigator.serviceWorker.getRegistration('./'));
+          if (reg) {
+            await reg.update().catch(() => {});
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              setTimeout(() => location.reload(), 400);
+              return;
+            }
+            const worker = reg.active || navigator.serviceWorker.controller;
+            if (worker) {
+              worker.postMessage({ type: 'FORCE_PRECACHE' });
+              return;
+            }
+          }
+        } catch { /* ignore */ }
+        checkLocalCache();
+      };
+      if (this.el.btnRefreshOffline) this.el.btnRefreshOffline.addEventListener('click', handleRefreshCache);
+      if (this.el.btnSyncRefreshOffline) this.el.btnSyncRefreshOffline.addEventListener('click', handleRefreshCache);
+
+      navigator.serviceWorker.ready.then((reg) => {
+        checkLocalCache();
+        if (reg.active) reg.active.postMessage({ type: 'GET_CACHE_STATUS' });
+      });
+    }
+    checkLocalCache();
+    setTimeout(checkLocalCache, 1800);
+  }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', () => {
+    window.__c109App = new C109App();
+  });
+} else {
   window.__c109App = new C109App();
-});
+}
