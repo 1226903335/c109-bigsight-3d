@@ -10,8 +10,8 @@
 import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data.js';
 
 export const CIRCLE_CATALOG_META = {
-  updatedAt: '2026-12-28',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  updatedAt: '2026-12-30',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 export const KNOWN_CIRCLES = [
@@ -461,8 +461,8 @@ export const KNOWN_CIRCLES = [
     circleName: 'Atelier Rhapsody',
     author: 'Atelier Rhapsody (@A_R_vrc)',
     profileUrl: 'https://x.com/A_R_vrc',
-    tags: ['2日目路线#6', '壁摊', 'VRChat', 'C108 12:12完売'],
-    desc: '2日目东7北壁主打 VRChat 合同志（C108 12:12 完売！与 3日目 W-48ab 颁布物不同不可替代）。',
+    tags: ['2日目路线#6', '壁摊', 'VRChat', '双日完全相同'],
+    desc: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含新刊《しなの本》等）！明天 2日目 买完，3日目 W-48ab 可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc/status/2136065165397491979',
     sourceLabel: 'X 摊位原帖',
   },
@@ -547,7 +547,7 @@ export const KNOWN_CIRCLES = [
     sourceLabel: 'X 摊位原帖',
   },
 
-  // ==================== DAY 3 (12/31 木曜日) · PERSONAL ROUTE (39 Active + 19 Optional) + PUBLIC E7 CATALOG ====================
+  // ==================== DAY 3 (12/31 木曜日) · PERSONAL ROUTE (40 Active + 20 Optional) + PUBLIC E7 CATALOG ====================
   {
     id: 'c109_d3_e7_H23b',
     day: 3,
@@ -563,6 +563,22 @@ export const KNOWN_CIRCLES = [
     desc: '催眠解除本 / BA尼禄本（会场定价待公布）。全列表最大黑马初参核弹！从东停车场进东7中口直线 65m 冲它，抢在初参保守印量切光前拿下！',
     sourceUrl: 'https://x.com/eiyolio',
     sourceLabel: 'X 主页',
+  },
+  {
+    id: 'c109_d3_e7_E07a',
+    day: 3,
+    hallId: 'east7',
+    block: 'E',
+    spaceNum: 7,
+    ab: 'a',
+    spaceCode: 'E-07a',
+    circleName: 'Re:Cre@tors',
+    author: '柊はじめ (@HiiragiHazime)',
+    profileUrl: 'https://x.com/HiiragiHazime',
+    tags: ['3日目路线#3a', '3日目', '蜜瓜/虎穴/FANZA保底', '双日共通新刊'],
+    desc: '双新刊（与1日目西2あ-59b共通）：①灰姑娘《橘家催眠NTR母娘丼》(蜜瓜4019806/虎穴040031357012) ②学マス氷渡香名江《催眠おじさん初星学園へ行く2》；⚠️既刊佐佐木家1&3已于1日目完売，3日目无货。就在 E-09b 前 2 桌！',
+    sourceUrl: 'https://www.pixiv.net/artworks/153760661',
+    sourceLabel: 'Pixiv 品书',
   },
   {
     id: 'c109_d3_e7_E09b',
@@ -725,6 +741,22 @@ export const KNOWN_CIRCLES = [
     sourceLabel: 'X 主页',
   },
   {
+    id: 'c109_d3_e7_M29ab',
+    day: 3,
+    hallId: 'east7',
+    block: 'M',
+    spaceNum: 29,
+    ab: 'ab',
+    spaceCode: 'M-29ab',
+    circleName: 'FishBone',
+    author: 'ふじのん (@hujinon)',
+    profileUrl: 'https://x.com/hujinon',
+    tags: ['3日目备选', '3日目', '蜜瓜4019754保底', '会场附Copy本'],
+    desc: '新刊 M.P.vol.30《双果な仙人は若い雄に嫁堕ちする》(B5/32P/原创+会场限定コピー本) ¥500；既刊 M.P.vol.28/27(凯尔希) 各¥500。✅蜜瓜 4019754(¥785)/FANZA d_875274/DLsite RJ01804850 有通贩，与 M-30b 零距离紧邻顺手拿下限定 Copy本！',
+    sourceUrl: 'https://www.pixiv.net/artworks/153852904',
+    sourceLabel: 'Pixiv 品书',
+  },
+  {
     id: 'c109_d3_e7_M30b',
     day: 3,
     hallId: 'east7',
@@ -736,7 +768,7 @@ export const KNOWN_CIRCLES = [
     author: '@caburibbon',
     profileUrl: 'https://x.com/caburibbon',
     tags: ['3日目路线#13', '3日目'],
-    desc: '新刊《S+S+S DUO》+ 既刊 + 手绘色纸。东7北区最西列 M-30b，买完正南直落 W-48ab！',
+    desc: '新刊《S+S+S DUO》+ 既刊 + 手绘色纸。东7北区最西列 M-30b（隔壁 M-29ab 为 FishBone 备选），买完正南直落 W-48ab！',
     sourceUrl: 'https://x.com/caburibbon',
     sourceLabel: 'X 主页',
   },
@@ -751,8 +783,8 @@ export const KNOWN_CIRCLES = [
     circleName: 'Atelier Rhapsody',
     author: '@A_R_vrc',
     profileUrl: 'https://x.com/A_R_vrc',
-    tags: ['3日目路线#14', '3日目'],
-    desc: '3日目 VRC 成人向新刊《しなの本》等（与2日目合同志不同）。就在 M-30b 正南方向、紧靠东7西口！勿与 2日目 A-33ab 合同志混淆。',
+    tags: ['3日目路线#14', '3日目', '2日目已买可跳过'],
+    desc: '12/29 官宣：3日目 W-48ab 与 2日目 A-33ab 颁布物完全一致（均含《しなの本》等）！若 2日目 已买齐此处可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc',
     sourceLabel: 'X 主页',
   },

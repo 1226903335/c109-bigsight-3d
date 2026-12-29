@@ -4604,7 +4604,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v63-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v64-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5092,7 +5092,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v63</span>
+    <span style="opacity:0.65;font-weight:700">v64</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5253,7 +5253,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v63-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v64-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -9509,8 +9509,8 @@ __MODS['circle-catalog'] = (function(){
 const { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } = __MODS['venue-data'];
 
 const CIRCLE_CATALOG_META = {
-  updatedAt: '2026-12-28',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  updatedAt: '2026-12-30',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 const KNOWN_CIRCLES = [
@@ -9960,8 +9960,8 @@ const KNOWN_CIRCLES = [
     circleName: 'Atelier Rhapsody',
     author: 'Atelier Rhapsody (@A_R_vrc)',
     profileUrl: 'https://x.com/A_R_vrc',
-    tags: ['2日目路线#6', '壁摊', 'VRChat', 'C108 12:12完売'],
-    desc: '2日目东7北壁主打 VRChat 合同志（C108 12:12 完売！与 3日目 W-48ab 颁布物不同不可替代）。',
+    tags: ['2日目路线#6', '壁摊', 'VRChat', '双日完全相同'],
+    desc: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含新刊《しなの本》等）！明天 2日目 买完，3日目 W-48ab 可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc/status/2136065165397491979',
     sourceLabel: 'X 摊位原帖',
   },
@@ -10046,7 +10046,7 @@ const KNOWN_CIRCLES = [
     sourceLabel: 'X 摊位原帖',
   },
 
-  // ==================== DAY 3 (12/31 木曜日) · PERSONAL ROUTE (39 Active + 19 Optional) + PUBLIC E7 CATALOG ====================
+  // ==================== DAY 3 (12/31 木曜日) · PERSONAL ROUTE (40 Active + 20 Optional) + PUBLIC E7 CATALOG ====================
   {
     id: 'c109_d3_e7_H23b',
     day: 3,
@@ -10062,6 +10062,22 @@ const KNOWN_CIRCLES = [
     desc: '催眠解除本 / BA尼禄本（会场定价待公布）。全列表最大黑马初参核弹！从东停车场进东7中口直线 65m 冲它，抢在初参保守印量切光前拿下！',
     sourceUrl: 'https://x.com/eiyolio',
     sourceLabel: 'X 主页',
+  },
+  {
+    id: 'c109_d3_e7_E07a',
+    day: 3,
+    hallId: 'east7',
+    block: 'E',
+    spaceNum: 7,
+    ab: 'a',
+    spaceCode: 'E-07a',
+    circleName: 'Re:Cre@tors',
+    author: '柊はじめ (@HiiragiHazime)',
+    profileUrl: 'https://x.com/HiiragiHazime',
+    tags: ['3日目路线#3a', '3日目', '蜜瓜/虎穴/FANZA保底', '双日共通新刊'],
+    desc: '双新刊（与1日目西2あ-59b共通）：①灰姑娘《橘家催眠NTR母娘丼》(蜜瓜4019806/虎穴040031357012) ②学マス氷渡香名江《催眠おじさん初星学園へ行く2》；⚠️既刊佐佐木家1&3已于1日目完売，3日目无货。就在 E-09b 前 2 桌！',
+    sourceUrl: 'https://www.pixiv.net/artworks/153760661',
+    sourceLabel: 'Pixiv 品书',
   },
   {
     id: 'c109_d3_e7_E09b',
@@ -10224,6 +10240,22 @@ const KNOWN_CIRCLES = [
     sourceLabel: 'X 主页',
   },
   {
+    id: 'c109_d3_e7_M29ab',
+    day: 3,
+    hallId: 'east7',
+    block: 'M',
+    spaceNum: 29,
+    ab: 'ab',
+    spaceCode: 'M-29ab',
+    circleName: 'FishBone',
+    author: 'ふじのん (@hujinon)',
+    profileUrl: 'https://x.com/hujinon',
+    tags: ['3日目备选', '3日目', '蜜瓜4019754保底', '会场附Copy本'],
+    desc: '新刊 M.P.vol.30《双果な仙人は若い雄に嫁堕ちする》(B5/32P/原创+会场限定コピー本) ¥500；既刊 M.P.vol.28/27(凯尔希) 各¥500。✅蜜瓜 4019754(¥785)/FANZA d_875274/DLsite RJ01804850 有通贩，与 M-30b 零距离紧邻顺手拿下限定 Copy本！',
+    sourceUrl: 'https://www.pixiv.net/artworks/153852904',
+    sourceLabel: 'Pixiv 品书',
+  },
+  {
     id: 'c109_d3_e7_M30b',
     day: 3,
     hallId: 'east7',
@@ -10235,7 +10267,7 @@ const KNOWN_CIRCLES = [
     author: '@caburibbon',
     profileUrl: 'https://x.com/caburibbon',
     tags: ['3日目路线#13', '3日目'],
-    desc: '新刊《S+S+S DUO》+ 既刊 + 手绘色纸。东7北区最西列 M-30b，买完正南直落 W-48ab！',
+    desc: '新刊《S+S+S DUO》+ 既刊 + 手绘色纸。东7北区最西列 M-30b（隔壁 M-29ab 为 FishBone 备选），买完正南直落 W-48ab！',
     sourceUrl: 'https://x.com/caburibbon',
     sourceLabel: 'X 主页',
   },
@@ -10250,8 +10282,8 @@ const KNOWN_CIRCLES = [
     circleName: 'Atelier Rhapsody',
     author: '@A_R_vrc',
     profileUrl: 'https://x.com/A_R_vrc',
-    tags: ['3日目路线#14', '3日目'],
-    desc: '3日目 VRC 成人向新刊《しなの本》等（与2日目合同志不同）。就在 M-30b 正南方向、紧靠东7西口！勿与 2日目 A-33ab 合同志混淆。',
+    tags: ['3日目路线#14', '3日目', '2日目已买可跳过'],
+    desc: '12/29 官宣：3日目 W-48ab 与 2日目 A-33ab 颁布物完全一致（均含《しなの本》等）！若 2日目 已买齐此处可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc',
     sourceLabel: 'X 主页',
   },
@@ -11947,7 +11979,7 @@ __MODS['mail-order'] = (function(){
  *   unlisted: true = details are left out on purpose; the card only says so
  *   An entry without items means: looked for, no mail order of the new book found.
  */
-const MAIL_ORDER_META = { checkedAt: '12/29 23:00', days: [2, 3] };
+const MAIL_ORDER_META = { checkedAt: '12/30 08:10', days: [2, 3] };
 
 const SHOPS = {
   M: { name: '蜜瓜', url: (id) => `https://www.melonbooks.co.jp/detail/detail.php?product_id=${id}` },
@@ -11969,13 +12001,15 @@ const MAIL_ORDERS = {
     items: [['ブレインハック・code:NUI', ['M', 4032020, 799, 'p']], ['新刊＋既刊套装', ['M', 4042443, 2399, 'p']]],
     note: 'BOOTH 只看到旧刊；FANZA / DLsite 的电子版没能确认。',
   },
-  '2|A-33ab': { note: '蜜瓜上没有《催眠モノ合同2》，只有上一册（¥1,540）。' },
+  '2|A-33ab': {
+    note: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（含新刊《しなの本》），暂无蜜瓜链接，2日目买完3日目可直接跳过。',
+  },
   '2|T-25a': { items: [['正月周边套', ['B', 9534749, 550, 'x']]], note: 'BOOTH 版一月中旬发货，目前已售罄。' },
   '2|フ-02a': {
     items: [['新刊', ['M', 4001277, null, 'x']]],
     note: '作者在 X 说过通贩信息写在帖子的回复里，可点“原帖”查看有没有别的渠道。',
   },
-  '2|ア-58b': { items: [['全彩画集', ['M', '', 1571, 'p']]], note: '会场限定明信片 2 张不随通贩。' },
+  '2|ア-58b': { items: [['全彩画集', ['M', 4035084, 1571, 'p']]], note: '会场限定明信片 2 张不随通贩。' },
   '2|チ-11b': {
     items: [['わたしたちのルリジューズ', ['M', 4039774, 785, 'p']]],
     note: '蜜瓜的书名与路线里写的书名不同，是否同一本请以会场品书为准。',
@@ -11990,13 +12024,47 @@ const MAIL_ORDERS = {
   },
 
   // ==================== DAY 3 (12/31) · ROUTE & ALTERNATES ====================
+  '3|E-07a': {
+    items: [
+      [
+        '橘家催眠NTR母娘丼',
+        ['M', 4019806, null, 'p'],
+        ['T', '040031357012', null, 'p'],
+        ['W', 'https://www.dmm.co.jp/dc/doujin/-/list/=/article=maker/id=70895/', null, '12/29 起 FANZA 电子配信'],
+      ],
+      ['催眠おじさん初星学園へ行く2', ['M', '', 770, 'p']],
+    ],
+    note: '另有 Bookmate 68192；与 1日目 あ-59b 同书目，既刊佐佐木家1&3已于1日目完売。',
+  },
   '3|E-09b': { items: [['HYPER ERO', ['M', 4013490, 942, 'p']]] },
   '3|E-12b': { items: [['Hypnostasy vol.3', ['M', 4008583, 770, 'p']]] },
-  '3|G-24a': { items: [['パートナーより危険な関係', ['M', 3952633, 1320, 's']]] },
+  '3|G-24a': {
+    items: [['パートナーより危険な関係', ['M', 3952633, 1320, 's']]],
+    note: '作者同时标注当日颁布＋DLsite 电子版。',
+  },
+  '3|G-47a': {
+    items: [['ファスナー越しの不確定性', ['M', 4020841, null, 'x']]],
+    note: '蜜瓜预约分已切（仅会场余货转送）；精装合同志《.408》无通贩；与 1日目 T-36a 同书目。',
+  },
+  '3|J-18b': { note: '实体暂未见通贩；作者 12/29 官宣 DLsite / FANZA 电子版预定 1 月中旬配信。' },
   '3|J-01ab': { note: '新刊没找到；蜜瓜只有旧刊签名本（¥1,210–2,050，预约中）。' },
   '3|J-22b': { note: '新刊没找到；蜜瓜只有商业单行本（¥1,540，预约中）。' },
   '3|K-26a': { items: [['新刊', ['M', 3961230, 770, 'x']]] },
+  '3|M-29ab': {
+    items: [
+      [
+        'M.P.vol.30 双果な仙人は若い雄に嫁堕ちする',
+        ['M', 4019754, 785, 'p'],
+        ['W', 'https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_875274/', null, 's'],
+        ['D', 'announce/=/product_id/RJ01804850', null, '电子版预告中'],
+      ],
+    ],
+    note: '会场 ¥500 附限量コピー本（不随通贩）。',
+  },
   '3|M-30b': { items: [['S.S.S.DUO', ['M', 3974558, 1100, 's']]] },
+  '3|W-48ab': {
+    note: '12/29 官宣：3日目 W-48ab 与 2日目 A-33ab 颁布物完全一致（含《しなの本》），2日目买完此处可直接跳过。',
+  },
   '3|A-39ab': {
     items: [
       ['タマモさんは人肌恋しい', ['M', 3984210, 785, 's']],
@@ -12031,13 +12099,19 @@ const MAIL_ORDERS = {
     note: '该社团 2、3 日目都参展，每本在哪天卖没有查到。',
   },
   '3|ナ-28b': { items: [['お嬢様学園を退学したかった中卒ニート♂', ['M', 4020792, 1100, 's']]] },
-  '3|ト-38a': { items: [['新刊单册', ['M', 3987827, 1100, 's']]], note: '会场的 3 册套装没有找到通贩。' },
+  '3|ト-38a': {
+    items: [['新刊单册', ['M', 3987827, 1100, 's'], ['W', 'https://unpoco.jp/s/c109', null, '12/31 电子配信预定']]],
+    note: '会场的 3 册套装没有找到通贩；官网官宣 12/31 电子版配信。',
+  },
   '3|ト-13a': {
     items: [['蜜瓜上架的新刊', ['M', 4001273, 785, 's']]],
     note: '蜜瓜的书名与路线里写的书名不同，是否同一本请以会场品书为准。',
   },
   '3|セ-32b': { items: [['人生をやり直せると思ったら… 中編', ['T', '040031359675', 770, 'p']]], note: '虎穴标的发售日是 2027/1/12。' },
-  '3|ス-28ab': { items: [['○○しないと出られない部屋 難易度Lv999', ['M', 4044718, 1100, 'p']]] },
+  '3|ス-28ab': {
+    items: [['○○しないと出られない部屋 難易度Lv999', ['M', 4044718, 1100, 'p']]],
+    note: 'FANZA 同人电子版预告已公开。',
+  },
   '3|ア-47ab': {
     items: [
       ['Karorful Winter Mix C109', ['M', 4039629, 880, 'p']],
@@ -12056,7 +12130,12 @@ const MAIL_ORDERS = {
   '3|ス-32b': { items: [['新刊', ['M', 4039591, 990, 'p'], ['T', '040031359700', 990, 'p']]] },
   '3|シ-59a': {
     items: [
-      ['絡新婦の花園 総集編', ['M', 3998612, 2860, 's'], ['T', '040031354649', 2860, 'p']],
+      [
+        '絡新婦の花園 総集編',
+        ['M', 3998612, 2860, 's'],
+        ['T', '040031354649', 2860, 'p'],
+        ['W', 'https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_828798/', null, 's'],
+      ],
       ['食べちゃいますね、旦那様', ['M', 3998611, 880, 's'], ['T', '040031354651', 880, 'p']],
       ['残り香', ['M', 3998610, 880, 's'], ['T', '040031354652', 880, 'p']],
     ],
@@ -12090,6 +12169,7 @@ const MAIL_ORDERS = {
   '3|キ-41a': {
     items: [['新刊', ['M', 3990165, 785, 's'], ['D', 'announce/=/product_id/RJ01800047', null, '已预告，发售日未定']]],
   },
+  '3|カ-12b': { note: '实体暂未见蜜瓜预约；12/28 起 FANZA / DLsite 电子版已配信（Pixiv 153196343）。' },
   '3|カ-07b': {
     items: [
       ['敗北の退魔巫女 巻之三', ['M', 3989064, 770, 'p']],
@@ -15943,14 +16023,14 @@ const DAY2_RAW_STOPS = [
     ab: 'ab',
     spaceCode: 'A-33ab',
     code: '东7馆 A-33ab',
-    title: 'Atelier Rhapsody（VRChat合同志）',
+    title: 'Atelier Rhapsody（VRC《しなの本》· 双日相同！）',
     shortTitle: 'Atelier Rhapsody',
     handle: '@A_R_vrc',
     timeSlot: '13:20–13:27',
-    price: 'VRChat 合同志（2日目专属·无蜜瓜预约）',
-    buyChance: { level: 'mid', short: '🟡 新刊 ~55–70%（巨幅提前52分冲进东7！）', detail: '精简企业摊后 13:20 即可抵东7（比原计划提前52分），加上 C109 升壁摊加印，抢下2日目专属合同志机会大增！' },
-    note: '进东7首站（13:20 提前52分！）！C108 12:12 完売的 VRC 合同志（2日目专属），立刻冲壁摊拿余货。',
-    tags: ['壁摊', '提前52分'],
+    price: 'VRC 新刊《しなの本》等（12/29 官宣与 3日目 W-48ab 完全一致·无蜜瓜预约）',
+    buyChance: { level: 'mid', short: '🟡 新刊 ~55–70%（2日目买完3日目可直接跳过！）', detail: '12/29 官宣两日颁布物完全一致！今天 13:20 提前52分冲东7拿下，明天 3日目 W-48ab 就能直接省掉一趟' },
+    note: '🎉 12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含《しなの本》）！今天买完后天 W-48ab 直接跳过。',
+    tags: ['壁摊', '双日相同', '提前52分'],
   },
   {
     id: 'd2_e7_T25a',
@@ -16097,7 +16177,7 @@ const DAY3_RAW_PHASES = [
   {
     id: 'p1',
     shortLabel: '① 东7开场',
-    title: '第1阶段 · 东7 黄金开场（东停车场直入 · 15主摊+4备）',
+    title: '第1阶段 · 东7 黄金开场（东停车场直入 · 16主摊+5备）',
     time: '11:05 – 12:00',
     color: '#0284c7',
     floorHint: '1F',
@@ -16152,7 +16232,7 @@ const DAY3_RAW_PHASES = [
 ];
 
 const DAY3_RAW_STOPS = [
-  // --- Phase 1: East 7 Opening (11:05–12:00 · 15 active + 4 optional) ---
+  // --- Phase 1: East 7 Opening (11:05–12:00 · 16 active + 5 optional) ---
   {
     id: 'd3_e7_H23b',
     day: 3,
@@ -16194,6 +16274,27 @@ const DAY3_RAW_STOPS = [
     buyChance: { level: 'high', short: '🟢 新刊 ~85%（⭐高优先必排）', detail: 'Pixiv 20h 4.9万阅/4,733收藏壁摊大手；开场11:08立刻排队最稳，漫画本另有蜜瓜4020768保底' },
     note: '⭐ 用户指定高优先必排壁摊！同时颁布《孤独摇滚！》漫画新刊＋插画新刊 2 种（蜜瓜 4020768 / FANBOX 13137829）。',
     tags: ['⭐高优先', '壁摊', '孤独摇滚', '蜜瓜保底'],
+  },
+  {
+    id: 'd3_e7_E07a',
+    day: 3,
+    phaseId: 'p1',
+    badge: '3a',
+    kind: 'circle',
+    hallId: 'east7',
+    block: 'E',
+    spaceNum: 7,
+    ab: 'a',
+    spaceCode: 'E-07a',
+    code: '东7馆 E-07a',
+    title: 'Re:Cre@tors（柊はじめ · 6.27万粉 · 灰姑娘+学マス双新刊）',
+    shortTitle: '柊はじめ',
+    handle: '@HiiragiHazime',
+    timeSlot: '11:22–11:24',
+    price: '双新刊：①橘ありす＆妈妈《橘家催眠NTR母娘丼》②学マス氷渡香名江《催眠おじさん初星学園へ行く2》（⚠️既刊佐佐木家1&3已在1日目完売）',
+    buyChance: { level: 'high', short: '🟢 双新刊 ~85%（11:22早到很稳 · 蜜瓜/虎穴/FANZA三重保底）', detail: '与1日目西2あ-59b颁布物共通；既刊佐佐木家1&3已于12/29 1日目完売无货，主攻两本C109新刊（蜜瓜4019806 / 虎穴040031357012 / FANZA均已上架）' },
+    note: '排完 #2 A-14b 转进 E 列第一脚！就在 #3 E-09b 前 2 桌，E-07a → E-09b → E-12b 一条直线三连杀！',
+    tags: ['双新刊', '紧邻E-09b', '蜜瓜/虎穴保底'],
   },
   {
     id: 'd3_e7_E09b',
@@ -16270,14 +16371,14 @@ const DAY3_RAW_STOPS = [
     ab: 'a',
     spaceCode: 'G-47a',
     code: '东7馆 G-47a',
-    title: 'ゴトー（3日目题材）',
+    title: 'ゴトー（⚠️蜜瓜预约已切 · 同1日目双新刊）',
     shortTitle: 'ゴトー(3日)',
     handle: '@GTO_Mason2',
     timeSlot: '11:31–11:34',
-    price: '3日目题材新刊（与1日目少前2合同志不同）',
-    buyChance: { level: 'mid', short: '🟡 新刊 ~75%（较稳）', detail: '3.83万粉双日分题材参展，11:31上午时段拿下概率较高' },
-    note: '双日参展分题材：1日目 T-36a 为少前2合同志，此处为 3日目 对应颁布物。',
-    tags: ['双日不同本', '3.8万粉'],
+    price: '少前2精装合同志《.408》＋竞泳水着漫画《ファスナー越しの不確定性》（⚠️蜜瓜4020841预约已切·与1日目T-36a共通）',
+    buyChance: { level: 'mid', short: '🟡 新刊 ~75%（⚠️蜜瓜已切·1日目已买可跳过）', detail: '作者公告蜜瓜预约分已切、仅会场余货转送且合同志无通贩；与1日目 T-36a 同书目，若1日目未买到则此处是最后机会' },
+    note: '⚠️ 蜜瓜预约已切！与 1日目 T-36a 同书目（合同志+漫画+立牌），若 1日目 已买齐可直接跳过，未买到则此处最后补拿！',
+    tags: ['蜜瓜预约已切', '同1日目', '3.8万粉'],
   },
   {
     id: 'd3_e7_S22b',
@@ -16438,14 +16539,14 @@ const DAY3_RAW_STOPS = [
     ab: 'ab',
     spaceCode: 'W-48ab',
     code: '东7馆 W-48ab',
-    title: 'Atelier Rhapsody（C108 12:12切）',
+    title: 'Atelier Rhapsody（2日目已买可跳过！）',
     shortTitle: 'Atelier R',
     handle: '@A_R_vrc',
     timeSlot: '11:52–11:55',
-    price: '3日目 VRC 成人向新刊《しなの本》等（与2日目合同志不同）',
-    buyChance: { level: 'mid', short: '🟡 新刊 ~65%（务必12点前抢！）', detail: 'C108 实测 12:12 完売，11:52 赶到正好卡在历史售罄前 20 分钟！' },
-    note: '就在 M-30b 正南方向、紧靠东7西口！勿与 2日目 A-33ab 合同志混淆。',
-    tags: ['C108 12:12切', 'VRChat', '双日不同本'],
+    price: 'VRC 新刊《しなの本》等（12/29 官宣与 2日目 A-33ab 完全一致！）',
+    buyChance: { level: 'mid', short: '🟡 新刊 ~65%（🎉 2日目买完可直接跳过！）', detail: '12/29 官方确认 2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致！若 2日目 已买齐直接跳过省时间，未买到再卡 12 点前抢' },
+    note: '🎉 就在 M-30b 正南方向、紧靠东7西口；12/29 官宣两日完全同款，2日目 A-33ab 买完此处可直接跳过！',
+    tags: ['2日目已买可跳', 'C108 12:12切', 'VRChat'],
   },
   {
     id: 'd3_e7_A39ab',
@@ -16467,6 +16568,28 @@ const DAY3_RAW_STOPS = [
     buyChance: { level: 'mid', short: '🟡 新刊 ~55–65%（队超12分果断跳过！）', detail: '21.6万粉刚升格东7西壁，紧邻东7西口；若排队过长不死磕，12:00准点离东7保东2' },
     note: '紧靠东7西出口！排队 <=12 分钟则收，超时直接出门经东3通道杀向东2！',
     tags: ['壁摊', '21.6万粉', '12分止损'],
+  },
+  {
+    id: 'd3_e7_M29ab_opt',
+    day: 3,
+    phaseId: 'p1',
+    badge: '备',
+    kind: 'circle',
+    optional: true,
+    hallId: 'east7',
+    block: 'M',
+    spaceNum: 29,
+    ab: 'ab',
+    spaceCode: 'M-29ab',
+    code: '东7馆 M-29ab',
+    title: '【备选·蜜瓜】FishBone（ふじのん · 13.3万粉双摊）',
+    shortTitle: '备选·FishBone',
+    handle: '@hujinon',
+    timeSlot: '蜜瓜保底',
+    price: '新刊 M.P.vol.30《双果な仙人は若い雄に嫁堕ちする》(32P+限量Copy本) ¥500 / 既刊vol.28·27 各¥500',
+    buyChance: { level: 'high', short: '🟢 备选（✅蜜瓜4019754/FANZA/DLsite全保底·紧邻M-30b）', detail: '实体新刊蜜瓜 4019754(¥785) 已开预约，FANZA d_875274 / DLsite RJ01804850 均有电子版；因就在 M-30b 隔壁 0 米，买完 caburi 顺手若不排可 ¥500 拿本体+限量 Copy 本' },
+    note: '【备选】紧邻 #13 M-30b 零绕路！蜜瓜 4019754(¥785)/FANZA/DLsite 全有通贩保底，现场买 M-30b 时顺眼看队短再 ¥500 顺手收新刊+限量 Copy 本。',
+    tags: ['备选', '蜜瓜4019754保底', '会场Copy本'],
   },
   {
     id: 'd3_e7_A47b_opt',
@@ -17467,11 +17590,11 @@ const DAY_PLANS = {
     startNodeId: 'link_space',
     startLabel: '东7入口 Link Space (1F 东停车场直入)',
     title: '3日目（12/31 木）实战路径',
-    subtitle: '东停车场直入 · 39同人主摊+19备选 · 14:35 東雲うみ · 16:00全馆闭馆',
-    updatedAt: '2026-12-28 18:25 JST',
+    subtitle: '东停车场直入 · 40同人主摊+20备选 · 14:35 東雲うみ · 16:00全馆闭馆',
+    updatedAt: '2026-12-30 08:10 JST',
     reminders: [
       '⚠️ 12/31 全馆提前 1 小时闭馆：同人馆与 4F 企业馆统一在 16:00 结束！',
-      '🚀 东停车场直入东7（零折返单向向西）：东7(15主摊，首冲 H-23b → ⭐高优先壁摊 A-14b) → 东2(9主摊) → 东1(10主摊) → 14:05 跨西！',
+      '🚀 东停车场直入东7（零折返单向向西）：东7(16主摊，首冲 H-23b → ⭐高优先壁摊 A-14b → E列三连 E-07a/09b/12b) → 东2(9主摊) → 东1(10主摊) → 14:05 跨西！',
       '🛡️ 壁摊止损铁律：除 ⭐A-14b 必排外，A-39ab(东7)、ア-47ab/45a(东2) 若单摊排队超 12–15 分钟立刻止损跳过，绝不拖死后面岛摊！',
       '📱 西4 No.1461 東雲うみ 14:35 必带：护照/在留卡原件＋3张严禁裁剪修图的原图截屏（中选邮件 / CBT应募完了 / 关注@Miresi_jp）；全场禁拍禁录禁直播！',
       '🚇 东1回西4防中庭转圈路线：14:05 东1西口上2F北连廊 → 中央大厅直过7-11拐入【南展示栋2F自动步道连廊】→ 南2F大厅(LAWSON旁)坐【2F→4F超长扶梯】→ 走【4F平层桥】直进西4（出桥30秒即达 1461 MIRESI）！',
@@ -29567,7 +29690,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v63 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v64 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -29645,12 +29768,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v63').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v64').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v63').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v64').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
