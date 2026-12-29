@@ -752,6 +752,68 @@ export class BigSightScene3D {
     addDeckPart(f4, 24, 38, 114, 158, 1.0);  // East 4F Gallery walkway leading north to Rooftop Cosplay area
     addDeckPart(f4, -22, -13, 114, 158, 1.0); // West 4F balcony gallery
 
+    // West 3 & West 4 Elevated 4F Outdoor Truck Yards (トラックヤード · Corporate Outdoor Overflow Queues!)
+    const yardMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.9, metalness: 0.04 });
+    const yardStripeMat = new THREE.MeshStandardMaterial({
+      color: '#f59e0b',
+      emissive: '#d97706',
+      emissiveIntensity: 0.25,
+      roughness: 0.5,
+    });
+    // 1) West 3 Outdoor Truck Yard (East exterior of West 3 Hall, directly behind 1111/1141/1151 GRYPHLINE!)
+    const w3YardLm = LANDMARKS.find((l) => l.id === 'lm_west3_outdoor_yard');
+    const w3YardPad = new THREE.Mesh(new THREE.BoxGeometry(24, 1.0, 72), yardMat);
+    w3YardPad.position.set(118, -0.5, 178);
+    w3YardPad.receiveShadow = true;
+    f4.add(w3YardPad);
+    const w3YardBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(24.3, 1.3, 72.3)),
+      new THREE.LineBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.95, depthWrite: false })
+    );
+    w3YardBorder.position.set(118, 0.25, 178);
+    f4.add(w3YardBorder);
+    // Open shutter portal & queue-zone highlight right behind No.1151 GRYPHLINE (x=106.4, z=196.2)
+    const w3ShutterPostL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.2, 0.9), yardStripeMat);
+    w3ShutterPostL.position.set(106.4, 3.1, 192.2);
+    const w3ShutterPostR = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.2, 0.9), yardStripeMat);
+    w3ShutterPostR.position.set(106.4, 3.1, 200.2);
+    const w3ShutterHeader = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 8.9), yardStripeMat);
+    w3ShutterHeader.position.set(106.4, 6.1, 196.2);
+    f4.add(w3ShutterPostL, w3ShutterPostR, w3ShutterHeader);
+    // Queue zone lane bars extending out from 1151 shutter onto the 4F outdoor truck yard
+    for (let i = 0; i < 4; i++) {
+      const lane = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 14), yardStripeMat);
+      lane.position.set(110.5 + i * 4.5, 0.08, 196.2);
+      f4.add(lane);
+      if (w3YardLm) {
+        lane.userData = { kind: 'landmark', landmark: w3YardLm };
+        this.interactableMeshes.push(lane);
+      }
+    }
+    if (w3YardLm) {
+      for (const m of [w3YardPad, w3ShutterPostL, w3ShutterPostR, w3ShutterHeader]) {
+        m.userData = { kind: 'landmark', landmark: w3YardLm };
+        this.interactableMeshes.push(m);
+      }
+    }
+
+    // 2) West 4 Outdoor Truck Yard (South exterior of West 4 Hall, directly behind 1351 Hasunosora & 1361 Silver Palace)
+    const w4YardLm = LANDMARKS.find((l) => l.id === 'lm_west4_outdoor_yard');
+    const w4YardPad = new THREE.Mesh(new THREE.BoxGeometry(64, 1.0, 20), yardMat);
+    w4YardPad.position.set(-56, -0.5, 226);
+    w4YardPad.receiveShadow = true;
+    f4.add(w4YardPad);
+    const w4YardBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(64.3, 1.3, 20.3)),
+      new THREE.LineBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    w4YardBorder.position.set(-56, 0.25, 226);
+    f4.add(w4YardBorder);
+    if (w4YardLm) {
+      w4YardPad.userData = { kind: 'landmark', landmark: w4YardLm };
+      this.interactableMeshes.push(w4YardPad);
+    }
+
     // Sleek glass + stainless guardrails framing the open West Atrium drop-off on 4F (with gaps for x=-6 & x=+18 escalators)
     const atriumRailGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#bae6fd',
@@ -1687,41 +1749,52 @@ export class BigSightScene3D {
         lm.id === 'lm_tft_changing' ||
         lm.id === 'lm_west_east_crosswalk' ||
         lm.id === 'lm_eplus_am' ||
-        lm.id === 'lm_eplus_pm'
+        lm.id === 'lm_eplus_pm' ||
+        lm.id === 'lm_west3_outdoor_yard' ||
+        lm.id === 'lm_west4_outdoor_yard'
       ) {
         const isCos = lm.category === 'cosplay';
         const isTft = lm.id === 'lm_tft_changing';
         const isCross = lm.id === 'lm_west_east_crosswalk';
         const isEplus = lm.id === 'lm_eplus_am' || lm.id === 'lm_eplus_pm';
+        const isW3Yard = lm.id === 'lm_west3_outdoor_yard';
+        const isW4Yard = lm.id === 'lm_west4_outdoor_yard';
+        const isYard = isW3Yard || isW4Yard;
         const bg = isEplus
           ? 'rgba(190, 18, 60, 0.94)'
-          : lm.category === 'station'
-            ? 'rgba(3, 105, 161, 0.92)'
-            : isCross
-              ? 'rgba(15, 118, 110, 0.92)'
-              : isCos
-                ? 'rgba(190, 24, 93, 0.90)'
-                : isTft
-                  ? 'rgba(71, 85, 105, 0.92)'
-                  : 'rgba(30, 41, 59, 0.88)';
-        const border = isEplus
+          : isW3Yard
+            ? 'rgba(180, 83, 9, 0.95)'
+            : isW4Yard
+              ? 'rgba(51, 65, 85, 0.92)'
+              : lm.category === 'station'
+                ? 'rgba(3, 105, 161, 0.92)'
+                : isCross
+                  ? 'rgba(15, 118, 110, 0.92)'
+                  : isCos
+                    ? 'rgba(190, 24, 93, 0.90)'
+                    : isTft
+                      ? 'rgba(71, 85, 105, 0.92)'
+                      : 'rgba(30, 41, 59, 0.88)';
+        const border = isEplus || isW3Yard
           ? '#fde047'
-          : lm.category === 'station'
-            ? '#7dd3fc'
-            : isCross
-              ? '#facc15'
-              : isCos || isTft
-                ? '#f472b6'
-                : sphereColors[lm.id] || '#e2e8f0';
+          : isW4Yard
+            ? '#fb923c'
+            : lm.category === 'station'
+              ? '#7dd3fc'
+              : isCross
+                ? '#facc15'
+                : isCos || isTft
+                  ? '#f472b6'
+                  : sphereColors[lm.id] || '#e2e8f0';
         const sp = this._makeLabelSprite(
           [lm.name, lm.jpName],
-          { bg, border, fontSize: isEplus ? 25 : 27, subFontSize: 17, width: isEplus ? 600 : 520, height: 120 },
-          isEplus ? (lm.id === 'lm_eplus_am' ? 62 : 48) : lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
-          isEplus ? (lm.id === 'lm_eplus_am' ? 14 : 11) : lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
+          { bg, border, fontSize: isEplus || isYard ? 24 : 27, subFontSize: 17, width: isEplus || isYard ? 620 : 520, height: 120 },
+          isEplus ? (lm.id === 'lm_eplus_am' ? 62 : 48) : isYard ? 48 : lm.category === 'station' ? 56 : isTft ? 48 : isCos || isCross ? 42 : 36,
+          isEplus ? (lm.id === 'lm_eplus_am' ? 14 : 11) : isYard ? 10.5 : lm.category === 'station' ? 14 : isTft ? 12 : isCos || isCross ? 10.5 : 9.5
         );
         sp.position.set(
           lm.x,
-          isEplus ? (lm.id === 'lm_eplus_am' ? 21 : 17) : lm.category === 'station' || isTft ? 22 : isCross ? 12.5 : isCos ? 11 : 14,
+          isEplus ? (lm.id === 'lm_eplus_am' ? 21 : 17) : isW3Yard ? 15 : isW4Yard ? 13.5 : lm.category === 'station' || isTft ? 22 : isCross ? 12.5 : isCos ? 11 : 14,
           isCross ? lm.z - 16 : lm.z
         );
         parent.add(sp);
