@@ -33,13 +33,21 @@ for (const [uId, vId, mode] of NAV_EDGES) {
   const v = NAV_NODES[vId];
   if (!u || !v) continue;
   const baseDist = dist3D(u, v);
-  // Slight cost preference for moving walkways, slight penalty for floor changes & outdoor traffic-light crossings
+  // Slight cost preference for moving walkways, slight penalty for floor changes & outdoor traffic-light crossings,
+  // plus congestion penalty on the West Atrium 2F <-> South 2F pinch so East/Central -> South/West 4F routes via
+  // the wide 7-Eleven / South 2F moving walkway concourse (avoiding West Hall crowd bottlenecks!).
   const weightFactor =
     mode === 'moving_walk' ? 0.85 :
     mode === 'escalator' ? 1.35 :
     mode === 'crosswalk' ? 1.12 :
     mode === 'outdoor' ? 1.05 : 1.0;
-  const cost = baseDist * weightFactor + (mode === 'escalator' ? 12 : mode === 'crosswalk' ? 14 : 0);
+  const isWestSouthPinch =
+    (uId === 'west_atrium_2f' && vId === 'south_2f_north') ||
+    (uId === 'south_2f_north' && vId === 'west_atrium_2f');
+  const cost =
+    baseDist * weightFactor +
+    (mode === 'escalator' ? 12 : mode === 'crosswalk' ? 14 : 0) +
+    (isWestSouthPinch ? 45 : 0);
 
   const fwdGate = EDGE_GATE_MAP.get(`${uId}->${vId}`) || null;
   const bwdGate = EDGE_GATE_MAP.get(`${vId}->${uId}`) || null;

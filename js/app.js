@@ -102,9 +102,11 @@ class C109App {
     this.lastCheckedCorpPos = null;
     this.tracker = new TrackerStore();
     this._bootImportNotice = this._checkIncomingSyncHash();
-    this.planOverlayVisible = true;
+    this.planOverlayVisible = false;
     this.planPhaseFilter = 'ALL';
     this.planFocusStopId = null;
+    this.hasCustomDestination = false;
+    this.routeManuallyCleared = false;
     this.copilotCollapsed = false;
     this.lastPlanRouteStats = { totalDist: 0, normalMin: 0, crowdMin: 0 };
 
@@ -137,6 +139,9 @@ class C109App {
       accuracy: 8,
       visible: true,
     });
+
+    // Default clean route view: show ONLY the single route from Current Location -> bottom Co-Pilot destination
+    this._syncDefaultCopilotRoute({ focusView: false });
   }
 
   _cacheDom() {
@@ -419,6 +424,12 @@ class C109App {
     if (this.freebieHighlight) this._syncFreebie3DHighlight();
     this._syncDayPlan3D();
     this._renderDayPlan();
+    if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      const nextCp = this._getCopilotStop();
+      if (nextCp?.navTarget && (!this.activeTarget || this.activeTarget.label !== nextCp.navTarget.label)) {
+        this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+      }
+    }
 
     if (
       reason !== 'init' &&
@@ -920,7 +931,9 @@ class C109App {
       this.el.startSuggest.classList.add('hidden');
       this.el.sidebar.classList.remove('open');
       if (this.activeTarget) {
-        this.navigateToTarget(this.activeTarget);
+        this.navigateToTarget(this.activeTarget, true, { preserveCustomFlag: true });
+      } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+        this._syncDefaultCopilotRoute({ focusView: true });
       } else {
         this._syncFloorViewForUserPos(this.userPos.floor);
         this.scene3d.focusPoint(target.x, target.z, this.userPos.floor, 58);
@@ -980,7 +993,9 @@ class C109App {
       if (picked) {
         this.el.sidebar.classList.remove('open');
         if (this.activeTarget) {
-          this.navigateToTarget(this.activeTarget);
+          this.navigateToTarget(this.activeTarget, true, { preserveCustomFlag: true });
+        } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+          this._syncDefaultCopilotRoute({ focusView: true });
         } else {
           this._syncFloorViewForUserPos(this.userPos.floor);
           this.scene3d.focusPoint(picked.x, picked.z, this.userPos.floor, 58);
@@ -1124,7 +1139,7 @@ class C109App {
       if (this.activeTarget) {
         const wasFpv = this.fpvState.active;
         const wasPdrDriven = this.fpvState.pdrDriven;
-        this.navigateToTarget(this.activeTarget, !wasFpv);
+        this.navigateToTarget(this.activeTarget, !wasFpv, { preserveCustomFlag: true });
         if (wasFpv && this.activeRoute) {
           this.startFPVGuidance(wasPdrDriven);
           this._showFPVToast(`✅ 位置已直达：${target.label}`);
@@ -1143,6 +1158,8 @@ class C109App {
         this._refreshLiveFPVBanner();
         this._drawFPVMiniMap({ x: target.x, z: target.z, floor: this.userPos.floor });
         this._showFPVToast(`✅ 实景位置已直达：${target.label}`);
+      } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+        this._syncDefaultCopilotRoute({ focusView: true });
       } else {
         this._syncFloorViewForUserPos(this.userPos.floor);
         this.scene3d.focusPoint(target.x, target.z, this.userPos.floor, 58);
@@ -1267,7 +1284,9 @@ class C109App {
       this.el.inspector.classList.add('hidden');
       this.el.sidebar.classList.remove('open');
       if (this.activeTarget) {
-        this.navigateToTarget(this.activeTarget);
+        this.navigateToTarget(this.activeTarget, true, { preserveCustomFlag: true });
+      } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+        this._syncDefaultCopilotRoute({ focusView: true });
       } else {
         this._syncFloorViewForUserPos(this.userPos.floor);
         this.scene3d.focusPoint(t.x, t.z, this.userPos.floor, 58);
@@ -1339,7 +1358,29 @@ class C109App {
       this.el.btnCpNext.addEventListener('click', () => this._stepCopilotStop(1));
     }
     if (this.el.cpStopMain) {
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swiped = false;
+      this.el.cpStopMain.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+        swiped = false;
+      }, { passive: true });
+      this.el.cpStopMain.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          swiped = true;
+          this._stepCopilotStop(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
       this.el.cpStopMain.addEventListener('click', () => {
+        if (swiped) {
+          swiped = false;
+          return;
+        }
         const stop = this._getCopilotStop();
         if (stop && typeof stop.x === 'number') {
           this._ensureFloorVisible(stop.floor || '1F');
@@ -1359,14 +1400,16 @@ class C109App {
         const stop = this._getCopilotStop();
         if (!stop || !stop.navTarget) return;
         const alreadyRoutingThis =
+          !this.hasCustomDestination &&
           this.activeRoute &&
           this.activeTarget &&
           this.activeTarget.label === stop.navTarget.label;
         if (alreadyRoutingThis) {
           this.startFPVGuidance(false);
         } else {
-          this.el.navEndInput.value = stop.code;
-          this.navigateToTarget(stop.navTarget, true);
+          this.hasCustomDestination = false;
+          this.routeManuallyCleared = false;
+          this._syncDefaultCopilotRoute({ focusView: true });
           this._renderCopilotBar();
         }
       });
@@ -1389,8 +1432,11 @@ class C109App {
           pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, this.currentDay) === 'todo') ||
           pool[(curIdx + 1) % Math.max(1, pool.length)];
         this.planFocusStopId = nextStop ? nextStop.id : null;
+        this.routeManuallyCleared = false;
         this._renderCopilotBar();
-        if (nextStop && typeof nextStop.x === 'number') {
+        if (!this.hasCustomDestination) {
+          this._syncDefaultCopilotRoute({ focusView: true });
+        } else if (nextStop && typeof nextStop.x === 'number') {
           this._ensureFloorVisible(nextStop.floor || '1F');
           this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
         }
@@ -1468,6 +1514,12 @@ class C109App {
     if (this.freebieHighlight) this._syncFreebie3DHighlight();
     this._syncDayPlan3D();
     this._renderDayPlan();
+    if (dayChanged) {
+      this.routeManuallyCleared = false;
+      if (!this.hasCustomDestination) {
+        this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+      }
+    }
 
     // Keep open inspector card live-synced with selected day!
     if (this.inspectedItem && !this.el.inspector.classList.contains('hidden')) {
@@ -2579,7 +2631,9 @@ class C109App {
       this.inspectGate(this.inspectedItem.data);
     }
     if (this.activeTarget) {
-      this.navigateToTarget(this.activeTarget, false);
+      this.navigateToTarget(this.activeTarget, false, { preserveCustomFlag: true, keepInspector: true });
+    } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
     }
     this._syncDayPlan3D();
   }
@@ -2798,7 +2852,9 @@ class C109App {
           `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name} (${inferredFloor})` : `东京Big Sight (${inferredFloor})`}`
         );
         if (this.activeTarget) {
-          this.navigateToTarget(this.activeTarget, false);
+          this.navigateToTarget(this.activeTarget, false, { preserveCustomFlag: true, keepInspector: true });
+        } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+          this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
         }
       },
       (err) => {
@@ -3075,7 +3131,9 @@ class C109App {
 
     this._setUserPoint(x, z, resolvedFloor, label, resolvedNodeId, 'manual', resolvedHallId);
     if (this.activeTarget) {
-      this.navigateToTarget(this.activeTarget);
+      this.navigateToTarget(this.activeTarget, true, { preserveCustomFlag: true });
+    } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      this._syncDefaultCopilotRoute({ focusView: true });
     } else {
       this._syncFloorViewForUserPos(this.userPos.floor);
     }
@@ -3144,7 +3202,11 @@ class C109App {
     this._syncUserFloorUI(floor);
     this._setFloorView(floor);
     this.scene3d.setUserPosition({ ...this.userPos, visible: !this.fpvState.active });
-    if (this.activeTarget) this.navigateToTarget(this.activeTarget, false);
+    if (this.activeTarget) {
+      this.navigateToTarget(this.activeTarget, false, { preserveCustomFlag: true, keepInspector: true });
+    } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+    }
     this._showMapToast(`↕️ 当前楼层已切换为 ${floor}${hall ? ` · ${hall.name}` : ''}`);
   }
 
@@ -3635,7 +3697,7 @@ class C109App {
     if (this.activeTarget) {
       const wasFpv = this.fpvState.active;
       const wasPdrDriven = this.fpvState.pdrDriven;
-      this.navigateToTarget(this.activeTarget, !wasFpv);
+      this.navigateToTarget(this.activeTarget, !wasFpv, { preserveCustomFlag: true });
       if (wasFpv && this.activeRoute) {
         this.startFPVGuidance(wasPdrDriven);
         this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
@@ -3657,6 +3719,8 @@ class C109App {
         this._renderFPVNearbySheet();
       }
       this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
+    } else if (!this.hasCustomDestination && !this.routeManuallyCleared) {
+      this._syncDefaultCopilotRoute({ focusView: true });
     } else {
       this._syncFloorViewForUserPos(this.userPos.floor);
       this.scene3d.focusPoint(x, z, this.userPos.floor, 58);
@@ -3969,12 +4033,21 @@ class C109App {
 
   // ==================== 3D MULTI-FLOOR NAVIGATION ====================
 
-  navigateToTarget(target, focusView = true) {
+  navigateToTarget(target, focusView = true, opts = {}) {
     this._stopWalkSimulation();
+    if (!opts.preserveCustomFlag) {
+      this.hasCustomDestination = opts.isCustomDestination !== false;
+    }
+    this.routeManuallyCleared = false;
     this.activeTarget = target;
 
     // Close any stale unrelated inspector card when starting a new navigation route
-    if (this.inspectedItem && this.inspectedItem.navTarget?.label !== target.label && this.inspectedItem.exactTarget?.label !== target.label) {
+    if (
+      !opts.keepInspector &&
+      this.inspectedItem &&
+      this.inspectedItem.navTarget?.label !== target.label &&
+      this.inspectedItem.exactTarget?.label !== target.label
+    ) {
       this.el.inspector.classList.add('hidden');
       this.scene3d.highlightBooth(null);
     }
@@ -4044,8 +4117,8 @@ class C109App {
       x: target.x,
       z: target.z,
       floor: target.floor,
-      title: target.label,
-      subtitle: target.subtitle || `${target.floor} 导航终点`,
+      title: opts.pinTitle || target.label,
+      subtitle: opts.pinSubtitle || target.subtitle || `${target.floor} 导航终点`,
     });
 
     // Render route summary metrics
@@ -4131,13 +4204,22 @@ class C109App {
   _clearRoute() {
     this.stopFPVGuidance(false);
     this._stopWalkSimulation();
+    const wasCustom = this.hasCustomDestination;
+    this.hasCustomDestination = false;
     this.activeRoute = null;
     this.activeTarget = null;
     this.scene3d.clearRoute();
-    this._renderCopilotBar();
     this.scene3d.clearTargetPin();
     this.el.routePanel.classList.add('hidden');
     this.el.routeBlockedBox.classList.add('hidden');
+    if (wasCustom) {
+      this.routeManuallyCleared = false;
+      this._syncDefaultCopilotRoute({ focusView: false });
+      this._showMapToast('↩️ 已清除自定义终点，已恢复显示下方滑动栏目的地路线');
+    } else {
+      this.routeManuallyCleared = true;
+      this._renderCopilotBar();
+    }
   }
 
   // ==================== FIRST-PERSON (FPV) LIVE SENSOR EXPLORER & ROUTE GUIDANCE ====================
@@ -5475,11 +5557,17 @@ class C109App {
       allBtn.textContent = '全天总览';
       allBtn.addEventListener('click', () => {
         this.planPhaseFilter = 'ALL';
-        this.planOverlayVisible = true;
-        this._setFloorView('ALL');
+        this.planFocusStopId = null;
+        this.routeManuallyCleared = false;
         this._syncDayPlan3D();
         this._renderDayPlan();
-        this.scene3d.resetOverview(true);
+        if (!this.hasCustomDestination) {
+          this._syncDefaultCopilotRoute({ focusView: false });
+        }
+        if (this.planOverlayVisible) {
+          this._setFloorView('ALL');
+          this.scene3d.resetOverview(true);
+        }
       });
       this.el.dpPhasePills.appendChild(allBtn);
 
@@ -5489,11 +5577,16 @@ class C109App {
         b.innerHTML = `<span class="dp-dot" style="background:${ph.color}"></span>${this._escHtml(ph.shortLabel)}`;
         b.addEventListener('click', () => {
           this.planPhaseFilter = ph.id;
-          this.planOverlayVisible = true;
-          this._setFloorView(ph.floorHint || 'ALL');
+          this.planFocusStopId = null;
+          this.routeManuallyCleared = false;
           this._syncDayPlan3D();
           this._renderDayPlan();
-          if (ph.focusWing) this.scene3d.focusWing(ph.focusWing);
+          if (!this.hasCustomDestination) {
+            this._syncDefaultCopilotRoute({ focusView: true });
+          } else if (ph.focusWing) {
+            this._setFloorView(ph.floorHint || 'ALL');
+            this.scene3d.focusWing(ph.focusWing);
+          }
         });
         this.el.dpPhasePills.appendChild(b);
       }
@@ -5575,9 +5668,16 @@ class C109App {
         card.querySelector('.dp-btn-nav').addEventListener('click', (e) => {
           e.stopPropagation();
           if (s.navTarget) {
+            this.planFocusStopId = s.id;
+            this.hasCustomDestination = false;
+            this.routeManuallyCleared = false;
             this._switchTab('nav');
             this.el.navEndInput.value = s.code;
-            this.navigateToTarget(s.navTarget);
+            this.navigateToTarget(s.navTarget, true, {
+              isCustomDestination: false,
+              pinTitle: `[${s.badge}] ${s.shortTitle}`,
+              pinSubtitle: `${s.code}${s.timeSlot ? ` · ${s.timeSlot}` : ''}`,
+            });
             this.el.sidebar.classList.remove('open');
           }
         });
@@ -5733,6 +5833,28 @@ class C109App {
     );
   }
 
+  _syncDefaultCopilotRoute({ focusView = false, keepInspector = false } = {}) {
+    if (this.hasCustomDestination || this.routeManuallyCleared) return;
+    const stop = this._getCopilotStop();
+    if (!stop || !stop.navTarget) {
+      if (this.activeRoute) {
+        this.activeRoute = null;
+        this.activeTarget = null;
+        this.scene3d.clearRoute();
+        this.scene3d.clearTargetPin();
+        this.el.routePanel.classList.add('hidden');
+      }
+      return;
+    }
+    this.el.navEndInput.value = stop.code || stop.navTarget.label || '';
+    this.navigateToTarget(stop.navTarget, focusView, {
+      isCustomDestination: false,
+      keepInspector,
+      pinTitle: `[${stop.badge}] ${stop.shortTitle}`,
+      pinSubtitle: `${stop.code}${stop.timeSlot ? ` · ${stop.timeSlot}` : ''}`,
+    });
+  }
+
   _stepCopilotStop(delta) {
     const plan = getDayPlan(this.currentDay);
     if (!plan) return;
@@ -5746,17 +5868,13 @@ class C109App {
     const nextIdx = (curIdx + delta + pool.length) % pool.length;
     const nextStop = pool[nextIdx];
     this.planFocusStopId = nextStop.id;
+    this.routeManuallyCleared = false;
     this._renderCopilotBar();
-    if (typeof nextStop.x === 'number' && typeof nextStop.z === 'number') {
+    if (!this.hasCustomDestination) {
+      this._syncDefaultCopilotRoute({ focusView: true });
+    } else if (typeof nextStop.x === 'number' && typeof nextStop.z === 'number') {
       this._ensureFloorVisible(nextStop.floor || '1F');
       this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
-      this.scene3d.showTargetPin({
-        x: nextStop.x,
-        z: nextStop.z,
-        floor: nextStop.floor || '1F',
-        title: `[${nextStop.badge}] ${nextStop.shortTitle}`,
-        subtitle: `${nextStop.code} · ${nextStop.timeSlot || ''}`,
-      });
     }
   }
 
@@ -5815,6 +5933,7 @@ class C109App {
 
     if (this.el.btnCpNav) {
       const routingThis =
+        !this.hasCustomDestination &&
         !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
       this.el.btnCpNav.textContent = routingThis ? '👁️ 开启实景导引' : '🧭 导航去这';
       this.el.btnCpNav.className = routingThis ? 'cp-act-btn fpv-ready' : 'cp-act-btn primary';
@@ -5837,21 +5956,30 @@ class C109App {
       mkChip('ALL', '全天', () => {
         this.planPhaseFilter = 'ALL';
         this.planFocusStopId = null;
-        this.planOverlayVisible = true;
-        this._setFloorView('ALL');
+        this.routeManuallyCleared = false;
         this._syncDayPlan3D();
         this._renderDayPlan();
-        this.scene3d.resetOverview(true);
+        if (!this.hasCustomDestination) {
+          this._syncDefaultCopilotRoute({ focusView: false });
+        }
+        if (this.planOverlayVisible) {
+          this._setFloorView('ALL');
+          this.scene3d.resetOverview(true);
+        }
       });
       for (const p of plan.phases) {
         mkChip(p.id, p.shortLabel, () => {
           this.planPhaseFilter = p.id;
           this.planFocusStopId = null;
-          this.planOverlayVisible = true;
-          this._setFloorView(p.floorHint || 'ALL');
+          this.routeManuallyCleared = false;
           this._syncDayPlan3D();
           this._renderDayPlan();
-          if (p.focusWing) this.scene3d.focusWing(p.focusWing);
+          if (!this.hasCustomDestination) {
+            this._syncDefaultCopilotRoute({ focusView: true });
+          } else if (p.focusWing) {
+            this._setFloorView(p.floorHint || 'ALL');
+            this.scene3d.focusWing(p.focusWing);
+          }
         });
       }
     }
@@ -5959,9 +6087,16 @@ class C109App {
       alert(`🎉 ${this.currentDay}日目 实战路径的所有主站均已打卡完成！`);
       return;
     }
+    this.planFocusStopId = next.id;
+    this.hasCustomDestination = false;
+    this.routeManuallyCleared = false;
     this._switchTab('nav');
     this.el.navEndInput.value = next.code;
-    this.navigateToTarget(next.navTarget);
+    this.navigateToTarget(next.navTarget, true, {
+      isCustomDestination: false,
+      pinTitle: `[${next.badge}] ${next.shortTitle}`,
+      pinSubtitle: `${next.code}${next.timeSlot ? ` · ${next.timeSlot}` : ''}`,
+    });
     this.el.sidebar.classList.remove('open');
   }
 
@@ -6002,6 +6137,8 @@ class C109App {
       plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip' && s.navTarget);
 
     this.planFocusStopId = next ? next.id : null;
+    this.hasCustomDestination = false;
+    this.routeManuallyCleared = false;
     this._renderCopilotBar();
 
     if (!next) {
@@ -6009,7 +6146,11 @@ class C109App {
       return;
     }
     this.el.navEndInput.value = next.code;
-    this.navigateToTarget(next.navTarget);
+    this.navigateToTarget(next.navTarget, true, {
+      isCustomDestination: false,
+      pinTitle: `[${next.badge}] ${next.shortTitle}`,
+      pinSubtitle: `${next.code}${next.timeSlot ? ` · ${next.timeSlot}` : ''}`,
+    });
     this.el.sidebar.classList.remove('open');
   }
 

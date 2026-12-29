@@ -1935,7 +1935,7 @@ export const NAV_NODES = {
   // ---- Central Conference Tower / Entrance Hub ----
   entrance_plaza: { id: 'entrance_plaza', name: '入口广场 (2F)', jp: 'エントランスプラザ (2F)', x: 0, z: -72, floor: '2F', type: 'hub' },
   eplus_pm_exchange: { id: 'eplus_pm_exchange', name: '🎟️ eplus 午后/次日提前取票 (12:30~/13:30~ · 入口广场)', jp: 'eplus QR引換所 (12:30~/翌日13:30~)', x: -18, z: -84, floor: '2F', type: 'hub' },
-  plaza_south_deck: { id: 'plaza_south_deck', name: '入口广场西侧 · 南展栋天桥口', jp: '南展示棟連絡通路入口 (2F)', x: -36, z: -66, floor: '2F', type: 'outdoor' },
+  plaza_south_deck: { id: 'plaza_south_deck', name: '入口广场西侧 · 7-11旁南展栋2F连廊口', jp: 'エントランスプラザ西側・南展示棟連絡通路入口 (2F)', x: -36, z: -66, floor: '2F', type: 'outdoor' },
   entrance_hall: { id: 'entrance_hall', name: '中央入口大厅 · 灰大玉 (2F)', jp: 'エントランスホール (灰大玉)', x: 0, z: 0, floor: '2F', type: 'hub' },
   conf_2f_esc_top: { id: 'conf_2f_esc_top', name: '中央大厅2F · 会议栋扶梯口', jp: '会議棟1Fエスカレーター(2F)', x: -24, z: 12, floor: '2F', type: 'corridor' },
   conf_1f: { id: 'conf_1f', name: '会议栋1F (女子更衣室/救护室)', jp: '会議棟1F', x: -24, z: -12, floor: '1F', type: 'facility' },
@@ -2009,14 +2009,14 @@ export const NAV_NODES = {
   w4_entry: { id: 'w4_entry', name: '西4馆 (4F企业摊入口)', jp: '西4ホール入口 (4F)', x: -24, z: 164, floor: '4F', type: 'hall_entry', hallId: 'west4' },
   w4_center: { id: 'w4_center', name: '西4馆 4F中心通道', jp: '西4ホール中央', x: -50, z: 164, floor: '4F', type: 'hall_inside', hallId: 'west4' },
   w4_outdoor_yard: { id: 'w4_outdoor_yard', name: '🚚 西4屋外 · 4F货车坪 (白银/莲之空外排·餐车)', jp: '西4ホール トラックヤード (4F屋外)', x: -56, z: 226, floor: '4F', type: 'outdoor' },
-  w4_west_exit: { id: 'w4_west_exit', name: '西4馆 4F西侧连桥口', jp: '西4ホール西連絡口 (4F)', x: -88, z: 190, floor: '4F', type: 'hall_entry', hallId: 'west4' },
+  w4_west_exit: { id: 'w4_west_exit', name: '西4馆 4F西侧平层连桥口 (直通西4/1461)', jp: '西4ホール西連絡口 (4F)', x: -88, z: 190, floor: '4F', type: 'hall_entry', hallId: 'west4' },
   rooftop_entry: { id: 'rooftop_entry', name: '4F屋上展示场 (Cosplay入口)', jp: '屋上展示場入口 (4F)', x: 30, z: 118, floor: '4F', type: 'hall_entry', hallId: 'rooftop' },
 
   // ---- South Exhibition Hall (2F Walkway, 1F South 1-2, 4F South 3-4) ----
-  event_plaza_walk: { id: 'event_plaza_walk', name: '南展示栋2F专用联络天桥', jp: '南展示棟連絡通路 (2F)', x: -96, z: 58, floor: '2F', type: 'bridge' },
-  south_2f_north: { id: 'south_2f_north', name: '南展示栋2F北口 (西/南连廊交汇)', jp: '南展示棟2F北コンコース', x: -99, z: 112, floor: '2F', type: 'corridor' },
-  south_2f_esc_4f_bot: { id: 'south_2f_esc_4f_bot', name: '南展示栋2F · 上4F长扶梯口', jp: '南展示棟2F→4Fエスカレーター', x: -91, z: 158, floor: '2F', type: 'corridor' },
-  south_2f_hub: { id: 'south_2f_hub', name: '南展示栋 2F连廊大厅', jp: '南展示棟2Fコンコース', x: -100, z: 184, floor: '2F', type: 'hub' },
+  event_plaza_walk: { id: 'event_plaza_walk', name: '南展示栋2F 自动步道连廊', jp: '南展示棟2F連絡通路 (動く歩道)', x: -96, z: 58, floor: '2F', type: 'moving_walk' },
+  south_2f_north: { id: 'south_2f_north', name: '南展示栋2F北口 (自动步道尽头)', jp: '南展示棟2F北コンコース', x: -99, z: 112, floor: '2F', type: 'corridor' },
+  south_2f_esc_4f_bot: { id: 'south_2f_esc_4f_bot', name: '南展示栋2F大厅 · 上4F超长扶梯口 (LAWSON旁)', jp: '南展示棟2F→4Fエスカレーター (ローソン横)', x: -91, z: 158, floor: '2F', type: 'corridor' },
+  south_2f_hub: { id: 'south_2f_hub', name: '南展示栋 2F连廊大厅 (LAWSON/救护)', jp: '南展示棟2Fコンコース', x: -100, z: 184, floor: '2F', type: 'hub' },
   south_2f_s2_top: { id: 'south_2f_s2_top', name: '南展示栋2F · 南2退场扶梯顶', jp: '南2ホール2Fエスカレーター', x: -100, z: 246, floor: '2F', type: 'corridor' },
   s1_entry: { id: 's1_entry', name: '南1馆 1F入口', jp: '南1ホール入口 (1F)', x: -108, z: 202, floor: '1F', type: 'hall_entry', hallId: 'south1' },
   s1_center: { id: 's1_center', name: '南1馆 中心主通道', jp: '南1ホール中央', x: -140, z: 198, floor: '1F', type: 'hall_inside', hallId: 'south1' },
@@ -2025,7 +2025,7 @@ export const NAV_NODES = {
 
   // South 4F (with dedicated 4F foyer walkway along X = -98 outside South 3 & South 4!)
   south_4f_esc_top: { id: 'south_4f_esc_top', name: '南展示栋4F · 长扶梯顶口', jp: '南展示棟4Fエスカレーター頂', x: -91, z: 194, floor: '4F', type: 'corridor' },
-  south_4f_hub: { id: 'south_4f_hub', name: '南展示栋 4F企业馆大厅', jp: '南展示棟4Fコンコース', x: -98, z: 190, floor: '4F', type: 'hub' },
+  south_4f_hub: { id: 'south_4f_hub', name: '南展示栋 4F企业馆大厅 (往西3・4平层桥)', jp: '南展示棟4Fコンコース (西3・4連絡口)', x: -98, z: 190, floor: '4F', type: 'hub' },
   south_4f_foyer_s4: { id: 'south_4f_foyer_s4', name: '南展示栋 4F外廊 (南4入口外)', jp: '南展示棟4Fコンコース (南4前)', x: -98, z: 262, floor: '4F', type: 'corridor' },
   s3_entry: { id: 's3_entry', name: '南3馆 (4F企业摊入口)', jp: '南3ホール入口 (4F)', x: -106, z: 190, floor: '4F', type: 'hall_entry', hallId: 'south3' },
   s3_center: { id: 's3_center', name: '南3馆 4F中心通道', jp: '南3ホール中央', x: -131, z: 190, floor: '4F', type: 'hall_inside', hallId: 'south3' },
@@ -2048,6 +2048,7 @@ export const NAV_EDGES = [
 
   // Entrance Plaza <-> Entrance Hall <-> Conference 1F & Garden Cosplay Area
   ['entrance_plaza', 'entrance_hall', 'walk'],
+  ['plaza_south_deck', 'entrance_hall', 'walk'],
   ['entrance_hall', 'conf_2f_esc_top', 'walk'],
   ['conf_1f', 'conf_2f_esc_top', 'escalator'],
   ['west_atrium_1f', 'west_1f_passage', 'walk'],
@@ -2141,8 +2142,8 @@ export const NAV_EDGES = [
 
   // Entrance Plaza <-> South 2F Walkway <-> South Hall (strictly centered on actual 3D skybridges!)
   ['entrance_plaza', 'plaza_south_deck', 'outdoor'],
-  ['plaza_south_deck', 'event_plaza_walk', 'bridge'],
-  ['event_plaza_walk', 'south_2f_north', 'bridge'],
+  ['plaza_south_deck', 'event_plaza_walk', 'moving_walk'],
+  ['event_plaza_walk', 'south_2f_north', 'moving_walk'],
   ['south_2f_north', 'south_2f_esc_4f_bot', 'walk'],
   ['south_2f_esc_4f_bot', 'south_2f_hub', 'walk'],
   ['south_2f_north', 'south_2f_hub', 'walk'],
@@ -2305,7 +2306,10 @@ export const ACCESS_GATES = [
     x: 0,
     z: -38,
     dirVec: { x: 0, z: 1 },
-    edges: [['entrance_plaza', 'entrance_hall']],
+    edges: [
+      ['entrance_plaza', 'entrance_hall'],
+      ['plaza_south_deck', 'entrance_hall'],
+    ],
     forwardLabel: '只进不出 (广场→大厅)',
     backwardLabel: '只出不进 (大厅→广场退场)',
     shortForward: '仅入场',
@@ -2386,8 +2390,8 @@ export const ACCESS_GATES = [
   // ---- West Exhibition Hall (1F / 2F / 4F) ----
   {
     id: 'gate_west_4f_up',
-    name: '西馆 2F→4F EX外部大阶梯',
-    jp: '西展示棟 4F企業ブース上り階段',
+    name: '西展示栋 2F→4F室外大阶梯(常封/防中庭绕圈)',
+    jp: '西展示棟 2F→4F屋外大階段 (閉鎖・中庭迂回回避)',
     area: '西展示栋',
     floor: '2F',
     x: 18,
@@ -2398,7 +2402,7 @@ export const ACCESS_GATES = [
     backwardLabel: '只下不上 (4F→2F 退场)',
     shortForward: '仅上4F',
     shortBackward: '仅下2F',
-    note: 'Comiket 经典规则：前往西3/西4企业馆须由此 2F→4F 专用上行通道进入；闭馆期封闭上行。',
+    note: '真实建筑中「西展示栋室内2F无直通4F楼梯/扶梯」，7-11旁室外阶梯Comiket期间常封锁，进西中庭必先下1F绕圈！默认关闭以自动改走「7-11旁南展示栋2F自动步道连廊 → 南2F→4F超长扶梯 → 4F平层桥直进西4」。',
   },
   {
     id: 'gate_west_4f_down',
@@ -2462,7 +2466,7 @@ export const ACCESS_GATES = [
     backwardLabel: '单向 (南4→西4)',
     shortForward: '西4→南4',
     shortBackward: '南4→西4',
-    note: '开场高峰期常临时封锁以分隔西/南企业馆排队列，午后通常恢复双向直通。',
+    note: '4F企业馆平层黄金连桥：经南展示栋2F自动步道连廊 → 南2F→4F超长扶梯上楼后，由此平层1分钟直进西4馆（紧邻1461 MIRESI），彻底避开西中庭1F转圈排队！',
   },
 
   // ---- South Exhibition Hall (1F / 2F) ----
@@ -2511,7 +2515,7 @@ export const TRAFFIC_PHASES = {
     name: '开场高峰',
     shortLabel: '🔥 开场高峰',
     timeRange: '10:30–12:30',
-    desc: '还原 Comiket 上午高峰单向循环：2F南连廊「东→西」单向、1F室外斑马线过马路「西→东」单向，东1–3/东7/南1–2 进出分离、西4F外梯上/内梯下、屋上未开放。',
+    desc: '还原 C109 实测通行：2F南连廊「东→西」单向、1F室外斑马线「西→东」单向，西2F→4F室外阶梯封闭，去西3/4企业馆自动改走「7-11旁南展示栋2F自动步道连廊→南2F→4F扶梯→4F平层桥」避开西中庭绕圈！',
     states: {
       gate_e1_esc: 'forward',
       gate_e2_esc: 'forward',
@@ -2525,11 +2529,11 @@ export const TRAFFIC_PHASES = {
       gate_south_concourse: 'forward',
       gate_west_east_crosswalk: 'forward',
       gate_conf_1f_esc: 'forward',
-      gate_west_4f_up: 'forward',
+      gate_west_4f_up: 'closed',
       gate_west_4f_down: 'forward',
       gate_rooftop: 'closed',
       gate_west_south_1f: 'closed',
-      gate_west_south_4f: 'closed',
+      gate_west_south_4f: 'open',
       gate_south_1f_in: 'forward',
       gate_south_1f_out: 'forward',
     },
@@ -2539,7 +2543,7 @@ export const TRAFFIC_PHASES = {
     name: '午后缓和',
     shortLabel: '☀️ 午后缓和',
     timeRange: '12:30–15:30',
-    desc: '午后排队缓和：东西1F室外过马路斑马线、东1–3/东7/南1–2/2F南连廊/西4↔南4/4F屋上区恢复双向开放；西4F仍保持「外梯上、内梯下」，西2↔南1 1F门仍封锁。',
+    desc: '午后排队缓和：东西1F室外过马路斑马线、东1–3/东7/南1–2/2F南连廊/西4↔南4/4F屋上区双向开放；东回西4F默认经「南展示栋2F连廊→南2F→4F扶梯→4F平层桥」彻底跳过西中庭1F转圈。',
     states: {
       gate_e1_esc: 'open',
       gate_e2_esc: 'open',
@@ -2553,7 +2557,7 @@ export const TRAFFIC_PHASES = {
       gate_south_concourse: 'open',
       gate_west_east_crosswalk: 'open',
       gate_conf_1f_esc: 'open',
-      gate_west_4f_up: 'forward',
+      gate_west_4f_up: 'closed',
       gate_west_4f_down: 'forward',
       gate_rooftop: 'open',
       gate_west_south_1f: 'closed',
