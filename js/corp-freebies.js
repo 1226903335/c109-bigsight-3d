@@ -70,10 +70,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '1151',
     tier: 'task',
-    preAction: '认准无料口(勿排2h物贩)·15:30后仍有',
-    summary: '《明日方舟：终末地》会场限定「暖暖围巾」',
+    preAction: '屋外排Coser手渡(至16:40)·16:38仍有',
+    summary: '《明日方舟：终末地》会场限定「暖暖围巾」（Coser亲手系）',
     items: [
-      { item: '《明日方舟：终末地》会场限定「暖暖围巾（ポカポカマフラー）」', condition: '参加展位「ポカポカ企画」带指定标签发帖领；⚠️1日目实测物贩排2h，但无料配布口快且15:30后仍有人领到！', easy: false },
+      { item: '《明日方舟：终末地》会场限定「暖暖围巾（ポカポカマフラー）」', condition: '带指定标签发帖参加「ポカポカ企画（10:30–16:40，3日目至15:40）」由 Coser 1对1 亲手系上！⚠️需由1151外侧引导至西3屋外排队，1日目16:38仍有货，建议下午买完同人再专排', easy: false },
     ],
   },
   {
@@ -484,10 +484,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2432',
     tier: 'easy',
-    preAction: '',
-    summary: '超大购物袋 + 成员手绘 NEXUS 非公认卡',
+    preAction: '认准AceeeZ 10人泳装+2m屏 · NTE正对面',
+    summary: 'AceeeZ 超大水着购物袋(600×500mm) + 手绘非公认卡',
     items: [
-      { item: '超大购物袋（デカショッパー）', condition: '展位到场观众全员直接免费配布（发完即止）', easy: true },
+      { item: 'AceeeZ 超大水着购物袋（W600×H500mm デカショッパー）', condition: '到场全员直领！🧭认准「AceeeZ」10人泳装看板与2m LED屏，就在南4 2531 NTE正对面、2433 REALITY西隔壁', easy: true },
       { item: '成员手绘 NEXUS 非公认卡（タレントの手描きのNEXUS非公認カード）', condition: '展位到场观众全员直接免费配布（发完即止）', easy: true },
     ],
   },
@@ -531,24 +531,23 @@ const RAW_CORP_FREEBIES = [
   },
   {
     code: '2531',
-    tier: 'easy',
-    preAction: '直领购物袋 · 关注/体验/发帖领全套',
-    summary: 'NTE异环购物袋 + 换装贴纸2种 + 透明卡 + 抽奖',
+    tier: 'task',
+    preAction: '⚠️1日目实测需领指定时间整理券',
+    summary: 'NTE异环购物袋 + 换装贴纸2种 + 透明卡 + 抽奖（需整理券）',
     items: [
-      { item: '「にゃんとのおでかけショッパー」购物袋', condition: '展位周边直接免费配布（各日限量，发完即止）', easy: true },
-      { item: '换装贴纸 2 种（きせかえシール 2 種）', condition: '先到受付处登记，出示《NTE》官方 X 关注画面', easy: false },
-      { item: '角色透明卡 1 张', condition: '先到受付处登记，参加展位磁铁换装体验', easy: false },
-      { item: '打卡点随机景品抽奖', condition: '先到受付处登记，拍展位照片带 #NTE冬コミ2026 发 SNS 并出示画面', easy: false },
+      { item: '「にゃんとのおでかけショッパー」购物袋 + 贴纸/透明卡/抽奖', condition: '⚠️1日目现场实测需领取指定时间的整理券方可领取/参与，2日目已放弃', easy: false },
     ],
   },
   {
     code: '2541',
-    tier: 'task',
-    preAction: '业绩Lv.47+/Cos · 集2章换明信片&贴纸',
-    summary: '3.5周年 VIP 纪念章+钥匙链 + 联动集章明信片&贴纸',
+    tier: 'easy',
+    preAction: '🚨红兔女郎免费2027桌历(13:29切) + 问卷魔方(15:01切)!',
+    summary: '免费2027桌历 + 魔方钥匙扣 + 除夜互动明信片/亚克力卡 + VIP',
     items: [
-      { item: 'VIP 特典「3.5 周年 VIP 纪念章 + 原创钥匙链」', condition: '游戏内业绩等级 Lv.47 以上（窗口核验），或穿《棕色尘埃 2》Cosplay 到场拍摄带 #ブラダスコスプレ 发 SNS（限量）', easy: false },
-      { item: '联动集章无料（明信片 ＋ 贴纸 1 或 3 张）', condition: '在本展位 + 南 3 No.112 + 临海广域防灾公园（12/29–30）3 处集满 2 章后向本展位兑换（2章送1贴，3章送3贴，每人限 1 次）', easy: false },
+      { item: '《棕色尘埃2》2027 年桌历（卓上カレンダー）', condition: '🚨展位周边找穿【红色兔女郎装】的バニーシスターズ零门槛直领！1日目 13:29 官宣免费配布将结束（之后仅随物贩赠），务必13:00前领！', easy: true },
+      { item: '《棕色尘埃2》立体魔方钥匙扣（キューブパズルキーホルダー）', condition: '填现场问卷 ＋ 关注 @BROWNDUST2_JP 先着领（1日目 15:01 官宣问卷结束）', easy: false },
+      { item: '「除夜のケツ」互动明信片（抽中「当たり」另赠亚克力卡）', condition: '展位内免费参加互动项目即可获得', easy: true },
+      { item: 'VIP 特典「3.5 周年 VIP 纪念章 + 原创钥匙链」', condition: '游戏内业绩等级 Lv.47 以上（窗口核验）或穿 Cosplay 到场发帖', easy: false },
     ],
   },
   {
