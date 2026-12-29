@@ -1874,6 +1874,23 @@ class C109App {
   }
 
   /**
+   * A query that names a hall and nothing else: "东3", "東3ホール", "西4馆", "1日目 南4", or a label this app
+   * writes into the input itself, such as "西4馆 (企业摊) (4F)".
+   */
+  _matchHallByName(raw) {
+    const norm = (raw || '').normalize('NFKC').replace(/\s*\([124]F\)$/i, '').trim();
+    if (!norm) return null;
+    const byName = HALLS.find((h) => h.name.normalize('NFKC') === norm || h.jpName.normalize('NFKC') === norm);
+    if (byName) return byName;
+    const m = norm.match(
+      /^(?:(?:[1-3]\s*日目|[火水木]曜日?|day\s*[1-3])\s*)?(東|东|西|南)\s*([1-8])\s*(?:号?\s*[馆館]|ホール|hall)?$/iu
+    );
+    if (!m) return null;
+    const wing = m[1] === '西' ? 'west' : m[1] === '南' ? 'south' : 'east';
+    return HALL_BY_ID[`${wing}${m[2]}`] || null;
+  }
+
+  /**
    * Parse arbitrary user queries including Comiket space codes:
    *  - Without hall number: "東ア-05a", "东B-12a", "西め-22ab", "南d-16b", "東ア", "西あ", "南a"
    *  - Corporate numbers/names: "1111", "Yostar", "2221", "ANIPLEX", "绝区零", "明日方舟"
@@ -1948,6 +1965,10 @@ class C109App {
       return circleHit;
     }
 
+    // 3a. A hall named on its own: must win over booths that merely mention that hall in their notes
+    const namedHall = this._matchHallByName(q);
+    if (namedHall) return this._hallTarget(namedHall);
+
     // 3b. Imported Verified Doujin Circle name / author / tag / desc match
     const knownCircleHits = searchKnownCircles(q, this.currentDay);
     if (knownCircleHits.length > 0) {
@@ -2021,21 +2042,21 @@ class C109App {
           [1, 2, 3].some((d) => (h.genres[d] || []).some((g) => g.toLowerCase().includes(qLower))) ||
           (h.notes && h.notes.toLowerCase().includes(qLower))
       );
-    if (hallHit) {
-      return {
-        kind: 'hall',
-        hall: hallHit,
-        x: hallHit.x,
-        z: hallHit.z,
-        floor: hallHit.floor,
-        hallId: hallHit.id,
-        nodeId: hallHit.entryNode,
-        label: hallHit.name,
-        subtitle: `${hallHit.floor} · ${hallHit.blockRange}`,
-      };
-    }
+    return hallHit ? this._hallTarget(hallHit) : null;
+  }
 
-    return null;
+  _hallTarget(hall) {
+    return {
+      kind: 'hall',
+      hall,
+      x: hall.x,
+      z: hall.z,
+      floor: hall.floor,
+      hallId: hall.id,
+      nodeId: hall.entryNode,
+      label: hall.name,
+      subtitle: `${hall.floor} · ${hall.blockRange}`,
+    };
   }
 
   _handleSearchInput() {
@@ -3213,14 +3234,20 @@ class C109App {
       }
     }
 
+    // Halls searched by name go first, or their own booths push them past the 7-row cap
+    const namedHall = this._matchHallByName(q);
+    let hallNameHits = 0;
     for (const h of HALLS) {
       if (h.status !== 'active') continue;
       if (
+        h === namedHall ||
         h.name.toLowerCase().includes(qLower) ||
         h.jpName.toLowerCase().includes(qLower) ||
         h.blockRange.toLowerCase().includes(qLower)
       ) {
-        items.push({
+        const isNameHit =
+          h === namedHall || h.name.toLowerCase().startsWith(qLower) || h.jpName.toLowerCase().startsWith(qLower);
+        items.splice(isNameHit ? hallNameHits++ : items.length, 0, {
           title: `${h.name} (${h.jpName})`,
           sub: `${h.floor} · ${h.blockRange}`,
           tag: h.floor,
@@ -6656,7 +6683,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v58 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v59 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -6734,12 +6761,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v58').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v59').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v58').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v59').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
