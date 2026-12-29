@@ -317,8 +317,11 @@ class C109App {
       pdrHeadingSlider: document.getElementById('pdr-heading-slider'),
       pdrHeadingDegVal: document.getElementById('pdr-heading-deg-val'),
       btnPdrStepAuto: document.getElementById('btn-pdr-step-auto'),
-      // Quick Locator Modal DOM
+      // Quick Locator Modal & Map Toast DOM
+      mapToast: document.getElementById('map-toast'),
       locatorModal: document.getElementById('locator-modal'),
+      locDirectInput: document.getElementById('loc-direct-input'),
+      locDirectSuggest: document.getElementById('loc-direct-suggest'),
       locTabs: document.getElementById('loc-tabs'),
       locGrid: document.getElementById('loc-grid'),
       locConfirmBar: document.getElementById('loc-confirm-bar'),
@@ -326,10 +329,18 @@ class C109App {
       locPickedTitle: document.getElementById('loc-picked-title'),
       locPickedSub: document.getElementById('loc-picked-sub'),
       locSpaceControls: document.getElementById('loc-space-controls'),
-      locNumDisplay: document.getElementById('loc-num-display'),
-      locSpaceSlider: document.getElementById('loc-space-slider'),
-      locAbPills: document.getElementById('loc-ab-pills'),
+      locWheelNum: document.getElementById('loc-wheel-num'),
+      locWheelAb: document.getElementById('loc-wheel-ab'),
     };
+    this._mapToastTimer = null;
+    this._wheelNumRaf = null;
+    this._wheelAbRaf = null;
+    this._wheelSyncing = false;
+    this._passiveCompassActive = false;
+    this._passiveHeadingDeg = null;
+    this._passiveSin = Math.sin((56.5 * Math.PI) / 180);
+    this._passiveCos = Math.cos((56.5 * Math.PI) / 180);
+    this._startPassiveCompass(false);
   }
 
   _initScene() {
@@ -819,8 +830,10 @@ class C109App {
       this.el.circleCatalogFilter.addEventListener('input', () => this._renderCircleCatalog());
     }
 
-    // Top View Controls
-    document.getElementById('btn-overview').addEventListener('click', () => this.scene3d.resetOverview(true));
+    // Top View Controls & Right HUD Quick Camera Controls
+    document.getElementById('btn-overview').addEventListener('click', () => this._resetDefaultView());
+    document.getElementById('btn-reset-view-fab').addEventListener('click', () => this._resetDefaultView());
+    document.getElementById('btn-focus-me').addEventListener('click', () => this._focusCurrentLocation());
 
     const btnExplode = document.getElementById('btn-explode');
     btnExplode.addEventListener('click', () => {
@@ -845,7 +858,7 @@ class C109App {
     });
 
     // Compass reset click
-    document.querySelector('.compass-widget').addEventListener('click', () => this.scene3d.resetOverview(true));
+    document.querySelector('.compass-widget').addEventListener('click', () => this._resetDefaultView());
 
     // Floor Filter Stack (Right HUD)
     document.querySelectorAll('.fl-btn').forEach((btn) => {
@@ -901,18 +914,23 @@ class C109App {
       });
     });
 
-    // Precise Start Input + Autocomplete
+    // Precise Start Input + Autocomplete (1-tap jump straight onto the 3D map!)
+    const jumpToStartTarget = (target) => {
+      this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
+      this.el.startSuggest.classList.add('hidden');
+      this.el.sidebar.classList.remove('open');
+      this._ensureFloorVisible(target.floor);
+      if (this.activeTarget) {
+        this.navigateToTarget(this.activeTarget);
+      } else {
+        this.scene3d.focusPoint(target.x, target.z, target.floor, 58);
+      }
+      this._showMapToast(`📍 当前位置已直达：${target.label} (${target.floor})`);
+    };
     const applyStartInput = () => {
       const target = this.resolveQueryToTarget(this.el.navStartInput.value);
       if (target) {
-        this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
-        this.el.startSuggest.classList.add('hidden');
-        this._ensureFloorVisible(target.floor);
-        if (this.activeTarget) {
-          this.navigateToTarget(this.activeTarget);
-        } else {
-          this.scene3d.focusPoint(target.x, target.z, target.floor, 64);
-        }
+        jumpToStartTarget(target);
       } else {
         this._flashGpsStatus('warn', '未识别该起点，请输入如「東1 ア-05a」「1111」「红大玉」或经纬度「35.6312,139.7971」');
       }
@@ -923,11 +941,7 @@ class C109App {
     });
     this.el.navStartInput.addEventListener('input', () => {
       this._renderNavSuggestions(this.el.navStartInput.value, this.el.startSuggest, (res) => {
-        this._setUserPoint(res.x, res.z, res.floor, res.label, res.nodeId || null, 'manual', res.hallId || null);
-        this.el.startSuggest.classList.add('hidden');
-        this._ensureFloorVisible(res.floor);
-        if (this.activeTarget) this.navigateToTarget(this.activeTarget);
-        else this.scene3d.focusPoint(res.x, res.z, res.floor, 64);
+        jumpToStartTarget(res);
       });
     });
 
@@ -949,14 +963,27 @@ class C109App {
     this.el.navStartSelect.addEventListener('change', () => {
       const val = this.el.navStartSelect.value;
       if (val === '__CURRENT__') return;
+      let picked = null;
       if (val.startsWith('lm:')) {
         const lm = LANDMARKS.find((x) => x.id === val.slice(3));
-        if (lm) this._setUserPoint(lm.x, lm.z, lm.floor, lm.name, lm.nodeId, 'preset');
+        if (lm) {
+          this._setUserPoint(lm.x, lm.z, lm.floor, lm.name, lm.nodeId, 'preset');
+          picked = lm;
+        }
       } else if (val.startsWith('hall:')) {
         const h = HALL_BY_ID[val.slice(5)];
-        if (h) this._setUserPoint(h.x, h.z, h.floor, `${h.name}入口`, h.entryNode, 'preset', h.id);
+        if (h) {
+          this._setUserPoint(h.x, h.z, h.floor, `${h.name}入口`, h.entryNode, 'preset', h.id);
+          picked = { x: h.x, z: h.z, floor: h.floor, name: `${h.name}入口` };
+        }
       }
-      if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+      if (picked) {
+        this.el.sidebar.classList.remove('open');
+        this._ensureFloorVisible(picked.floor);
+        if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+        else this.scene3d.focusPoint(picked.x, picked.z, picked.floor, 58);
+        this._showMapToast(`📍 当前位置已直达：${picked.name} (${picked.floor})`);
+      }
     });
 
     // Destination Navigation Trigger + Autocomplete
@@ -1056,7 +1083,7 @@ class C109App {
       }
     });
 
-    // Quick Locator Modal ("🎯 我在哪？单手速选定位盘")
+    // Quick Locator Modal ("🎯 我在哪？单手速选定位盘 + 一键直达 + 滚轮选桌号")
     document.getElementById('btn-where-am-i-top').addEventListener('click', () => this.openQuickLocator());
     document.getElementById('btn-quick-locate').addEventListener('click', () => this.openQuickLocator());
     document.getElementById('btn-pdr-calib').addEventListener('click', () => this.openQuickLocator());
@@ -1064,24 +1091,70 @@ class C109App {
     this.el.locatorModal.addEventListener('click', (e) => {
       if (e.target === this.el.locatorModal) this.closeQuickLocator();
     });
+    const applyLocDirect = (targetOverride = null) => {
+      const target = targetOverride || this.resolveQueryToTarget(this.el.locDirectInput.value);
+      if (!target) {
+        this._showMapToast('⚠️ 未识别位置，可输入如「1461」「东7 Q-08ab」「红大玉」「eplus」');
+        return;
+      }
+      this.el.locDirectSuggest.classList.add('hidden');
+      this.closeQuickLocator();
+      this.el.sidebar.classList.remove('open');
+      this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
+      this._ensureFloorVisible(target.floor);
+      if (this.activeTarget) {
+        const wasFpv = this.fpvState.active;
+        const wasPdrDriven = this.fpvState.pdrDriven;
+        this.navigateToTarget(this.activeTarget, !wasFpv);
+        if (wasFpv && this.activeRoute) {
+          this.startFPVGuidance(wasPdrDriven);
+          this._showFPVToast(`✅ 位置已直达：${target.label}`);
+        }
+      } else if (this.fpvState.active) {
+        const pitch = this.fpvState.sensorPitchEnabled && this.pdr.hasPitchSensor ? this.pdr.getPitchRad() : -0.06;
+        this.scene3d.updateFPVPose({
+          x: target.x,
+          z: target.z,
+          floor: target.floor,
+          heading: this.pdr.getSceneHeadingRad(),
+          pitch,
+          instant: true,
+        });
+        this._syncFPVFloorPills(target.floor);
+        this._refreshLiveFPVBanner();
+        this._drawFPVMiniMap({ x: target.x, z: target.z, floor: target.floor });
+        this._showFPVToast(`✅ 实景位置已直达：${target.label}`);
+      } else {
+        this.scene3d.focusPoint(target.x, target.z, target.floor, 58);
+      }
+      this._showMapToast(`📍 当前位置已直达：${target.label} (${target.floor})`);
+    };
+    document.getElementById('btn-loc-direct-go').addEventListener('click', () => applyLocDirect());
+    this.el.locDirectInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyLocDirect();
+    });
+    this.el.locDirectInput.addEventListener('input', () => {
+      this._renderNavSuggestions(this.el.locDirectInput.value, this.el.locDirectSuggest, (res) => {
+        applyLocDirect(res);
+      });
+    });
+
     this.el.locTabs.querySelectorAll('.loc-tab').forEach((btn) => {
       btn.addEventListener('click', () => this._selectLocatorCategory(btn.dataset.cat));
     });
-    this.el.locSpaceSlider.addEventListener('input', () => {
-      this._setLocatorSpaceNum(Number(this.el.locSpaceSlider.value));
-    });
-    document.querySelectorAll('.nudge-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this._setLocatorSpaceNum(this.locatorState.spaceNum + Number(btn.dataset.nudge));
-      });
-    });
-    this.el.locAbPills.querySelectorAll('button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.locatorState.ab = btn.dataset.ab;
-        this.el.locAbPills.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
-        this._refreshLocatorPickedText();
-      });
-    });
+
+    // Scroll-snap Drum Wheel Listeners (Table Number + a/b/ab Side)
+    this.el.locWheelNum.addEventListener('scroll', () => {
+      if (this._wheelSyncing) return;
+      if (this._wheelNumRaf) cancelAnimationFrame(this._wheelNumRaf);
+      this._wheelNumRaf = requestAnimationFrame(() => this._onNumWheelScroll());
+    }, { passive: true });
+    this.el.locWheelAb.addEventListener('scroll', () => {
+      if (this._wheelSyncing) return;
+      if (this._wheelAbRaf) cancelAnimationFrame(this._wheelAbRaf);
+      this._wheelAbRaf = requestAnimationFrame(() => this._onAbWheelScroll());
+    }, { passive: true });
+
     document.getElementById('btn-loc-confirm').addEventListener('click', () => this._confirmQuickLocator());
 
     // Indoor PDR (Step Counter + Compass) Controls
@@ -2626,8 +2699,9 @@ class C109App {
         else if (e.type === 'deviceorientation' && gotAbs && typeof e.webkitCompassHeading !== 'number') return;
         const { headingDeg } = computeCompassAndPitchFromEvent(e);
         if (headingDeg !== null) {
+          this._passiveHeadingDeg = headingDeg;
           const rad = ((headingDeg - 56.5) * Math.PI) / 180;
-          this.scene3d.setUserPosition({ ...this.userPos, heading: rad, visible: !this.fpvState.active });
+          this.scene3d.setUserHeading(rad);
         }
       };
       if ('ondeviceorientationabsolute' in window) {
@@ -2939,15 +3013,106 @@ class C109App {
     );
   }
 
+  _showMapToast(msg, ms = 2200) {
+    const el = this.el.mapToast;
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    if (this._mapToastTimer) clearTimeout(this._mapToastTimer);
+    this._mapToastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, ms);
+  }
+
+  async _startPassiveCompass(fromUserGesture = false) {
+    if (typeof window === 'undefined' || !window.DeviceOrientationEvent) return;
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (!fromUserGesture) return; // iOS 13+: wait for direct click gesture (e.g. "我在这")
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm !== 'granted') return;
+      } catch {
+        return;
+      }
+    }
+    if (this._passiveCompassActive) return;
+    this._passiveCompassActive = true;
+    let gotAbs = false;
+    this._passiveOrientHandler = (e) => {
+      if (this.pdr.active) return; // PDR engine drives smoothed heading when active
+      if (e.type === 'deviceorientationabsolute' && typeof e.alpha === 'number') gotAbs = true;
+      else if (e.type === 'deviceorientation' && gotAbs && typeof e.webkitCompassHeading !== 'number') return;
+      const { headingDeg } = computeCompassAndPitchFromEvent(e);
+      if (headingDeg === null) return;
+      const r = (headingDeg * Math.PI) / 180;
+      if (this._passiveHeadingDeg === null) {
+        this._passiveSin = Math.sin(r);
+        this._passiveCos = Math.cos(r);
+      } else {
+        const alpha = 0.28;
+        this._passiveSin = this._passiveSin * (1 - alpha) + Math.sin(r) * alpha;
+        this._passiveCos = this._passiveCos * (1 - alpha) + Math.cos(r) * alpha;
+      }
+      const smoothDeg = ((Math.atan2(this._passiveSin, this._passiveCos) * 180) / Math.PI + 360) % 360;
+      this._passiveHeadingDeg = smoothDeg;
+      const sceneRad = ((smoothDeg - 56.5) * Math.PI) / 180;
+      if (this.scene3d) this.scene3d.setUserHeading(sceneRad);
+    };
+    if ('ondeviceorientationabsolute' in window) {
+      window.addEventListener('deviceorientationabsolute', this._passiveOrientHandler, true);
+    }
+    window.addEventListener('deviceorientation', this._passiveOrientHandler, true);
+  }
+
+  _focusCurrentLocation() {
+    if (!this.userPos) return;
+    // On iOS 13+, tapping "我在这" also unlocks live compass heading inside a direct click gesture!
+    this._startPassiveCompass(true);
+    const u = this.userPos;
+    this.el.sidebar.classList.remove('open');
+    this._ensureFloorVisible(u.floor || '2F');
+    this.scene3d.setUserPosition({ ...u, visible: true });
+    this.scene3d.focusPoint(u.x, u.z, u.floor || '2F', 58);
+    const liveDeg = this.pdr.active ? this.pdr.getEffectiveHeadingDeg() : this._passiveHeadingDeg;
+    const dirTxt = liveDeg !== null && Number.isFinite(liveDeg)
+      ? ` · 朝向 ${Math.round(liveDeg)}° ${this._degToCardinal(liveDeg)}`
+      : '';
+    this._showMapToast(`📍 当前位置：${u.label || '已定位'} (${u.floor || '2F'}${dirTxt})`);
+  }
+
+  _resetDefaultView() {
+    this.el.sidebar.classList.remove('open');
+    if (this.scene3d.exploded) {
+      this.scene3d.setExploded(false);
+      const btnExplode = document.getElementById('btn-explode');
+      if (btnExplode) btnExplode.classList.remove('active');
+    }
+    this.scene3d.setFloorFilter('ALL');
+    document.querySelectorAll('.fl-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.floor === 'ALL');
+    });
+    this.scene3d.resetOverview(true);
+    this._showMapToast('🏠 已恢复默认全景视角');
+  }
+
   // ==================== ONE-THUMB "WHERE AM I?" QUICK LOCATOR MODAL ====================
 
   openQuickLocator() {
     this.el.locatorModal.classList.remove('hidden');
+    if (this.el.locDirectInput) {
+      this.el.locDirectInput.value = '';
+    }
+    if (this.el.locDirectSuggest) {
+      this.el.locDirectSuggest.classList.add('hidden');
+    }
     this._selectLocatorCategory(this.locatorState.cat || 'kana_katakana');
   }
 
   closeQuickLocator() {
     this.el.locatorModal.classList.add('hidden');
+    if (this.el.locDirectSuggest) {
+      this.el.locDirectSuggest.classList.add('hidden');
+    }
   }
 
   _selectLocatorCategory(cat) {
@@ -3118,13 +3283,11 @@ class C109App {
       const b = item.block;
       const h = HALL_BY_ID[b.hallId];
       this.el.locSpaceControls.classList.remove('hidden');
-      this.el.locSpaceSlider.min = b.minSpace;
-      this.el.locSpaceSlider.max = b.maxSpace;
       const mid = Math.round((b.minSpace + b.maxSpace) / 2);
       this.locatorState.spaceNum = mid;
-      this.el.locSpaceSlider.value = mid;
       this.el.locPickedBadge.textContent = `1F · ${h.name}`;
       this.el.locPickedBadge.style.background = h.color;
+      this._buildLocatorWheels(b.minSpace, b.maxSpace, mid, this.locatorState.ab);
       this._refreshLocatorPickedText();
     } else if (item.kind === 'corporate') {
       const c = item.corp;
@@ -3144,13 +3307,118 @@ class C109App {
     }
   }
 
+  _buildLocatorWheels(minSpace, maxSpace, initialNum, initialAb) {
+    const ITEM_H = 38;
+    const numDrum = this.el.locWheelNum;
+    const abDrum = this.el.locWheelAb;
+    if (!numDrum || !abDrum) return;
+
+    const abOpts = [
+      { val: 'a', label: 'a 侧' },
+      { val: 'b', label: 'b 侧' },
+      { val: 'ab', label: 'ab 双摊' },
+      { val: '', label: '中间/不限' },
+    ];
+    this._wheelMeta = { minSpace, maxSpace, abOpts, itemH: ITEM_H };
+
+    this._wheelSyncing = true;
+    numDrum.innerHTML = '';
+    const topSp1 = document.createElement('div');
+    topSp1.className = 'wheel-spacer';
+    numDrum.appendChild(topSp1);
+    for (let n = minSpace; n <= maxSpace; n++) {
+      const div = document.createElement('div');
+      div.className = `wheel-item ${n === initialNum ? 'active' : ''}`;
+      div.dataset.val = String(n);
+      div.textContent = String(n).padStart(2, '0');
+      const idx = n - minSpace;
+      div.addEventListener('click', () => {
+        numDrum.scrollTo({ top: idx * ITEM_H, behavior: 'smooth' });
+        this._setLocatorSpaceNum(n);
+      });
+      numDrum.appendChild(div);
+    }
+    const botSp1 = document.createElement('div');
+    botSp1.className = 'wheel-spacer';
+    numDrum.appendChild(botSp1);
+
+    abDrum.innerHTML = '';
+    const topSp2 = document.createElement('div');
+    topSp2.className = 'wheel-spacer';
+    abDrum.appendChild(topSp2);
+    abOpts.forEach((opt, idx) => {
+      const div = document.createElement('div');
+      div.className = `wheel-item ${opt.val === initialAb ? 'active' : ''}`;
+      div.dataset.val = opt.val;
+      div.textContent = opt.label;
+      div.addEventListener('click', () => {
+        abDrum.scrollTo({ top: idx * ITEM_H, behavior: 'smooth' });
+        this._setLocatorAb(opt.val);
+      });
+      abDrum.appendChild(div);
+    });
+    const botSp2 = document.createElement('div');
+    botSp2.className = 'wheel-spacer';
+    abDrum.appendChild(botSp2);
+
+    const numIdx = Math.max(0, Math.min(maxSpace - minSpace, initialNum - minSpace));
+    const abIdx = Math.max(0, abOpts.findIndex((o) => o.val === initialAb));
+    requestAnimationFrame(() => {
+      numDrum.scrollTop = numIdx * ITEM_H;
+      abDrum.scrollTop = abIdx * ITEM_H;
+      setTimeout(() => {
+        this._wheelSyncing = false;
+      }, 60);
+    });
+  }
+
+  _onNumWheelScroll() {
+    if (!this._wheelMeta || !this.el.locWheelNum) return;
+    const { minSpace, maxSpace, itemH } = this._wheelMeta;
+    const idx = Math.max(0, Math.min(maxSpace - minSpace, Math.round(this.el.locWheelNum.scrollTop / itemH)));
+    const nextVal = minSpace + idx;
+    if (nextVal !== this.locatorState.spaceNum) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(5); } catch {}
+      }
+      this._setLocatorSpaceNum(nextVal);
+    }
+  }
+
+  _onAbWheelScroll() {
+    if (!this._wheelMeta || !this.el.locWheelAb) return;
+    const { abOpts, itemH } = this._wheelMeta;
+    const idx = Math.max(0, Math.min(abOpts.length - 1, Math.round(this.el.locWheelAb.scrollTop / itemH)));
+    const nextAb = abOpts[idx].val;
+    if (nextAb !== this.locatorState.ab) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(5); } catch {}
+      }
+      this._setLocatorAb(nextAb);
+    }
+  }
+
   _setLocatorSpaceNum(val) {
     const item = this.locatorState.picked;
     if (!item || item.kind !== 'circle') return;
     const b = item.block;
     const clamped = Math.max(b.minSpace, Math.min(b.maxSpace, Math.round(val)));
     this.locatorState.spaceNum = clamped;
-    this.el.locSpaceSlider.value = clamped;
+    if (this.el.locWheelNum) {
+      this.el.locWheelNum.querySelectorAll('.wheel-item').forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.val) === clamped);
+      });
+    }
+    this._refreshLocatorPickedText();
+  }
+
+  _setLocatorAb(abVal) {
+    this.locatorState.ab = abVal;
+    if (this.el.locWheelAb) {
+      this.el.locWheelAb.querySelectorAll('.wheel-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.val === abVal);
+      });
+    }
     this._refreshLocatorPickedText();
   }
 
@@ -3160,7 +3428,6 @@ class C109App {
     const b = item.block;
     const h = HALL_BY_ID[b.hallId];
     const numStr = String(this.locatorState.spaceNum).padStart(2, '0');
-    this.el.locNumDisplay.textContent = `${numStr}${this.locatorState.ab}`;
     this.el.locPickedTitle.textContent = `${h.name} · ${b.code}-${numStr}${this.locatorState.ab}`;
     this.el.locPickedSub.textContent = `${h.jpName} · ${b.kind === 'wall' ? '壁摊位' : '岛摊位'} (${b.minSpace}–${b.maxSpace})`;
   }
@@ -3203,7 +3470,9 @@ class C109App {
     }
 
     this.closeQuickLocator();
+    this.el.sidebar.classList.remove('open');
     this._setUserPoint(x, z, floor, label, nodeId, 'manual', hallId);
+    this._ensureFloorVisible(floor);
 
     if (this.activeTarget) {
       const wasFpv = this.fpvState.active;
@@ -3232,8 +3501,9 @@ class C109App {
       this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
     } else {
       this._ensureFloorVisible(floor);
-      this.scene3d.focusPoint(x, z, floor, 68);
+      this.scene3d.focusPoint(x, z, floor, 58);
     }
+    this._showMapToast(`📍 当前位置已锁定：${label} (${floor})`);
   }
 
   // ==================== INDOOR INERTIAL NAVIGATION (PDR: STEP + COMPASS) ====================
@@ -3388,11 +3658,8 @@ class C109App {
       this.el.pdrBadge.textContent = ev.hasMotionSensor ? '传感器实时' : '罗盘实时';
     }
 
-    this.scene3d.setUserPosition({
-      ...this.userPos,
-      heading: ev.sceneHeadingRad,
-      visible: !this.fpvState.active,
-    });
+    this._passiveHeadingDeg = ev.compassDeg;
+    this.scene3d.setUserHeading(ev.sceneHeadingRad);
 
     if (this.fpvState.active && (this.fpvState.freeRoam || this.fpvState.pdrDriven || this.el.pdrLinkFpv.checked)) {
       const pitch = this.fpvState.sensorPitchEnabled && ev.hasPitchSensor ? ev.pitchRad : -0.06;

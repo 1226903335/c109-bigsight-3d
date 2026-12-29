@@ -2226,55 +2226,144 @@ export class BigSightScene3D {
   }
 
   /**
-   * Build live user GPS / Simulated Location beacon (pulsing orb + accuracy ring + compass cone)
+   * Build live user GPS / Simulated Location beacon with Google/Apple Maps style directional heading beam & arrow
    */
+  _makeHeadingBeamTexture() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+    const maxR = size / 2 - 2;
+
+    // 70-degree directional cone pointing toward +X (0 rad in canvas coordinates)
+    const halfArc = (35 * Math.PI) / 180;
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
+    grad.addColorStop(0.0, 'rgba(37, 99, 235, 0.92)');
+    grad.addColorStop(0.32, 'rgba(56, 189, 248, 0.72)');
+    grad.addColorStop(0.70, 'rgba(56, 189, 248, 0.28)');
+    grad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, maxR, -halfArc, halfArc);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Subtle crisp bright center ray line
+    const rayGrad = ctx.createLinearGradient(cx + 12, cy, cx + maxR * 0.92, cy);
+    rayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    rayGrad.addColorStop(0.45, 'rgba(186, 230, 253, 0.65)');
+    rayGrad.addColorStop(1, 'rgba(186, 230, 253, 0.0)');
+    ctx.strokeStyle = rayGrad;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + 14, cy);
+    ctx.lineTo(cx + maxR * 0.88, cy);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   _buildUserMarker() {
+    // Vertical anchor stem connecting ground coordinate to elevated beacon (clears 5.2m tall 4F corporate booths!)
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.85, 6.2, 12),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72 })
+    );
+    stem.position.y = 3.1;
+    this.userGroup.add(stem);
+
     const coreMat = new THREE.MeshStandardMaterial({
       color: '#2563eb',
       emissive: '#3b82f6',
-      emissiveIntensity: 0.8,
+      emissiveIntensity: 0.85,
       roughness: 0.2,
     });
-    this.userOrb = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 20), coreMat);
-    this.userOrb.position.y = 3.6;
+    this.userOrb = new THREE.Mesh(new THREE.SphereGeometry(3.5, 20, 20), coreMat);
+    this.userOrb.position.y = 6.8;
     this.userGroup.add(this.userOrb);
 
-    // White halo ring
+    // White halo ring (elevated to y=5.65 so it sits cleanly above BOTH 1F tables & 5.2m 4F corporate pavilions!)
     const halo = new THREE.Mesh(
-      new THREE.RingGeometry(3.5, 5.2, 32),
+      new THREE.RingGeometry(3.9, 5.7, 32),
       new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })
     );
     halo.rotation.x = -Math.PI / 2;
-    halo.position.y = 0.6;
+    halo.position.y = 5.65;
     this.userGroup.add(halo);
 
     // Pulsing outer ring
     this.userPulse = new THREE.Mesh(
-      new THREE.RingGeometry(5.5, 7.5, 32),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.RingGeometry(5.9, 8.2, 32),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.74, depthWrite: false, side: THREE.DoubleSide })
     );
     this.userPulse.rotation.x = -Math.PI / 2;
-    this.userPulse.position.y = 0.55;
+    this.userPulse.position.y = 5.6;
     this.userGroup.add(this.userPulse);
 
     // Accuracy circle
     this.userAccCircle = new THREE.Mesh(
       new THREE.CircleGeometry(1, 36),
-      new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })
     );
     this.userAccCircle.rotation.x = -Math.PI / 2;
-    this.userAccCircle.position.y = 0.45;
+    this.userAccCircle.position.y = 0.55;
     this.userGroup.add(this.userAccCircle);
 
-    // Compass heading view-cone
-    const coneGeo = new THREE.CircleGeometry(16, 20, -Math.PI / 6, Math.PI / 3);
-    this.userHeadingCone = new THREE.Mesh(
-      coneGeo,
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
+    // Compass heading group (elevated to y=5.75 above all booths; rotated cleanly around Y by -heading, pointing along local +X)
+    this.userHeadingGroup = new THREE.Group();
+    this.userHeadingGroup.position.y = 5.75;
+
+    // 1. Soft gradient view-cone fan (radius 29m, clearly visible even zoomed out!)
+    const beamTex = this._makeHeadingBeamTexture();
+    const beamMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(58, 58),
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
     );
-    this.userHeadingCone.rotation.x = -Math.PI / 2;
-    this.userHeadingCone.position.y = 0.65;
-    this.userGroup.add(this.userHeadingCone);
+    beamMesh.rotation.x = -Math.PI / 2;
+    beamMesh.renderOrder = 22;
+    this.userHeadingGroup.add(beamMesh);
+
+    // 2. Crisp white-rimmed 3D directional pointer chevron right in front of the blue dot (+X)
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(12.6, 0);
+    arrowShape.lineTo(5.8, 4.6);
+    arrowShape.lineTo(7.6, 0);
+    arrowShape.lineTo(5.8, -4.6);
+    arrowShape.closePath();
+
+    const arrowOuter = new THREE.Mesh(
+      new THREE.ShapeGeometry(arrowShape),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, depthWrite: false })
+    );
+    arrowOuter.rotation.x = -Math.PI / 2;
+    arrowOuter.position.y = 0.35;
+    arrowOuter.scale.set(1.12, 1.18, 1);
+    arrowOuter.renderOrder = 23;
+    this.userHeadingGroup.add(arrowOuter);
+
+    const arrowInner = new THREE.Mesh(
+      new THREE.ShapeGeometry(arrowShape),
+      new THREE.MeshBasicMaterial({ color: '#0ea5e9', side: THREE.DoubleSide, depthWrite: false })
+    );
+    arrowInner.rotation.x = -Math.PI / 2;
+    arrowInner.position.y = 0.48;
+    arrowInner.renderOrder = 24;
+    this.userHeadingGroup.add(arrowInner);
+
+    this.userHeadingCone = this.userHeadingGroup;
+    this.userGroup.add(this.userHeadingGroup);
 
     this.userLabel = this._makeLabelSprite(
       ['我的位置', '2F'],
@@ -2282,8 +2371,9 @@ export class BigSightScene3D {
       24,
       9.5
     );
-    this.userLabel.position.set(0, 14, 0);
+    this.userLabel.position.set(0, 16.8, 0);
     this.userGroup.add(this.userLabel);
+    this._lastUserLabelKey = '';
 
     this.userGroup.visible = false;
   }
@@ -2367,6 +2457,17 @@ export class BigSightScene3D {
   }
 
   /**
+   * Zero-allocation fast heading rotation update (safe for 60Hz compass ticks!)
+   */
+  setUserHeading(headingRad) {
+    if (headingRad === null || !Number.isFinite(headingRad)) return;
+    this.userState.heading = headingRad;
+    if (this.userHeadingGroup) {
+      this.userHeadingGroup.rotation.y = -headingRad;
+    }
+  }
+
+  /**
    * Update live user marker position & exact location badge
    */
   setUserPosition({ x, z, floor = '2F', label = '我的位置', accuracy = 8, heading = null, visible = true }) {
@@ -2384,24 +2485,30 @@ export class BigSightScene3D {
     const y = this._getCurrentFloorY(floor);
     this.userGroup.position.set(x, y, z);
     this.userAccCircle.scale.set(this.userState.accuracy, this.userState.accuracy, 1);
-    this.userHeadingCone.rotation.z = -this.userState.heading;
+    if (this.userHeadingGroup) {
+      this.userHeadingGroup.rotation.y = -this.userState.heading;
+    }
 
-    // Refresh exact start location & floor tag on badge
+    // Refresh exact start location & floor tag on badge ONLY when text changes (avoids 60Hz texture churn!)
     const shortLabel = this.userState.label.length > 16
       ? `${this.userState.label.slice(0, 15)}…`
       : this.userState.label;
-    const tex = this._makeTextTexture([`起点 · ${shortLabel}`, floor], {
-      bg: 'rgba(37, 99, 235, 0.95)',
-      border: '#bfdbfe',
-      fontSize: 26,
-      subFontSize: 19,
-      width: 400,
-      height: 112,
-    });
-    if (this.userLabel.material.map) this.userLabel.material.map.dispose();
-    this.userLabel.material.map = tex;
-    this.userLabel.material.needsUpdate = true;
-    this.userLabel.scale.set(28, 7.8, 1);
+    const labelKey = `${shortLabel}|${floor}`;
+    if (labelKey !== this._lastUserLabelKey) {
+      this._lastUserLabelKey = labelKey;
+      const tex = this._makeTextTexture([`起点 · ${shortLabel}`, floor], {
+        bg: 'rgba(37, 99, 235, 0.95)',
+        border: '#bfdbfe',
+        fontSize: 26,
+        subFontSize: 19,
+        width: 400,
+        height: 112,
+      });
+      if (this.userLabel.material.map) this.userLabel.material.map.dispose();
+      this.userLabel.material.map = tex;
+      this.userLabel.material.needsUpdate = true;
+      this.userLabel.scale.set(28, 7.8, 1);
+    }
 
     if (this.userState.followCamera && visible) {
       this.controls.target.lerp(new THREE.Vector3(x, y + 3, z), 0.16);
