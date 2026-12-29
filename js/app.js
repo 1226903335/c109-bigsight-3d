@@ -919,13 +919,13 @@ class C109App {
       this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
       this.el.startSuggest.classList.add('hidden');
       this.el.sidebar.classList.remove('open');
-      this._ensureFloorVisible(target.floor);
       if (this.activeTarget) {
         this.navigateToTarget(this.activeTarget);
       } else {
-        this.scene3d.focusPoint(target.x, target.z, target.floor, 58);
+        this._syncFloorViewForUserPos(this.userPos.floor);
+        this.scene3d.focusPoint(target.x, target.z, this.userPos.floor, 58);
       }
-      this._showMapToast(`📍 当前位置已直达：${target.label} (${target.floor})`);
+      this._showMapToast(`📍 当前位置已直达：${target.label} (${this.userPos.floor})`);
     };
     const applyStartInput = () => {
       const target = this.resolveQueryToTarget(this.el.navStartInput.value);
@@ -979,15 +979,35 @@ class C109App {
       }
       if (picked) {
         this.el.sidebar.classList.remove('open');
-        this._ensureFloorVisible(picked.floor);
-        if (this.activeTarget) this.navigateToTarget(this.activeTarget);
-        else this.scene3d.focusPoint(picked.x, picked.z, picked.floor, 58);
-        this._showMapToast(`📍 当前位置已直达：${picked.name} (${picked.floor})`);
+        if (this.activeTarget) {
+          this.navigateToTarget(this.activeTarget);
+        } else {
+          this._syncFloorViewForUserPos(this.userPos.floor);
+          this.scene3d.focusPoint(picked.x, picked.z, this.userPos.floor, 58);
+        }
+        this._showMapToast(`📍 当前位置已直达：${picked.name} (${this.userPos.floor})`);
       }
     });
 
     // Destination Navigation Trigger + Autocomplete
     document.getElementById('btn-go-route').addEventListener('click', () => {
+      // If user edited Start input directly without clicking "定位", sync Start & its floor first!
+      const rawStart = (this.el.navStartInput.value || '').trim();
+      if (rawStart && rawStart !== (this.userPos.label || '').trim()) {
+        const startResolved = this.resolveQueryToTarget(rawStart);
+        if (startResolved) {
+          this._setUserPoint(
+            startResolved.x,
+            startResolved.z,
+            startResolved.floor,
+            startResolved.label,
+            startResolved.nodeId || null,
+            'manual',
+            startResolved.hallId || null
+          );
+          this.el.startSuggest.classList.add('hidden');
+        }
+      }
       const target = this.resolveQueryToTarget(this.el.navEndInput.value);
       this.el.endSuggest.classList.add('hidden');
       if (target) {
@@ -1101,7 +1121,6 @@ class C109App {
       this.closeQuickLocator();
       this.el.sidebar.classList.remove('open');
       this._setUserPoint(target.x, target.z, target.floor, target.label, target.nodeId || null, 'manual', target.hallId || null);
-      this._ensureFloorVisible(target.floor);
       if (this.activeTarget) {
         const wasFpv = this.fpvState.active;
         const wasPdrDriven = this.fpvState.pdrDriven;
@@ -1115,19 +1134,20 @@ class C109App {
         this.scene3d.updateFPVPose({
           x: target.x,
           z: target.z,
-          floor: target.floor,
+          floor: this.userPos.floor,
           heading: this.pdr.getSceneHeadingRad(),
           pitch,
           instant: true,
         });
-        this._syncFPVFloorPills(target.floor);
+        this._syncFPVFloorPills(this.userPos.floor);
         this._refreshLiveFPVBanner();
-        this._drawFPVMiniMap({ x: target.x, z: target.z, floor: target.floor });
+        this._drawFPVMiniMap({ x: target.x, z: target.z, floor: this.userPos.floor });
         this._showFPVToast(`✅ 实景位置已直达：${target.label}`);
       } else {
-        this.scene3d.focusPoint(target.x, target.z, target.floor, 58);
+        this._syncFloorViewForUserPos(this.userPos.floor);
+        this.scene3d.focusPoint(target.x, target.z, this.userPos.floor, 58);
       }
-      this._showMapToast(`📍 当前位置已直达：${target.label} (${target.floor})`);
+      this._showMapToast(`📍 当前位置已直达：${target.label} (${this.userPos.floor})`);
     };
     document.getElementById('btn-loc-direct-go').addEventListener('click', () => applyLocDirect());
     this.el.locDirectInput.addEventListener('keydown', (e) => {
@@ -1244,8 +1264,15 @@ class C109App {
       if (!this.inspectedItem) return;
       const t = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
       this._setUserPoint(t.x, t.z, t.floor, t.label, t.nodeId, 'manual', t.hallId);
-      this._switchTab('nav');
-      if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+      this.el.inspector.classList.add('hidden');
+      this.el.sidebar.classList.remove('open');
+      if (this.activeTarget) {
+        this.navigateToTarget(this.activeTarget);
+      } else {
+        this._syncFloorViewForUserPos(this.userPos.floor);
+        this.scene3d.focusPoint(t.x, t.z, this.userPos.floor, 58);
+      }
+      this._showMapToast(`📍 当前位置已设为：${t.label} (${this.userPos.floor})`);
     });
 
     document.getElementById('btn-insp-save').addEventListener('click', () => {
@@ -1638,7 +1665,7 @@ class C109App {
       const lon = parseFloat(gpsMatch[2]);
       if (lat > 35.5 && lat < 35.8 && lon > 139.6 && lon < 139.95) {
         const pt = latLonToScene(lat, lon);
-        const fl = this.userPos?.floor || '2F';
+        const fl = this._inferFloorAtPosition(pt.x, pt.z, this.userPos?.floor || '2F');
         const hall = detectHallAtPosition(pt.x, pt.z, fl);
         return {
           kind: 'coords',
@@ -1924,6 +1951,33 @@ class C109App {
       service: '#4f46e5',
       facility: '#7c3aed',
     };
+    for (const h of HALLS) {
+      if (h.status !== 'active') continue;
+      if (
+        h.name.toLowerCase().includes(qLower) ||
+        h.jpName.toLowerCase().includes(qLower) ||
+        h.blockRange.toLowerCase().includes(qLower)
+      ) {
+        items.push({
+          title: `${h.name} (${h.jpName})`,
+          sub: `${h.floor} · ${h.blockRange}`,
+          tag: h.floor,
+          color: h.color,
+          resolved: {
+            kind: 'hall',
+            hall: h,
+            x: h.x,
+            z: h.z,
+            floor: h.floor,
+            hallId: h.id,
+            nodeId: h.entryNode,
+            label: `${h.name} (${h.floor})`,
+            subtitle: `${h.jpName} · ${h.floor}`,
+          },
+        });
+      }
+    }
+
     for (const lm of LANDMARKS) {
       if (
         lm.name.toLowerCase().includes(qLower) ||
@@ -2724,22 +2778,24 @@ class C109App {
           return;
         }
 
-        const hall = detectHallAtPosition(pt.x, pt.z, this.userPos.floor);
+        const inferredFloor = this._inferFloorAtPosition(pt.x, pt.z, this.userPos.floor);
+        const hall = detectHallAtPosition(pt.x, pt.z, inferredFloor);
         this.userPos = {
           x: pt.x,
           z: pt.z,
-          floor: this.userPos.floor,
-          hallId: hall?.id,
-          label: hall ? `GPS · ${hall.name}内` : `GPS实时位置 (${this.userPos.floor})`,
+          floor: inferredFloor,
+          hallId: hall?.id || null,
+          label: hall ? `GPS · ${hall.name}内` : `GPS实时位置 (${inferredFloor})`,
           source: 'gps',
           accuracy: accuracy || 10,
         };
+        this._syncUserFloorUI(inferredFloor);
         this.el.navStartInput.value = this.userPos.label;
         this.el.navStartSelect.value = '__CURRENT__';
         this.scene3d.setUserPosition({ ...this.userPos, visible: true });
         this._flashGpsStatus(
           'live',
-          `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name}` : '东京Big Sight 会场内'}`
+          `实时GPS追踪中 · 精度 ±${Math.round(accuracy || 10)}m · ${hall ? `位于 ${hall.name} (${inferredFloor})` : `东京Big Sight (${inferredFloor})`}`
         );
         if (this.activeTarget) {
           this.navigateToTarget(this.activeTarget, false);
@@ -2881,6 +2937,33 @@ class C109App {
       }
     }
 
+    for (const h of HALLS) {
+      if (h.status !== 'active') continue;
+      if (
+        h.name.toLowerCase().includes(qLower) ||
+        h.jpName.toLowerCase().includes(qLower) ||
+        h.blockRange.toLowerCase().includes(qLower)
+      ) {
+        items.push({
+          title: `${h.name} (${h.jpName})`,
+          sub: `${h.floor} · ${h.blockRange}`,
+          tag: h.floor,
+          color: h.color,
+          resolved: {
+            kind: 'hall',
+            hall: h,
+            x: h.x,
+            z: h.z,
+            floor: h.floor,
+            hallId: h.id,
+            nodeId: h.entryNode,
+            label: `${h.name} (${h.floor})`,
+            subtitle: `${h.jpName} · ${h.floor}`,
+          },
+        });
+      }
+    }
+
     for (const lm of LANDMARKS) {
       if (
         lm.name.toLowerCase().includes(qLower) ||
@@ -2944,18 +3027,21 @@ class C109App {
     this.el.pickBanner.classList.add('hidden');
   }
 
-  _handleManualMapPick({ x, z, floor, booth = null, circle = null, landmark = null, hallId = null }) {
+  _handleManualMapPick({ x, z, floor, booth = null, circle = null, landmark = null, hallId = null, inferredFromGround = false }) {
     this._stopPickLocationMode();
     let label = '';
     let resolvedHallId = hallId;
     let resolvedNodeId = null;
+    let resolvedFloor = floor;
 
     if (circle) {
       resolvedHallId = circle.hallId;
+      resolvedFloor = circle.floor || '1F';
       label = `${circle.fullCode} (${circle.displayName})`;
     } else if (booth) {
       const h = HALL_BY_ID[booth.hallId];
       resolvedHallId = booth.hallId;
+      resolvedFloor = booth.floor || h?.floor || '1F';
       if (booth.boothType === 'corporate') {
         label = `${h.name} No.${booth.code} ${booth.name}`;
       } else {
@@ -2968,48 +3054,117 @@ class C109App {
       }
     } else if (landmark) {
       label = landmark.name;
+      resolvedFloor = landmark.floor || '2F';
       resolvedNodeId = landmark.nodeId;
     } else {
-      const hall = hallId ? HALL_BY_ID[hallId] : detectHallAtPosition(x, z, floor);
-      resolvedHallId = hall?.id || null;
+      if (inferredFromGround) {
+        resolvedFloor = this._inferFloorAtPosition(x, z, floor);
+      }
+      const hall = hallId ? HALL_BY_ID[hallId] : detectHallAtPosition(x, z, resolvedFloor);
+      if (hall) {
+        resolvedHallId = hall.id;
+        resolvedFloor = hall.floor;
+      } else {
+        resolvedHallId = null;
+      }
       const geo = sceneToLatLon(x, z);
       label = hall
-        ? `${hall.name} 精准选点 (${floor})`
+        ? `${hall.name} 精准选点 (${resolvedFloor})`
         : `地图选点 (${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`;
     }
 
-    this._setUserPoint(x, z, floor, label, resolvedNodeId, 'manual', resolvedHallId);
-    if (this.activeTarget) this.navigateToTarget(this.activeTarget);
+    this._setUserPoint(x, z, resolvedFloor, label, resolvedNodeId, 'manual', resolvedHallId);
+    if (this.activeTarget) {
+      this.navigateToTarget(this.activeTarget);
+    } else {
+      this._syncFloorViewForUserPos(this.userPos.floor);
+    }
+    this._showMapToast(`📍 当前位置已设为：${label} (${this.userPos.floor})`);
   }
 
-  _setUserFloor(floor) {
-    this.userPos.floor = floor;
-    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.ufloor === floor);
-    });
+  _inferFloorAtPosition(x, z, preferredFloor = null) {
+    // 1. Check active halls containing (x, z)
+    const containing = HALLS.filter(
+      (h) => h.status === 'active' && Math.abs(x - h.x) <= h.w / 2 && Math.abs(z - h.z) <= h.d / 2
+    );
+    if (containing.length === 1) {
+      // Unambiguous single-floor hall (e.g. East 1/2/3/7/8 are strictly 1F!)
+      return containing[0].floor;
+    }
+    if (containing.length > 1) {
+      // Stacked West (1/2 on 1F + 3/4 on 4F) or South (1/2 on 1F + 3/4 on 4F)
+      const prefMatch = containing.find((h) => h.floor === preferredFloor);
+      return prefMatch ? prefMatch.floor : containing[0].floor;
+    }
+    // 2. Unambiguous 2F public plazas, Conference Tower, North Concourse, East Galleria & South 2F skybridge
+    if (
+      (x >= -80 && x <= 575 && z >= -95 && z <= 18) ||
+      (x >= -108 && x <= -52 && z >= 145 && z <= 265)
+    ) {
+      return '2F';
+    }
+    // 3. Unambiguous 1F Rinkai station / eplus AM tent / West-East crosswalk road level
+    if (z < -105 || (x >= 115 && x <= 235 && z >= 18 && z <= 125)) {
+      return '1F';
+    }
+    return preferredFloor || this.userPos?.floor || '2F';
+  }
+
+  _syncUserFloorUI(floor) {
+    if (!floor) return;
+    if (this.el.userFloorPills) {
+      this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ufloor === floor);
+      });
+    }
     document.querySelectorAll('.pick-fl-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.pfloor === floor);
     });
-    this.el.pickFloorLbl.textContent = floor;
-    this.scene3d.setUserPosition({ ...this.userPos, visible: true });
+    if (this.el.pickFloorLbl) {
+      this.el.pickFloorLbl.textContent = floor;
+    }
+    this._syncFPVFloorPills(floor);
+  }
+
+  _syncFloorViewForUserPos(floor) {
+    if (!floor) return;
+    // Keep ALL floors visible if a multi-floor navigation route is active; otherwise snap 3D view directly to user's floor!
+    if (this.activeRoute && this.activeRoute.floorChanges > 0) {
+      this._setFloorView('ALL');
+    } else {
+      this._setFloorView(floor);
+    }
+  }
+
+  _setUserFloor(floor) {
+    if (!floor || !FLOOR_Y.hasOwnProperty(floor)) return;
+    const hall = detectHallAtPosition(this.userPos.x, this.userPos.z, floor);
+    this.userPos.floor = floor;
+    this.userPos.hallId = hall?.id || null;
+    this._syncUserFloorUI(floor);
+    this._setFloorView(floor);
+    this.scene3d.setUserPosition({ ...this.userPos, visible: !this.fpvState.active });
     if (this.activeTarget) this.navigateToTarget(this.activeTarget, false);
+    this._showMapToast(`↕️ 当前楼层已切换为 ${floor}${hall ? ` · ${hall.name}` : ''}`);
   }
 
   _setUserPoint(x, z, floor, label, nodeId = null, source = 'manual', hallId = null) {
     this._stopWalkSimulation();
-    this.userPos = { x, z, floor, label, nodeId, source, hallId, accuracy: 5 };
+    const resolvedFloor =
+      floor ||
+      (hallId && HALL_BY_ID[hallId]?.floor) ||
+      this._inferFloorAtPosition(x, z, this.userPos?.floor);
+    this.userPos = { x, z, floor: resolvedFloor, label, nodeId, source, hallId, accuracy: 5 };
     this.pdr.resetDrift();
     this._refreshPDRStatsUI();
-    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.ufloor === floor);
-    });
+    this._syncUserFloorUI(resolvedFloor);
     this.el.navStartInput.value = label;
     if (source === 'manual') this.el.navStartSelect.value = '__CURRENT__';
-    this.scene3d.setUserPosition({ x, z, floor, label, accuracy: 5, visible: true });
+    this.scene3d.setUserPosition({ x, z, floor: resolvedFloor, label, accuracy: 5, visible: !this.fpvState.active });
     const geo = sceneToLatLon(x, z);
     this._flashGpsStatus(
       'sim',
-      `起点已精准锁定：${label} (${floor} · ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`
+      `起点已精准锁定：${label} (${resolvedFloor} · ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)})`
     );
   }
 
@@ -3069,15 +3224,17 @@ class C109App {
     // On iOS 13+, tapping "我在这" also unlocks live compass heading inside a direct click gesture!
     this._startPassiveCompass(true);
     const u = this.userPos;
+    const fl = u.floor || this._inferFloorAtPosition(u.x, u.z, '2F');
     this.el.sidebar.classList.remove('open');
-    this._ensureFloorVisible(u.floor || '2F');
-    this.scene3d.setUserPosition({ ...u, visible: true });
-    this.scene3d.focusPoint(u.x, u.z, u.floor || '2F', 58);
+    this._syncUserFloorUI(fl);
+    this._syncFloorViewForUserPos(fl);
+    this.scene3d.setUserPosition({ ...u, floor: fl, visible: true });
+    this.scene3d.focusPoint(u.x, u.z, fl, 58);
     const liveDeg = this.pdr.active ? this.pdr.getEffectiveHeadingDeg() : this._passiveHeadingDeg;
     const dirTxt = liveDeg !== null && Number.isFinite(liveDeg)
       ? ` · 朝向 ${Math.round(liveDeg)}° ${this._degToCardinal(liveDeg)}`
       : '';
-    this._showMapToast(`📍 当前位置：${u.label || '已定位'} (${u.floor || '2F'}${dirTxt})`);
+    this._showMapToast(`📍 当前位置：${u.label || '已定位'} (${fl}${dirTxt})`);
   }
 
   _resetDefaultView() {
@@ -3472,7 +3629,6 @@ class C109App {
     this.closeQuickLocator();
     this.el.sidebar.classList.remove('open');
     this._setUserPoint(x, z, floor, label, nodeId, 'manual', hallId);
-    this._ensureFloorVisible(floor);
 
     if (this.activeTarget) {
       const wasFpv = this.fpvState.active;
@@ -3487,23 +3643,23 @@ class C109App {
       this.scene3d.updateFPVPose({
         x,
         z,
-        floor,
+        floor: this.userPos.floor,
         heading: this.pdr.getSceneHeadingRad(),
         pitch,
         instant: true,
       });
-      this._syncFPVFloorPills(floor);
+      this._syncFPVFloorPills(this.userPos.floor);
       this._refreshLiveFPVBanner();
-      this._drawFPVMiniMap({ x, z, floor });
+      this._drawFPVMiniMap({ x, z, floor: this.userPos.floor });
       if (!this.el.fpvNearbySheet.classList.contains('hidden')) {
         this._renderFPVNearbySheet();
       }
       this._showFPVToast(`✅ 位置已校准：${label}（漂移已清零）`);
     } else {
-      this._ensureFloorVisible(floor);
-      this.scene3d.focusPoint(x, z, floor, 58);
+      this._syncFloorViewForUserPos(this.userPos.floor);
+      this.scene3d.focusPoint(x, z, this.userPos.floor, 58);
     }
-    this._showMapToast(`📍 当前位置已锁定：${label} (${floor})`);
+    this._showMapToast(`📍 当前位置已锁定：${label} (${this.userPos.floor})`);
   }
 
   // ==================== INDOOR INERTIAL NAVIGATION (PDR: STEP + COMPASS) ====================
@@ -3706,9 +3862,7 @@ class C109App {
       accuracy: ev.estimatedAccuracy,
     };
 
-    this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.ufloor === nFloor);
-    });
+    this._syncUserFloorUI(nFloor);
     this.el.navStartInput.value = label;
 
     this.scene3d.setUserPosition({
@@ -3877,6 +4031,11 @@ class C109App {
 
     this.el.routeBlockedBox.classList.add('hidden');
     this.activeRoute = route;
+    if (route.floorChanges > 0) {
+      this._setFloorView('ALL');
+    } else if (target.floor) {
+      this._setFloorView(target.floor);
+    }
     this.scene3d.renderRoute(route);
     this._renderCopilotBar();
     this.scene3d.showTargetPin({
@@ -4099,7 +4258,34 @@ class C109App {
     } else {
       let nearLm = null;
       let nearLmDist = Infinity;
-      for (const lm of LANDMARKS) {
+      for (const h of HALLS) {
+      if (h.status !== 'active') continue;
+      if (
+        h.name.toLowerCase().includes(qLower) ||
+        h.jpName.toLowerCase().includes(qLower) ||
+        h.blockRange.toLowerCase().includes(qLower)
+      ) {
+        items.push({
+          title: `${h.name} (${h.jpName})`,
+          sub: `${h.floor} · ${h.blockRange}`,
+          tag: h.floor,
+          color: h.color,
+          resolved: {
+            kind: 'hall',
+            hall: h,
+            x: h.x,
+            z: h.z,
+            floor: h.floor,
+            hallId: h.id,
+            nodeId: h.entryNode,
+            label: `${h.name} (${h.floor})`,
+            subtitle: `${h.jpName} · ${h.floor}`,
+          },
+        });
+      }
+    }
+
+    for (const lm of LANDMARKS) {
         const floorPen = lm.floor === floor ? 0 : 40;
         const d = Math.hypot(lm.x - x, lm.z - z) + floorPen;
         if (d < nearLmDist) {
@@ -4973,6 +5159,8 @@ class C109App {
 
       if (segIdx >= segs.length) {
         const endPt = this.activeRoute.points[this.activeRoute.points.length - 1];
+        this.userPos = { ...this.userPos, x: endPt.x, z: endPt.z, floor: endPt.floor };
+        this._syncUserFloorUI(endPt.floor);
         this.scene3d.setUserPosition({ x: endPt.x, z: endPt.z, floor: endPt.floor, accuracy: 5, visible: true });
         this._flashGpsStatus('live', `🏁 模拟导航已抵达：${endPt.label}`);
         this._stopWalkSimulation();
@@ -5795,9 +5983,7 @@ class C109App {
       };
       this.el.navStartInput.value = startLabel;
       if (this.el.navStartSelect) this.el.navStartSelect.value = '__CURRENT__';
-      this.el.userFloorPills.querySelectorAll('button').forEach((b) => {
-        b.classList.toggle('active', b.dataset.ufloor === this.userPos.floor);
-      });
+      this._syncUserFloorUI(this.userPos.floor);
       this.scene3d.setUserPosition({
         x: this.userPos.x,
         z: this.userPos.z,

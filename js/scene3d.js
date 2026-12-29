@@ -3398,12 +3398,15 @@ export class BigSightScene3D {
 
       if (this.pickLocationMode) {
         // First check if user clicked directly on a visible 3D circle, booth, landmark, or hall floor!
+        // Respect nearest raycast depth so tapping a 4F hall/booth never pierces down to a 1F circle underneath!
         const visibleMeshes = this.interactableMeshes.filter((m) => this._isObjectVisibleInTree(m));
         const objHits = this.raycaster.intersectObjects(visibleMeshes, false);
-        const circleHit = objHits.find((h) => h.object.userData.kind === 'circle');
-        const boothHit = objHits.find((h) => h.object.userData.kind === 'booth');
-        const lmHit = objHits.find((h) => h.object.userData.kind === 'landmark');
-        const hallHit = objHits.find((h) => h.object.userData.kind === 'hall' && HALL_BY_ID[h.object.userData.hallId]?.status === 'active');
+        const nearDist = objHits.length > 0 ? objHits[0].distance + 14 : Infinity;
+        const nearHits = objHits.filter((h) => h.distance <= nearDist);
+        const circleHit = nearHits.find((h) => h.object.userData.kind === 'circle');
+        const boothHit = nearHits.find((h) => h.object.userData.kind === 'booth');
+        const lmHit = nearHits.find((h) => h.object.userData.kind === 'landmark');
+        const hallHit = nearHits.find((h) => h.object.userData.kind === 'hall' && HALL_BY_ID[h.object.userData.hallId]?.status === 'active');
 
         if (circleHit && this.callbacks.onPickLocation) {
           const c = circleHit.object.userData.circle;
@@ -3449,12 +3452,18 @@ export class BigSightScene3D {
         }
 
         // Fallback: intersect current floor's ground plane (for concourses, walkways, plazas)
+        // When viewing ALL floors, let app.js infer unambiguous floor (e.g. East 1F / Plaza 2F) instead of clinging to old floor!
         const floor = this.floorFilter === 'ALL' ? this.userState.floor : this.floorFilter;
         const targetPlane = this.groundPickPlanes.find((p) => p.userData.floor === floor) || this.groundPickPlanes[0];
         const hits = this.raycaster.intersectObject(targetPlane);
         if (hits.length > 0 && this.callbacks.onPickLocation) {
           const pt = hits[0].point;
-          this.callbacks.onPickLocation({ x: pt.x, z: pt.z, floor });
+          this.callbacks.onPickLocation({
+            x: pt.x,
+            z: pt.z,
+            floor,
+            inferredFromGround: this.floorFilter === 'ALL',
+          });
         }
         return;
       }
