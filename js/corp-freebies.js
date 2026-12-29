@@ -70,10 +70,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '1151',
     tier: 'task',
-    preAction: '带指定标签发帖领围巾',
+    preAction: '认准无料口(勿排2h物贩)·15:30后仍有',
     summary: '《明日方舟：终末地》会场限定「暖暖围巾」',
     items: [
-      { item: '《明日方舟：终末地》会场限定「暖暖围巾（ポカポカマフラー）」', condition: '参加展位「ポカポカ企画」（12/29–30 10:30–16:40，12/31 10:30–15:40），带指定话题标签发帖即可领取（限量发完即止）', easy: false },
+      { item: '《明日方舟：终末地》会场限定「暖暖围巾（ポカポカマフラー）」', condition: '参加展位「ポカポカ企画」带指定标签发帖领；⚠️1日目实测物贩排2h，但无料配布口快且15:30后仍有人领到！', easy: false },
     ],
   },
   {
@@ -227,10 +227,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '1351',
     tier: 'easy',
-    preAction: '拥堵缓解后开始配布',
+    preAction: '🚨1日目11:29停列/13:06切·务必上午领!',
     summary: '莲之空免费3件套装（入学案内/PR卡/新绘漫画·购物袋装）',
     items: [
-      { item: '免费配布套装（106期入学案内・LoveLive!卡 PR 卡・千种みのり新绘漫画『da capo』，装入购物袋）', condition: '免费配布，会期每人限 1 套；待现场拥堵缓解后开始发放（开始与结束由官方 X 及现场公告，发完即止）', easy: true },
+      { item: '免费配布套装（106期入学案内・LoveLive!卡 PR 卡・千种みのり新绘漫画『da capo』，装入购物袋）', condition: '🚨1日目实测早场即开始配布、11:29准备会叫停排队、13:06官宣本日发完（16:25仅剩拍照）！务必上午开场优先领取并关注 @hasunosora_note', easy: true },
     ],
   },
   {
@@ -339,10 +339,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2121',
     tier: 'easy',
-    preAction: '不定期配布',
+    preAction: '1日目13:13第1波切·16:00第2波',
     summary: '秋田书店 大判特制购物袋',
     items: [
-      { item: '大判特制购物袋（特製ショッパー）', condition: '展位不定期免费配布（今年移至南 3 馆，发完即止）', easy: true },
+      { item: '大判特制购物袋（特製ショッパー）', condition: '分波免费配布（1日目实测第1波13:13切、15:45屋外整队16:00开第2波，关注 @CM_akitashoten）', easy: true },
     ],
   },
   {
@@ -358,10 +358,10 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2221',
     tier: 'easy',
-    preAction: '',
-    summary: '《学生会也有洞！》特制暖宝宝',
+    preAction: '⚠️1日目12:30切完',
+    summary: '《学生会也有洞！》特制暖宝宝 + 《王様のプロポーズ》A5卡',
     items: [
-      { item: '《学生会也有洞！》特制暖宝宝（特製ホッカイロ）', condition: '到展位即可领取（发完即止）', easy: true },
+      { item: '《学生会也有洞！》特制暖宝宝（特製ホッカイロ）+《王様のプロポーズ》A5卡', condition: '到展位直接领；⚠️1日目实测12:30暖宝宝发完、12:34 A5卡发完，想要需中午前赶到', easy: true },
     ],
   },
   {
@@ -437,12 +437,12 @@ const RAW_CORP_FREEBIES = [
   {
     code: '2411',
     tier: 'easy',
-    preAction: '关注X多领可可烟糖',
+    preAction: '关注X领烟糖 · ⚠️1日目11:40重贴',
     summary: '全38种纸巾 + 可可烟糖 + 可剥离贴纸',
     items: [
-      { item: '特制便携纸巾（全 38 种：主视觉 + 37 名成员随机）', condition: '展位随机直接配布（发完即止）', easy: true },
+      { item: '特制便携纸巾（全 38 种：主视觉 + 37 名成员随机）', condition: '展位随机直接配布（1日目当日全无料发完，刷 @hololivemahjong）', easy: true },
       { item: '《ホロじゃん》特制可可烟糖（ココアシガレット）', condition: '出示《ホロじゃん》官方 X 关注画面（发完即止）', easy: false },
-      { item: '《ホロじゃん えんじょい♡くらぶ》可剥离贴纸', condition: '展位免费配布（未见额外条件，发完即止）', easy: true },
+      { item: '《ホロじゃん えんじょい♡くらぶ》可剥离贴纸', condition: '展位壁面撕取（1日目11:40即撕空需暂停重贴，发完即止）', easy: true },
     ],
   },
   {
