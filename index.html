@@ -456,15 +456,30 @@
     </section>
   </aside>
 
-  <!-- Right Floating Floor Control + Compass + Legend -->
+  <!-- Floating Map Toast (1-Tap Location / View Reset Feedback) -->
+  <div id="map-toast" class="map-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Right Floating Floor Control + Compass + Quick Camera Actions -->
   <div class="right-hud">
     <!-- Live Compass showing True North -->
-    <div class="compass-widget glass" title="点击复位正视方向">
+    <div class="compass-widget glass" title="点击恢复默认全景视角">
       <div id="compass-dial" class="compass-dial">
         <span class="compass-n">N</span>
         <div class="compass-needle"></div>
       </div>
       <small>真北</small>
+    </div>
+
+    <!-- 1-Tap Show My Location & Reset Default View (Always visible on Mobile & Desktop!) -->
+    <div class="hud-quick-stack glass" role="group" aria-label="快捷视角与定位">
+      <button id="btn-focus-me" class="hud-q-btn accent" title="一键显示并聚焦我的当前位置">
+        <span>📍</span>
+        <small>我在这</small>
+      </button>
+      <button id="btn-reset-view-fab" class="hud-q-btn" title="一键恢复默认全景视角（重置楼层/展开）">
+        <span>🏠</span>
+        <small>默认视角</small>
+      </button>
     </div>
 
     <!-- Floor Isolation Switcher -->
@@ -563,7 +578,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v48</span>
+    <span style="opacity:0.65;font-weight:700">v49</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -647,9 +662,23 @@
       <div class="locator-header">
         <div>
           <h2>🎯 我在哪？单手速选定位盘</h2>
-          <p>抬头看一眼挂牌字符或摊位号，点选即可 2 秒锁定精准位置（免切日文键盘）</p>
+          <p>可直接输入摊位号/地标一键直达，或点选区段用滚轮快速选桌号</p>
         </div>
         <button id="btn-close-locator" class="close-x" title="关闭">✕</button>
+      </div>
+
+      <!-- 1-Tap Direct Input Bar for Current Location -->
+      <div class="loc-direct-bar">
+        <div class="loc-direct-input-row">
+          <input
+            id="loc-direct-input"
+            type="text"
+            autocomplete="off"
+            placeholder="🔍 输当前位置一键直达：如 1461、东7 Q-08ab、红大玉、eplus"
+          />
+          <button id="btn-loc-direct-go" class="btn-primary compact" type="button">直达</button>
+        </div>
+        <div id="loc-direct-suggest" class="nav-suggest hidden"></div>
       </div>
 
       <!-- 6 Visual Category Tabs matching Tokyo Big Sight C109 signage -->
@@ -665,7 +694,7 @@
       <!-- Dynamic Thumb-Friendly Block / Booth Grid -->
       <div id="loc-grid" class="loc-grid"></div>
 
-      <!-- Bottom Fine-Tune & Confirm Bar -->
+      <!-- Bottom Fine-Tune Wheel Picker & Confirm Bar -->
       <div id="loc-confirm-bar" class="loc-confirm-bar hidden">
         <div class="loc-picked-summary">
           <span id="loc-picked-badge" class="insp-badge">1F</span>
@@ -674,21 +703,17 @@
         </div>
 
         <div id="loc-space-controls" class="loc-space-controls">
-          <div class="loc-slider-row">
-            <span class="loc-num-pill">桌号 <strong id="loc-num-display">01</strong></span>
-            <button class="nudge-btn" data-nudge="-5">-5</button>
-            <button class="nudge-btn" data-nudge="-1">-1</button>
-            <input id="loc-space-slider" type="range" min="1" max="60" value="1" />
-            <button class="nudge-btn" data-nudge="1">+1</button>
-            <button class="nudge-btn" data-nudge="5">+5</button>
+          <div class="loc-wheel-labels">
+            <span>🎡 桌号滚轮（上下滑动 / 点击）</span>
+            <span>左右侧滚轮</span>
           </div>
-          <div class="loc-ab-row">
-            <span>左右侧：</span>
-            <div class="mini-pills" id="loc-ab-pills">
-              <button data-ab="a" class="active">a 侧</button>
-              <button data-ab="b">b 侧</button>
-              <button data-ab="">中间 / 不限</button>
-            </div>
+          <div class="loc-wheel-stage">
+            <div class="loc-wheel-highlight" aria-hidden="true"></div>
+            <div class="loc-wheel-fade top" aria-hidden="true"></div>
+            <div class="loc-wheel-fade bottom" aria-hidden="true"></div>
+            <div id="loc-wheel-num" class="loc-wheel-drum num" role="listbox" aria-label="桌号滚轮"></div>
+            <div class="loc-wheel-sep" aria-hidden="true">-</div>
+            <div id="loc-wheel-ab" class="loc-wheel-drum ab" role="listbox" aria-label="左右侧滚轮"></div>
           </div>
         </div>
 
