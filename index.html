@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -114,7 +114,7 @@
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v60-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v61-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -201,8 +201,9 @@
             <div class="circle-catalog-note" id="circle-catalog-note"></div>
             <div class="circle-catalog-pills" id="circle-catalog-pills">
               <button data-zone="ALL" class="active">全部</button>
-              <button data-zone="DAY1">1日目路线</button>
-              <button data-zone="DAY3">3日目东7</button>
+              <button data-zone="DAY1">1日目</button>
+              <button data-zone="DAY2">2日目</button>
+              <button data-zone="DAY3">3日目</button>
               <button data-zone="WALL">壁摊</button>
             </div>
             <input
@@ -544,11 +545,21 @@
     <button id="cp-collapsed-pill" class="cp-collapsed-pill hidden" type="button">
       <span id="cp-mini-badge" class="cp-badge">企1</span>
       <span id="cp-mini-text" class="cp-mini-text">1日目 下一站：西4 No.1451 HONEY∞PARADE</span>
+      <span id="cp-mini-route" class="cp-mini-route"></span>
       <span id="cp-mini-prog" class="cp-mini-prog">0/39</span>
       <span class="cp-chev">▴</span>
     </button>
 
     <div id="cp-expanded-card" class="cp-expanded-card">
+      <!-- Shown while navigating to a place that is not the plan stop below -->
+      <div id="cp-custom-nav" class="cp-custom-nav hidden">
+        <div class="cp-custom-text">
+          <strong id="cp-custom-title"></strong>
+          <span id="cp-custom-route"></span>
+        </div>
+        <button id="btn-cp-custom-fpv" class="cp-custom-btn" type="button" title="用第一人称实景导引走这条路线">👁️ 实景</button>
+        <button id="btn-cp-custom-end" class="cp-custom-btn" type="button" title="结束这次导航，回到当天路线">✕ 结束</button>
+      </div>
       <div class="cp-top-row">
         <div id="cp-phase-chips" class="cp-phase-chips"></div>
         <div class="cp-top-right">
@@ -566,7 +577,7 @@
             <span id="cp-stop-title" class="cp-stop-name">HONEY∞PARADE</span>
             <span id="cp-stop-time" class="cp-stop-time">11:05–11:13</span>
           </div>
-          <div id="cp-stop-sub" class="cp-stop-sub">筷子 + 荞麦干面 + 两作各抽1次(1等迷你抱枕)</div>
+          <div class="cp-stop-sub"><strong id="cp-stop-route" class="cp-stop-route"></strong><span id="cp-stop-sub">筷子 + 荞麦干面 + 两作各抽1次(1等迷你抱枕)</span></div>
         </div>
         <button id="btn-cp-next" class="cp-step-btn" title="下一站">▶</button>
       </div>
@@ -575,7 +586,7 @@
         <button id="btn-cp-nav" class="cp-act-btn primary">🧭 导航去这</button>
         <button id="btn-cp-skip-next" class="cp-act-btn warn hidden" title="标记为暂跳（排太长/稍后补）并跳到下一站">⏳ 暂跳</button>
         <button id="btn-cp-done-next" class="cp-act-btn success">✅ 已去·下站</button>
-        <button id="btn-cp-list" class="cp-act-btn">📋 全清单</button>
+        <button id="btn-cp-list" class="cp-act-btn">📋 清单</button>
       </div>
     </div>
   </div>
@@ -591,7 +602,7 @@
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v60</span>
+    <span style="opacity:0.65;font-weight:700">v61</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -752,7 +763,7 @@
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v60-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v61-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 

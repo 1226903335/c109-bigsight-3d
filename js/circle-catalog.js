@@ -11,7 +11,7 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-28',
-  note: '收录 C109 1日目（12/29）21社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。',
 };
 
 export const KNOWN_CIRCLES = [

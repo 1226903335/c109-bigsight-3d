@@ -99,6 +99,35 @@ async function idbSet(key, val) {
   }
 }
 
+const GIST_TIMEOUT_MS = 20000;
+const SYNC_RETRY_SECONDS = [15, 30, 60, 120, 300];
+
+/** One GitHub call. Errors that go away by themselves (no signal, timeout, busy server) carry `retry: true`. */
+async function gistRequest(url, init, failText) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GIST_TIMEOUT_MS);
+  let resp;
+  let data = null;
+  try {
+    // no-store: GitHub lets browsers reuse an answer for a minute, which would hide what another device just wrote
+    resp = await fetch(url, { ...init, cache: 'no-store', signal: ctl.signal });
+    if (resp.ok) data = await resp.json();
+  } catch {
+    const err = new Error('连不上 GitHub（没有信号或网络太慢）');
+    err.retry = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!resp.ok && resp.status !== 404) {
+    const err = new Error(resp.status === 401 ? 'GitHub Token 无效或已过期，请重新粘贴' : failText(resp.status));
+    const limited = resp.status === 403 && (resp.headers.get('retry-after') || resp.headers.get('x-ratelimit-remaining') === '0');
+    err.retry = resp.status >= 500 || resp.status === 429 || resp.status === 409 || !!limited;
+    throw err;
+  }
+  return { ok: resp.ok, status: resp.status, data };
+}
+
 export class TrackerStore {
   constructor() {
     this.state = this._loadFromLocalStorage();
@@ -109,14 +138,23 @@ export class TrackerStore {
     this.cloudMessage = '';
     this.pendingCloudSync = false;
     this._syncTimer = null;
+    this._retryTimer = null;
+    this._retryCount = 0;
+    this._syncInFlight = null;
+    this._syncWaiting = false;
     this._listeners = new Set();
     this._favourites = null; // { exportFull(), exportCompact(), merge(raw) } – the booth list kept by the app
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
+      const syncPending = () => {
         if (this.pendingCloudSync && this.gistCfg.token && this.gistCfg.autoSync) {
-          this.syncWithGist().catch(() => {});
+          this.syncWithGist({ silent: true }).catch(() => {});
         }
+      };
+      window.addEventListener('online', syncPending);
+      // Phones stop timers while the screen is off: catch up as soon as the page is looked at again
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncPending();
       });
     }
   }
@@ -574,6 +612,9 @@ export class TrackerStore {
     this.cloudStatus = 'idle';
     this.cloudMessage = '';
     this.pendingCloudSync = false;
+    this._stopRetry();
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    this._syncTimer = null;
     try {
       localStorage.removeItem(LS_GIST_CFG_KEY);
     } catch {
@@ -598,7 +639,42 @@ export class TrackerStore {
     }, 2500);
   }
 
+  _stopRetry() {
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retryCount = 0;
+  }
+
+  /** Try again later, waiting longer each time. Returns the wait in seconds. */
+  _scheduleRetry() {
+    const wait = SYNC_RETRY_SECONDS[Math.min(this._retryCount, SYNC_RETRY_SECONDS.length - 1)];
+    this._retryCount++;
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      this.syncWithGist({ silent: true }).catch(() => {});
+    }, wait * 1000);
+    return wait;
+  }
+
+  /** One sync at a time: two running together would each overwrite what the other just wrote */
   async syncWithGist({ silent = false } = {}) {
+    if (this._syncInFlight) {
+      if (silent && this._syncWaiting) return null; // the sync already waiting will carry this change too
+      this._syncWaiting = true;
+      while (this._syncInFlight) await this._syncInFlight.catch(() => {});
+      this._syncWaiting = false;
+    }
+    const run = this._runGistSync({ silent });
+    this._syncInFlight = run;
+    try {
+      return await run;
+    } finally {
+      this._syncInFlight = null;
+    }
+  }
+
+  async _runGistSync({ silent }) {
     const token = (this.gistCfg.token || '').trim();
     if (!token) {
       if (!silent) throw new Error('请先填写仅含 gist 权限的 GitHub Token');
@@ -627,11 +703,13 @@ export class TrackerStore {
 
       // Auto-discover existing sync gist so a second device only needs the Token!
       if (!gistId) {
-        const listResp = await fetch('https://api.github.com/gists?per_page=100', { headers });
-        if (!listResp.ok) {
-          throw new Error(`GitHub 鉴权失败 (HTTP ${listResp.status})，请确认 Token 勾选了 gist 权限`);
-        }
-        const gists = await listResp.json();
+        const authFail = (status) =>
+          status >= 500 || status === 429
+            ? `GitHub 暂时没有响应 (HTTP ${status})`
+            : `GitHub 鉴权失败 (HTTP ${status})，请确认 Token 勾选了 gist 权限`;
+        const listResp = await gistRequest('https://api.github.com/gists?per_page=100', { headers }, authFail);
+        if (!listResp.ok) throw new Error(authFail(listResp.status));
+        const gists = listResp.data;
         const found = Array.isArray(gists) ? gists.find((g) => g.files && g.files[GIST_FILENAME]) : null;
         if (found) {
           gistId = found.id;
@@ -639,13 +717,15 @@ export class TrackerStore {
       }
 
       if (gistId) {
-        const getResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, { headers });
+        const getResp = await gistRequest(
+          `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
+          { headers },
+          (status) => `拉取 Gist 失败 (HTTP ${status})`
+        );
         if (getResp.status === 404) {
           gistId = '';
-        } else if (!getResp.ok) {
-          throw new Error(`拉取 Gist 失败 (HTTP ${getResp.status})`);
         } else {
-          const gistData = await getResp.json();
+          const gistData = getResp.data;
           const fileObj = gistData.files && gistData.files[GIST_FILENAME];
           if (fileObj && fileObj.content) {
             let remoteRaw = null;
@@ -673,33 +753,33 @@ export class TrackerStore {
         },
       });
 
-      const writeResp = gistId
-        ? await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-            method: 'PATCH',
-            headers,
-            body: payloadBody,
-          })
-        : await fetch('https://api.github.com/gists', {
-            method: 'POST',
-            headers,
-            body: payloadBody,
-          });
+      const writeFail = (status) => `写入私有 Gist 失败 (HTTP ${status})`;
+      const writeResp = await gistRequest(
+        gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists',
+        { method: gistId ? 'PATCH' : 'POST', headers, body: payloadBody },
+        writeFail
+      );
+      if (!writeResp.ok) throw new Error(writeFail(writeResp.status));
 
-      if (!writeResp.ok) {
-        throw new Error(`写入私有 Gist 失败 (HTTP ${writeResp.status})`);
-      }
-
-      const saved = await writeResp.json();
+      if ((this.gistCfg.token || '').trim() !== token) return null; // disconnected while the call was running
+      const saved = writeResp.data;
       const now = Date.now();
       this.saveGistConfig({ gistId: saved.id || gistId, lastSyncAt: now });
       this.pendingCloudSync = false;
+      this._stopRetry();
       this.cloudStatus = 'ok';
       this.cloudMessage = `云同步完成 (${new Date(now).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`;
       this._emit('cloud_synced');
       return { gistId: saved.id || gistId, htmlUrl: saved.html_url || '' };
     } catch (err) {
+      if ((this.gistCfg.token || '').trim() !== token) return null;
       this.cloudStatus = 'error';
       this.cloudMessage = err.message || '云同步失败';
+      if (err.retry && this.gistCfg.autoSync) {
+        this.pendingCloudSync = true;
+        const wait = this._scheduleRetry();
+        this.cloudMessage += `。进度已存在本机，约 ${wait < 60 ? `${wait} 秒` : `${wait / 60} 分钟`}后自动重试`;
+      }
       this._emit('cloud_status');
       if (!silent) throw err;
       return null;

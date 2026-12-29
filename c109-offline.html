@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -48,6 +48,9 @@ html, body {
   color: var(--text);
   background: #dce9f5;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation; /* pinch-zoom stays available, but fast taps on ◀ ▶ never zoom the page */
 }
 
 #canvas-container {
@@ -69,6 +72,8 @@ html, body {
 .hidden {
   display: none !important;
 }
+
+small { font-size: max(11px, 0.83em); }
 
 /* ==================== TOP BAR ==================== */
 .top-bar {
@@ -267,7 +272,7 @@ html, body {
   display: inline-block;
   background: var(--primary);
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 1px 6px;
   border-radius: 99px;
   margin-left: 3px;
@@ -355,7 +360,7 @@ html, body {
 .search-item strong { display: block; font-size: 12.5px; color: var(--text); }
 .search-item small { color: var(--text-muted); font-size: 11px; }
 .search-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 6px;
@@ -382,7 +387,7 @@ html, body {
 .badge-warn {
   background: rgba(234, 179, 8, 0.22);
   color: #a16207;
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;
 }
@@ -423,7 +428,7 @@ body.dark .badge-warn { color: #fde047; }
 
 .wing-btn small {
   font-weight: 400;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -472,7 +477,7 @@ body.dark .badge-warn { color: #fde047; }
 }
 
 .hall-card-head span {
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 1px 6px;
   border-radius: 5px;
   background: rgba(148, 163, 184, 0.2);
@@ -508,7 +513,7 @@ body.dark .badge-warn { color: #fde047; }
 }
 
 .status-pill {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 99px;
@@ -742,7 +747,7 @@ body.dark .badge-warn { color: #fde047; }
 .metric.highlight .m-val { color: #ea580c; }
 
 .m-lbl {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -810,7 +815,7 @@ body.dark .route-tip { color: #fcd34d; }
 
 .step-meta {
   display: block;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -891,7 +896,7 @@ body.dark .route-tip { color: #fcd34d; }
 .compass-n {
   position: absolute;
   top: 1px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 900;
   color: #ef4444;
 }
@@ -906,7 +911,7 @@ body.dark .route-tip { color: #fcd34d; }
 }
 
 .compass-widget small {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
 }
@@ -935,7 +940,7 @@ body.dark .route-tip { color: #fcd34d; }
   transition: all 0.14s;
 }
 .hud-q-btn span { font-size: 15px; line-height: 1.05; }
-.hud-q-btn small { font-size: 9.5px; font-weight: 800; white-space: nowrap; }
+.hud-q-btn small { font-size: 11px; font-weight: 800; white-space: nowrap; }
 .hud-q-btn:hover { background: rgba(37, 99, 235, 0.12); }
 .hud-q-btn:active { transform: scale(0.95); }
 .hud-q-btn.accent {
@@ -969,6 +974,32 @@ body.dark .route-tip { color: #fcd34d; }
   from { opacity: 0; transform: translate(-50%, -6px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+/* Long messages must stay readable: two lines instead of an ellipsis */
+.map-toast {
+  width: max-content;
+  white-space: normal;
+  border-radius: 14px;
+  line-height: 1.4;
+}
+.map-toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  pointer-events: auto;
+}
+.map-toast-btn {
+  flex-shrink: 0;
+  min-width: 60px;
+  min-height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #1d4ed8;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
 
 .floor-stack {
   width: 60px;
@@ -996,7 +1027,7 @@ body.dark .route-tip { color: #fcd34d; }
 }
 
 .fl-btn small {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
   opacity: 0.78;
 }
@@ -1033,7 +1064,7 @@ body.dark .route-tip { color: #fcd34d; }
 
 .insp-badge {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 99px;
@@ -1290,12 +1321,12 @@ body.dark .route-tip { color: #fcd34d; }
   .floor-stack { padding: 4px; gap: 3px; }
   .hud-q-btn { padding: 5px 2px; }
   .hud-q-btn span { font-size: 14px; }
-  .hud-q-btn small { font-size: 9px; }
+  .hud-q-btn small { font-size: 11px; }
   .fl-btn { padding: 5px 2px; font-size: 11px; }
-  .fl-btn small { font-size: 8.5px; }
+  .fl-btn small { font-size: 11px; }
   .live-fpv-fab { padding: 6px 3px; }
   .live-fpv-fab span { font-size: 16px; }
-  .live-fpv-fab small { font-size: 9.5px; }
+  .live-fpv-fab small { font-size: 11px; }
 
   .map-toast {
     top: 96px;
@@ -1329,14 +1360,14 @@ body.dark .route-tip { color: #fcd34d; }
   }
   .day-btn {
     padding: 3px 5px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
   .top-actions {
     gap: 3px;
   }
   .top-actions .btn-chip {
     padding: 3px 5px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 }
 
@@ -1559,7 +1590,7 @@ body.fpv-active .right-hud {
 
 .fpv-dock-hint {
   text-align: center;
-  font-size: 10.5px;
+  font-size: 11px;
   color: #94a3b8;
   margin-top: 6px;
 }
@@ -1656,7 +1687,7 @@ body.fpv-active .right-hud {
   color: var(--text);
 }
 .pdr-stat small {
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -1845,7 +1876,7 @@ body.fpv-active .right-hud {
   transition: all 0.14s;
 }
 .loc-tab strong { font-size: 13px; }
-.loc-tab small { font-size: 10px; color: var(--text-muted); }
+.loc-tab small { font-size: 11px; color: var(--text-muted); }
 .loc-tab:hover { border-color: var(--primary); }
 .loc-tab.active {
   background: var(--primary);
@@ -1915,7 +1946,7 @@ body.dark .loc-tile.wall { color: #fdba74; }
   gap: 2px;
 }
 .loc-tile.wide-card small {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -2123,7 +2154,7 @@ body.dark .loc-wheel-fade.bottom {
 }
 
 .traffic-phases button small {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -2186,7 +2217,7 @@ body.dark .loc-wheel-fade.bottom {
 }
 
 .gate-list-tip {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   line-height: 1.35;
 }
@@ -2201,7 +2232,7 @@ body.dark .loc-wheel-fade.bottom {
 }
 
 .gate-group-head {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   color: var(--text-muted);
   margin-bottom: 3px;
@@ -2234,7 +2265,7 @@ body.dark .loc-wheel-fade.bottom {
 .gate-row-name:hover { color: var(--primary); text-decoration: underline; }
 
 .gate-row-status {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 99px;
@@ -2259,7 +2290,7 @@ body.dark .gate-row-status.closed { color: #fca5a5; }
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 3px 2px;
   border-radius: 6px;
@@ -2280,7 +2311,7 @@ body.dark .gate-row-status.closed { color: #fca5a5; }
   margin-top: 2px;
   padding: 1px 6px;
   border-radius: 99px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   background: rgba(2, 132, 199, 0.14);
   color: #0369a1;
@@ -2365,7 +2396,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   transition: transform 0.14s ease, filter 0.14s ease;
 }
 .live-fpv-fab span { font-size: 18px; line-height: 1; }
-.live-fpv-fab small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.3px; }
+.live-fpv-fab small { font-size: 11px; font-weight: 800; letter-spacing: 0.3px; }
 .live-fpv-fab:hover { transform: translateY(-1px); filter: brightness(1.08); }
 
 .btn-live-fpv-launch {
@@ -2508,7 +2539,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   text-overflow: ellipsis;
 }
 .fpv-nb-info small {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #94a3b8;
 }
 
@@ -2598,13 +2629,13 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   }
   .fpv-rem-meta {
     margin-left: 0;
-    font-size: 10.5px;
+    font-size: 11px;
   }
   .fpv-turn-text {
     font-size: 13.5px;
   }
   .fpv-turn-sub {
-    font-size: 10.5px;
+    font-size: 11px;
   }
   .fpv-exit-btn {
     padding: 5px 8px;
@@ -2628,7 +2659,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   }
   .fpv-ctl {
     padding: 4.5px 5.5px;
-    font-size: 10.5px;
+    font-size: 11px;
     border-radius: 7px;
   }
   .fpv-ctl.primary {
@@ -2636,10 +2667,10 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   }
   .fpv-floor-pills button {
     padding: 3.5px 5px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .fpv-dock-hint {
-    font-size: 9px;
+    font-size: 11px;
     margin-top: 1px;
   }
 }
@@ -2671,7 +2702,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
 }
 
 .guide-summary small {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -2721,7 +2752,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
 }
 
 .circle-catalog-note {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.42;
   color: var(--text-muted);
   background: rgba(16, 185, 129, 0.1);
@@ -2740,7 +2771,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 4px 8px;
   border-radius: 99px;
@@ -2798,7 +2829,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
 
 .circle-space-pill {
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   color: #fff;
   background: #059669;
@@ -2828,7 +2859,7 @@ body.dark .route-blocked-box strong { color: #fca5a5; }
 
 .circle-row-main small {
   display: block;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2955,7 +2986,7 @@ body.dark #btn-insp-save.saved {
 }
 
 .freebie-note {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.44;
   color: var(--text-muted);
   background: rgba(245, 158, 11, 0.11);
@@ -3002,7 +3033,7 @@ body.dark .freebie-hl-btn { color: #fcd34d; }
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 4px 7.5px;
   border-radius: 99px;
@@ -3055,7 +3086,7 @@ body.dark .freebie-hl-btn { color: #fcd34d; }
 
 .freebie-code-pill {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   color: #fff;
   background: #d97706;
@@ -3091,7 +3122,7 @@ body.dark .freebie-hl-btn { color: #fcd34d; }
 
 .freebie-tier-tag {
   flex-shrink: 0;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 5px;
@@ -3106,7 +3137,7 @@ body.dark .freebie-hl-btn { color: #fcd34d; }
 }
 
 .freebie-row-cond {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   line-height: 1.32;
   margin-top: 2px;
@@ -3217,7 +3248,7 @@ body.dark .insp-freebie-head { color: #fcd34d; }
 
 .dpq-top small {
   display: block;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -3272,7 +3303,7 @@ body.dark .insp-freebie-head { color: #fcd34d; }
 
 .dp-header small {
   display: block;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -3309,7 +3340,7 @@ body.dark .insp-freebie-head { color: #fcd34d; }
   border: 1px solid var(--border);
   background: var(--bg-subtle, rgba(148, 163, 184, 0.1));
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 4px 7px;
   border-radius: 99px;
@@ -3395,13 +3426,13 @@ body.dark .dp-reminders summary { color: #fcd34d; }
 }
 
 .dp-phase-banner span {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
 }
 
 .dp-phase-alarm {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #b45309;
   font-weight: 600;
   margin-top: 2px;
@@ -3450,7 +3481,7 @@ body.dark .dp-stop-card {
   padding: 0 5px;
   border-radius: 99px;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -3479,7 +3510,7 @@ body.dark .dp-stop-card {
 body.dark .dp-stop-code { color: #60a5fa; }
 
 .dp-stop-time {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -3493,7 +3524,7 @@ body.dark .dp-stop-code { color: #60a5fa; }
 }
 
 .dp-stop-price {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: #059669;
   margin-top: 2px;
@@ -3502,7 +3533,7 @@ body.dark .dp-stop-code { color: #60a5fa; }
 body.dark .dp-stop-price { color: #34d399; }
 
 .dp-stop-note {
-  font-size: 10.2px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
   line-height: 1.32;
@@ -3607,7 +3638,7 @@ body.dark .dp-stop-price { color: #34d399; }
   border: 1px solid var(--border);
   background: rgba(148, 163, 184, 0.14);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 99px;
@@ -3628,7 +3659,7 @@ body.dark .dp-stop-price { color: #34d399; }
 }
 
 .cp-mini-prog {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 99px;
@@ -3700,7 +3731,7 @@ body.dark .cp-mini-prog {
   border-radius: 99px;
   background: #2563eb;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -3725,13 +3756,66 @@ body.dark .cp-stop-line1 strong { color: #60a5fa; }
 }
 
 .cp-stop-time {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
+.cp-stop-route {
+  color: #2563eb;
+  font-weight: 800;
+}
+.cp-stop-route:not(:empty)::after { content: ' · '; }
+body.dark .cp-stop-route { color: #60a5fa; }
+
+.cp-mini-route {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #2563eb;
+}
+body.dark .cp-mini-route { color: #60a5fa; }
+
+/* Navigating to a place outside the day plan */
+.cp-custom-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 9px;
+  border-radius: 10px;
+  background: rgba(225, 29, 72, 0.1);
+  border: 1px solid rgba(225, 29, 72, 0.32);
+}
+.cp-custom-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.cp-custom-text strong,
+.cp-custom-text span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cp-custom-text span { font-weight: 700; color: #be123c; }
+body.dark .cp-custom-text span { color: #fda4af; }
+.cp-custom-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .cp-stop-sub {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
   white-space: nowrap;
@@ -3740,12 +3824,12 @@ body.dark .cp-stop-line1 strong { color: #60a5fa; }
 }
 
 .cp-action-row {
-  display: grid;
-  grid-template-columns: 1.25fr 1.15fr 0.85fr;
+  display: flex;
   gap: 6px;
 }
 
 .cp-act-btn {
+  flex: 1 1 auto;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text);
@@ -3883,7 +3967,7 @@ body.dark .dp-unsched-card { background: rgba(15, 23, 42, 0.55); }
 body.dark .dp-unsched-code { color: #fb923c; }
 .dp-unsched-name { font-weight: 700; color: var(--text); }
 .dp-unsched-tier {
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 5px;
   border-radius: 99px;
   font-weight: 700;
@@ -3901,7 +3985,7 @@ body.dark .dp-unsched-tier.task { color: #93c5fd; }
 }
 .dp-unsched-cond {
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   line-height: 1.35;
 }
@@ -3992,7 +4076,7 @@ body.dark .freebie-row.st-skip { background: rgba(245, 158, 11, 0.12); }
 .fb-st-btn.active-skip { background: #f59e0b; border-color: #d97706; color: #fff; }
 
 .fb-daily-tag {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 99px;
@@ -4021,7 +4105,7 @@ body.dark .dp-mini-btn.warn { color: #fcd34d; }
 body.dark .dp-mini-btn.warn.active { color: #fff; }
 .dp-skip-tag {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 99px;
@@ -4096,7 +4180,7 @@ body.dark .cp-act-btn.warn { background: rgba(245, 158, 11, 0.24); color: #fcd34
   background: rgba(148, 163, 184, 0.2);
   padding: 1px 4px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .sync-status-pill {
   font-size: 11.5px;
@@ -4217,6 +4301,108 @@ body.dark .offline-ready-card {
   }
 }
 
+/* ==================== FIRST-PERSON VIEW: PANELS NEVER COVER EACH OTHER ==================== */
+/* These two buttons act on the map view; in first person 🎯 回正 and ✕ 退出 do their job */
+body.fpv-active .hud-quick-stack { display: none; }
+.fpv-minimap-wrap,
+.fpv-nearby-sheet { bottom: calc(var(--fpv-dock-h, 110px) + 24px); }
+.fpv-toast { top: calc(var(--fpv-turn-h, 90px) + 24px); }
+
+/* ==================== TOUCH SCREENS ==================== */
+@media (pointer: coarse), (max-width: 920px) {
+  /* Below 16px iPhones zoom the whole page when an input gets the focus */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  .preset-select,
+  textarea { font-size: 16px !important; }
+}
+
+@media (max-width: 920px) {
+  .cp-phase-chips {
+    padding: 6px 0;
+    margin: -6px 0;
+    gap: 6px;
+  }
+  .cp-phase-chip {
+    position: relative;
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  /* The finger area is taller than the visible chip */
+  .cp-phase-chip::after {
+    content: '';
+    position: absolute;
+    inset: -7px -3px;
+  }
+  .cp-icon-btn { width: 38px; height: 38px; font-size: 14px; }
+  .cp-step-btn { width: 38px; height: 46px; }
+  .cp-act-btn { min-height: 44px; padding: 0 4px; }
+  .cp-custom-btn { min-height: 40px; }
+  .cp-collapsed-pill { min-height: 46px; }
+
+  .map-toast.has-action {
+    top: auto;
+    bottom: calc(var(--copilot-h, 180px) + 20px);
+    left: 10px;
+    right: 72px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    animation: none;
+    justify-content: space-between;
+  }
+}
+
+/* Upright phones: brand and tools on the first row, the three days on a row of their own */
+@media (max-width: 599px) {
+  .top-bar { gap: 5px 6px; padding: 5px 7px 6px; }
+  .brand { flex: 1 1 auto; order: 1; }
+  .brand-text { display: none; }
+  .brand .icon-btn,
+  .top-actions .icon-btn { width: 38px; height: 38px; }
+  .top-actions { order: 2; gap: 5px; }
+  .top-actions .btn-chip { min-height: 38px; padding: 0 10px; font-size: 12.5px; }
+  .day-switcher { order: 3; flex: 1 0 100%; padding: 0; gap: 5px; background: none; }
+  .day-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 13.5px;
+    background: rgba(148, 163, 184, 0.16);
+  }
+  .day-btn small { display: inline; font-size: 11.5px; }
+}
+
+/* Touch tablets */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 501px) {
+  .day-btn { min-height: 44px; min-width: 56px; font-size: 13.5px; }
+}
+
+@media (max-width: 760px) {
+  .right-hud,
+  .sidebar,
+  .pick-banner,
+  .map-toast:not(.has-action) { top: calc(var(--top-bar-h, 86px) + 14px); }
+  .hud-q-btn small { letter-spacing: -0.4px; }
+}
+
+/* Short phone screens (browser bars showing): the buttons on the right must end above the card */
+@media (max-width: 760px) and (max-height: 720px) {
+  .right-hud { gap: 5px; }
+  .compass-widget small,
+  .fl-btn small { display: none; }
+  .fl-btn { min-height: 28px; justify-content: center; }
+  .cp-custom-nav:not(.hidden) + .cp-top-row { display: none; }
+}
+@media (max-width: 760px) and (max-height: 600px) {
+  .right-hud .compass-widget { display: none; }
+  .hud-q-btn span { display: none; }
+  .hud-q-btn { min-height: 30px; justify-content: center; }
+  .fl-btn { min-height: 26px; padding: 2px; }
+  .live-fpv-fab small { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -4313,7 +4499,7 @@ body.dark .offline-ready-card {
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v60-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v61-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -4400,8 +4586,9 @@ body.dark .offline-ready-card {
             <div class="circle-catalog-note" id="circle-catalog-note"></div>
             <div class="circle-catalog-pills" id="circle-catalog-pills">
               <button data-zone="ALL" class="active">全部</button>
-              <button data-zone="DAY1">1日目路线</button>
-              <button data-zone="DAY3">3日目东7</button>
+              <button data-zone="DAY1">1日目</button>
+              <button data-zone="DAY2">2日目</button>
+              <button data-zone="DAY3">3日目</button>
               <button data-zone="WALL">壁摊</button>
             </div>
             <input
@@ -4743,11 +4930,21 @@ body.dark .offline-ready-card {
     <button id="cp-collapsed-pill" class="cp-collapsed-pill hidden" type="button">
       <span id="cp-mini-badge" class="cp-badge">企1</span>
       <span id="cp-mini-text" class="cp-mini-text">1日目 下一站：西4 No.1451 HONEY∞PARADE</span>
+      <span id="cp-mini-route" class="cp-mini-route"></span>
       <span id="cp-mini-prog" class="cp-mini-prog">0/39</span>
       <span class="cp-chev">▴</span>
     </button>
 
     <div id="cp-expanded-card" class="cp-expanded-card">
+      <!-- Shown while navigating to a place that is not the plan stop below -->
+      <div id="cp-custom-nav" class="cp-custom-nav hidden">
+        <div class="cp-custom-text">
+          <strong id="cp-custom-title"></strong>
+          <span id="cp-custom-route"></span>
+        </div>
+        <button id="btn-cp-custom-fpv" class="cp-custom-btn" type="button" title="用第一人称实景导引走这条路线">👁️ 实景</button>
+        <button id="btn-cp-custom-end" class="cp-custom-btn" type="button" title="结束这次导航，回到当天路线">✕ 结束</button>
+      </div>
       <div class="cp-top-row">
         <div id="cp-phase-chips" class="cp-phase-chips"></div>
         <div class="cp-top-right">
@@ -4765,7 +4962,7 @@ body.dark .offline-ready-card {
             <span id="cp-stop-title" class="cp-stop-name">HONEY∞PARADE</span>
             <span id="cp-stop-time" class="cp-stop-time">11:05–11:13</span>
           </div>
-          <div id="cp-stop-sub" class="cp-stop-sub">筷子 + 荞麦干面 + 两作各抽1次(1等迷你抱枕)</div>
+          <div class="cp-stop-sub"><strong id="cp-stop-route" class="cp-stop-route"></strong><span id="cp-stop-sub">筷子 + 荞麦干面 + 两作各抽1次(1等迷你抱枕)</span></div>
         </div>
         <button id="btn-cp-next" class="cp-step-btn" title="下一站">▶</button>
       </div>
@@ -4774,7 +4971,7 @@ body.dark .offline-ready-card {
         <button id="btn-cp-nav" class="cp-act-btn primary">🧭 导航去这</button>
         <button id="btn-cp-skip-next" class="cp-act-btn warn hidden" title="标记为暂跳（排太长/稍后补）并跳到下一站">⏳ 暂跳</button>
         <button id="btn-cp-done-next" class="cp-act-btn success">✅ 已去·下站</button>
-        <button id="btn-cp-list" class="cp-act-btn">📋 全清单</button>
+        <button id="btn-cp-list" class="cp-act-btn">📋 清单</button>
       </div>
     </div>
   </div>
@@ -4790,7 +4987,7 @@ body.dark .offline-ready-card {
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v60</span>
+    <span style="opacity:0.65;font-weight:700">v61</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -4951,7 +5148,7 @@ body.dark .offline-ready-card {
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v60-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v61-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -6682,7 +6879,7 @@ const C109_OFFICIAL_GUIDE = [
     items: [
       '⚠️ 东4–6改修影响：东栋 2F 的 FamilyMart、Royal Cafeteria、C&C 咖喱休止营业！东2F正常营业：东京湾厨房(11–17)、源ちゃん(11–16)、香港饮茶楼(11–16)。',
       '馆内主力餐饮/便利店：会议栋1F Eat iT!(422席 11–17)、北连廊1F星巴克(8–19)/餐厅街、入口广场 7-Eleven/Tully\'s、中央大厅 LAWSON/PRONTO、西中庭2F Royal、南2F LAWSON、南4F FOOD SQUARE(11–16)。',
-      '餐车 (Kitchen Car)：东1–3货车坪(8–16)、庭园(9:30–16)、屋上(8–16)、西4货车坪(10:30–16)。',
+      '餐车 (Kitchen Car)：东停车场(6–11，之后移到东7外天线广场 13–16，3日目仅1家)、东1–3货车坪(8–16)、屋上(7:30–16:30)、庭园(9:10–16:30)、西4货车坪(10:30–17)；3日目均至16:00。',
       '交通提示：东京 BRT 停靠「国际展示场站」站前环岛（不停会议栋1F巴士站）；临海线发售 C109 封面一日券 ¥730。',
       '安全一斉点検：每日 3 次全馆广播检查可疑物 (10:15 / 12:30 / 15:45)，切勿无人看管行李并防范扒手。',
       '📅 下届 C110 预定：2027年8月14日(土)–15日(日)（2日制，全16馆回归开放）。',
@@ -7001,7 +7198,7 @@ const HALLS = [
       2: ['企业展位 27社 (白银之城 / MIRESI / Muv-Luv / 莲之空 / 闪乱神乐 / TERBIS / アクアプラス 等) ~17:00'],
       3: ['企业展位 27社 (12/31 提前至 16:00 结束)'],
     },
-    notes: '位于西2馆正上方4F，含13xx/14xx/1931–1943共27家企业展位与学校展示角；入口设【西4服务台(`i`)、准备会贩售(`販`)、失物招领(`?`)】，货车坪有柑橘餐车(10:30–16:00)。',
+    notes: '位于西2馆正上方4F，含13xx/14xx/1931–1943共27家企业展位与学校展示角；入口设【西4服务台(`i`)、准备会贩售(`販`)、失物招领(`?`)】，货车坪有柑橘餐车(10:30–17:00，3日目至16:00)。',
   },
   {
     id: 'rooftop',
@@ -7023,9 +7220,9 @@ const HALLS = [
     blockRange: '露天屋顶 Cosplay 区 (12:00开放)',
     entryNode: 'rooftop_entry',
     genres: {
-      1: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 8:00–16:00'],
-      2: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 8:00–16:00'],
-      3: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:00) · 餐车 8:00–16:00'],
+      1: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 7:30–16:30'],
+      2: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:30) · 餐车 7:30–16:30'],
+      3: ['西4F露天屋顶 Cosplay 摄影区 (12:00–16:00) · 餐车 7:30–16:00'],
     },
     notes: '西展示栋4F室外屋顶广场（上午用于西南区Early入场待机，12:00后开放Cosplay区），设洗手间、吸烟区与炸鸡/烤肉串餐车；冬CM海风大注意保暖！',
   },
@@ -7278,7 +7475,7 @@ const LANDMARKS = [
     x: 56,
     z: -54,
     nodeId: 'garden_cosplay',
-    desc: 'C109 官方4大 Cosplay 区之一！位于会议栋1F北侧室外庭园，开放 10:30–16:30（3日目至16:00），设角煮包/可丽饼餐车 (9:30–16:00)，紧邻北连廊1F餐厅街。',
+    desc: 'C109 官方4大 Cosplay 区之一！位于会议栋1F北侧室外庭园，开放 10:30–16:30（3日目至16:00），设角煮包/可丽饼餐车 (9:10–16:30，3日目至16:00)，紧邻北连廊1F餐厅街。',
   },
   {
     id: 'lm_e7_antenna',
@@ -7412,7 +7609,7 @@ const LANDMARKS = [
     x: -56,
     z: 226,
     nodeId: 'w4_outdoor_yard',
-    desc: '西4馆南侧外墙卷帘门外的 4F 露天高架货车坪（紧贴 1351 莲之空 / 1361 白银之城背后），用于承接西4热门企业摊室外长队并设有餐车（10:30–16:00）。注意不要与西3货车坪混淆！',
+    desc: '西4馆南侧外墙卷帘门外的 4F 露天高架货车坪（紧贴 1351 莲之空 / 1361 白银之城背后），用于承接西4热门企业摊室外长队并设有餐车（10:30–17:00，3日目至16:00）。注意不要与西3货车坪混淆！',
   },
   {
     id: 'lm_info_s2',
@@ -9208,7 +9405,7 @@ const { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } = __MODS['venue-dat
 
 const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-28',
-  note: '收录 C109 1日目（12/29）21社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）113 社（含个人主线 39 社＋备选 19 社），均已核验展馆与桌号。',
 };
 
 const KNOWN_CIRCLES = [
@@ -12367,6 +12564,35 @@ async function idbSet(key, val) {
   }
 }
 
+const GIST_TIMEOUT_MS = 20000;
+const SYNC_RETRY_SECONDS = [15, 30, 60, 120, 300];
+
+/** One GitHub call. Errors that go away by themselves (no signal, timeout, busy server) carry `retry: true`. */
+async function gistRequest(url, init, failText) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GIST_TIMEOUT_MS);
+  let resp;
+  let data = null;
+  try {
+    // no-store: GitHub lets browsers reuse an answer for a minute, which would hide what another device just wrote
+    resp = await fetch(url, { ...init, cache: 'no-store', signal: ctl.signal });
+    if (resp.ok) data = await resp.json();
+  } catch {
+    const err = new Error('连不上 GitHub（没有信号或网络太慢）');
+    err.retry = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!resp.ok && resp.status !== 404) {
+    const err = new Error(resp.status === 401 ? 'GitHub Token 无效或已过期，请重新粘贴' : failText(resp.status));
+    const limited = resp.status === 403 && (resp.headers.get('retry-after') || resp.headers.get('x-ratelimit-remaining') === '0');
+    err.retry = resp.status >= 500 || resp.status === 429 || resp.status === 409 || !!limited;
+    throw err;
+  }
+  return { ok: resp.ok, status: resp.status, data };
+}
+
 class TrackerStore {
   constructor() {
     this.state = this._loadFromLocalStorage();
@@ -12377,14 +12603,23 @@ class TrackerStore {
     this.cloudMessage = '';
     this.pendingCloudSync = false;
     this._syncTimer = null;
+    this._retryTimer = null;
+    this._retryCount = 0;
+    this._syncInFlight = null;
+    this._syncWaiting = false;
     this._listeners = new Set();
     this._favourites = null; // { exportFull(), exportCompact(), merge(raw) } – the booth list kept by the app
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
+      const syncPending = () => {
         if (this.pendingCloudSync && this.gistCfg.token && this.gistCfg.autoSync) {
-          this.syncWithGist().catch(() => {});
+          this.syncWithGist({ silent: true }).catch(() => {});
         }
+      };
+      window.addEventListener('online', syncPending);
+      // Phones stop timers while the screen is off: catch up as soon as the page is looked at again
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') syncPending();
       });
     }
   }
@@ -12842,6 +13077,9 @@ class TrackerStore {
     this.cloudStatus = 'idle';
     this.cloudMessage = '';
     this.pendingCloudSync = false;
+    this._stopRetry();
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    this._syncTimer = null;
     try {
       localStorage.removeItem(LS_GIST_CFG_KEY);
     } catch {
@@ -12866,7 +13104,42 @@ class TrackerStore {
     }, 2500);
   }
 
+  _stopRetry() {
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retryCount = 0;
+  }
+
+  /** Try again later, waiting longer each time. Returns the wait in seconds. */
+  _scheduleRetry() {
+    const wait = SYNC_RETRY_SECONDS[Math.min(this._retryCount, SYNC_RETRY_SECONDS.length - 1)];
+    this._retryCount++;
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      this.syncWithGist({ silent: true }).catch(() => {});
+    }, wait * 1000);
+    return wait;
+  }
+
+  /** One sync at a time: two running together would each overwrite what the other just wrote */
   async syncWithGist({ silent = false } = {}) {
+    if (this._syncInFlight) {
+      if (silent && this._syncWaiting) return null; // the sync already waiting will carry this change too
+      this._syncWaiting = true;
+      while (this._syncInFlight) await this._syncInFlight.catch(() => {});
+      this._syncWaiting = false;
+    }
+    const run = this._runGistSync({ silent });
+    this._syncInFlight = run;
+    try {
+      return await run;
+    } finally {
+      this._syncInFlight = null;
+    }
+  }
+
+  async _runGistSync({ silent }) {
     const token = (this.gistCfg.token || '').trim();
     if (!token) {
       if (!silent) throw new Error('请先填写仅含 gist 权限的 GitHub Token');
@@ -12895,11 +13168,13 @@ class TrackerStore {
 
       // Auto-discover existing sync gist so a second device only needs the Token!
       if (!gistId) {
-        const listResp = await fetch('https://api.github.com/gists?per_page=100', { headers });
-        if (!listResp.ok) {
-          throw new Error(`GitHub 鉴权失败 (HTTP ${listResp.status})，请确认 Token 勾选了 gist 权限`);
-        }
-        const gists = await listResp.json();
+        const authFail = (status) =>
+          status >= 500 || status === 429
+            ? `GitHub 暂时没有响应 (HTTP ${status})`
+            : `GitHub 鉴权失败 (HTTP ${status})，请确认 Token 勾选了 gist 权限`;
+        const listResp = await gistRequest('https://api.github.com/gists?per_page=100', { headers }, authFail);
+        if (!listResp.ok) throw new Error(authFail(listResp.status));
+        const gists = listResp.data;
         const found = Array.isArray(gists) ? gists.find((g) => g.files && g.files[GIST_FILENAME]) : null;
         if (found) {
           gistId = found.id;
@@ -12907,13 +13182,15 @@ class TrackerStore {
       }
 
       if (gistId) {
-        const getResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, { headers });
+        const getResp = await gistRequest(
+          `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
+          { headers },
+          (status) => `拉取 Gist 失败 (HTTP ${status})`
+        );
         if (getResp.status === 404) {
           gistId = '';
-        } else if (!getResp.ok) {
-          throw new Error(`拉取 Gist 失败 (HTTP ${getResp.status})`);
         } else {
-          const gistData = await getResp.json();
+          const gistData = getResp.data;
           const fileObj = gistData.files && gistData.files[GIST_FILENAME];
           if (fileObj && fileObj.content) {
             let remoteRaw = null;
@@ -12941,33 +13218,33 @@ class TrackerStore {
         },
       });
 
-      const writeResp = gistId
-        ? await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-            method: 'PATCH',
-            headers,
-            body: payloadBody,
-          })
-        : await fetch('https://api.github.com/gists', {
-            method: 'POST',
-            headers,
-            body: payloadBody,
-          });
+      const writeFail = (status) => `写入私有 Gist 失败 (HTTP ${status})`;
+      const writeResp = await gistRequest(
+        gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists',
+        { method: gistId ? 'PATCH' : 'POST', headers, body: payloadBody },
+        writeFail
+      );
+      if (!writeResp.ok) throw new Error(writeFail(writeResp.status));
 
-      if (!writeResp.ok) {
-        throw new Error(`写入私有 Gist 失败 (HTTP ${writeResp.status})`);
-      }
-
-      const saved = await writeResp.json();
+      if ((this.gistCfg.token || '').trim() !== token) return null; // disconnected while the call was running
+      const saved = writeResp.data;
       const now = Date.now();
       this.saveGistConfig({ gistId: saved.id || gistId, lastSyncAt: now });
       this.pendingCloudSync = false;
+      this._stopRetry();
       this.cloudStatus = 'ok';
       this.cloudMessage = `云同步完成 (${new Date(now).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`;
       this._emit('cloud_synced');
       return { gistId: saved.id || gistId, htmlUrl: saved.html_url || '' };
     } catch (err) {
+      if ((this.gistCfg.token || '').trim() !== token) return null;
       this.cloudStatus = 'error';
       this.cloudMessage = err.message || '云同步失败';
+      if (err.retry && this.gistCfg.autoSync) {
+        this.pendingCloudSync = true;
+        const wait = this._scheduleRetry();
+        this.cloudMessage += `。进度已存在本机，约 ${wait < 60 ? `${wait} 秒` : `${wait / 60} 分钟`}后自动重试`;
+      }
       this._emit('cloud_status');
       if (!silent) throw err;
       return null;
@@ -17435,6 +17712,16 @@ class BigSightScene3D {
     this.pointerDownPos = { x: 0, y: 0 };
     this.clock = new THREE.Clock();
 
+    // Drawing on demand: full frame rate while the view moves, no drawing while it stands still
+    this._animTime = 0;
+    this._awakeUntil = 0;
+    this._dirty = true;
+    this._headingDirty = false;
+    this._lastRenderAt = 0;
+    this._drawnHeading = 0;
+    this._pageZoomed = false;
+    this._tmpLabelPos = new THREE.Vector3();
+
     this._initRenderer();
     this._initLights();
     this._buildEnvironment();
@@ -17456,7 +17743,38 @@ class BigSightScene3D {
 
     this.applyDay(1);
     this.resetOverview(false);
+    this._redrawAfterPublicCalls();
     this._animate();
+  }
+
+  /** Keep drawing at full frame rate for a moment (touches, camera moves) */
+  _wake(ms = 2500) {
+    this._awakeUntil = Math.max(this._awakeUntil, performance.now() + ms);
+  }
+
+  /** Everything the app can change goes through a public method: redraw after each of them */
+  _redrawAfterPublicCalls() {
+    for (const name of Object.getOwnPropertyNames(BigSightScene3D.prototype)) {
+      // setUserHeading fires up to 60 times a second on a phone and decides for itself
+      if (name === 'constructor' || name === 'setUserHeading' || name.startsWith('_') || name.startsWith('get')) continue;
+      const method = this[name];
+      this[name] = (...args) => {
+        this._dirty = true;
+        return method.apply(this, args);
+      };
+    }
+  }
+
+  /**
+   * While the browser page itself is pinch-zoomed, fingers must scroll and un-zoom the page,
+   * otherwise a map that swallows every touch leaves no way back.
+   */
+  setPageZoomed(zoomed) {
+    this._pageZoomed = !!zoomed;
+    this.fpv.dragging = false;
+    // The container counts as well: the strictest setting among the ancestors wins
+    for (const el of [this.container, this.renderer.domElement]) el.style.touchAction = zoomed ? 'auto' : 'none';
+    this.controls.enabled = !zoomed && !this.fpv.active;
   }
 
   _initRenderer() {
@@ -17487,6 +17805,10 @@ class BigSightScene3D {
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       if (this.activeRoute) this._rebuildRouteMeshes();
       if (this.planData && this.planOverlayVisible) this._rebuildPlanMeshes();
+      this._dirty = true;
+    });
+    document.addEventListener('visibilitychange', () => {
+      this._dirty = true;
     });
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -19115,7 +19437,7 @@ class BigSightScene3D {
           isCross ? lm.z - 16 : lm.z
         );
         parent.add(sp);
-        this.landmarkLabels.push({ sprite: sp, landmark: lm });
+        this.landmarkLabels.push({ sprite: sp, landmark: lm, baseScale: sp.scale.clone() });
       }
     }
   }
@@ -19762,6 +20084,9 @@ class BigSightScene3D {
       9.5
     );
     this.userLabel.position.set(0, 16.8, 0);
+    // Like the destination tag, the start tag shows through buildings: the conference tower hides the usual start
+    this.userLabel.material.depthTest = false;
+    this.userLabel.renderOrder = 44;
     this.userGroup.add(this.userLabel);
     this._lastUserLabelKey = '';
 
@@ -19855,6 +20180,8 @@ class BigSightScene3D {
     if (this.userHeadingGroup) {
       this.userHeadingGroup.rotation.y = -headingRad;
     }
+    // A hand-held phone never reports the exact same heading twice: ignore turns too small to see
+    if (this.userState.visible && Math.abs(headingRad - this._drawnHeading) > 0.03) this._headingDirty = true;
   }
 
   /**
@@ -19915,6 +20242,8 @@ class BigSightScene3D {
   showTargetPin({ x, z, floor = '1F', title = '目标摊位', subtitle = '' }) {
     this.clearTargetPin();
     this.targetPinData = { x, z, floor };
+    this._pinHallId =
+      HALLS.find((h) => h.floor === floor && Math.abs(x - h.x) <= h.w / 2 && Math.abs(z - h.z) <= h.d / 2)?.id || null;
 
     const y = this._getCurrentFloorY(floor);
     const pinMeshGroup = new THREE.Group();
@@ -20539,7 +20868,7 @@ class BigSightScene3D {
     if (!this.fpv.active) return;
     this.fpv.active = false;
     this.fpv.dragging = false;
-    this.controls.enabled = true;
+    this.controls.enabled = !this._pageZoomed;
     this.camera.near = 1;
     this.camera.fov = 42;
     this.camera.updateProjectionMatrix();
@@ -20618,6 +20947,87 @@ class BigSightScene3D {
     }
   }
 
+  /**
+   * Fly to a view that shows all points inside the free part of the screen.
+   * @param points [{ x, z, floor }]
+   * @param insets { top, right, bottom, left } in px: areas covered by panels
+   */
+  fitPoints(points, insets, { minDist = 95, animate = true } = {}) {
+    if (!points || points.length === 0) return;
+    const w = this.renderer.domElement.clientWidth || 1;
+    const h = this.renderer.domElement.clientHeight || 1;
+    const free = {
+      x0: insets.left,
+      x1: Math.max(insets.left + 60, w - insets.right),
+      y0: insets.top,
+      y1: Math.max(insets.top + 60, h - insets.bottom),
+    };
+    const world = [];
+    for (const p of points) {
+      const y = this._getCurrentFloorY(p.floor || '1F');
+      world.push(new THREE.Vector3(p.x, y, p.z));
+    }
+    // Start / target carry a name tag: about 26 units wide, 20 above the floor, always facing the camera
+    const tags = points.filter((p) => p.tag).map((p) => new THREE.Vector3(p.x, this._getCurrentFloorY(p.floor || '1F') + 20, p.z));
+    const cam = this.camera.clone();
+    const v = new THREE.Vector3();
+
+    const solve = (azimuth) => {
+      const dir = new THREE.Vector3(Math.sin(azimuth) * 0.7, 0.72, Math.cos(azimuth) * 0.7).normalize();
+      const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+      const ahead = new THREE.Vector3(-Math.sin(azimuth), 0, -Math.cos(azimuth));
+      const all = [...world];
+      for (const tag of tags) all.push(tag.clone().addScaledVector(right, 13), tag.clone().addScaledVector(right, -13));
+      const target = new THREE.Vector3();
+      for (const p of all) target.add(p);
+      target.divideScalar(all.length);
+      let dist = 400;
+      for (let i = 0; i < 40; i++) {
+        cam.position.copy(target).addScaledVector(dir, dist);
+        cam.lookAt(target);
+        cam.updateMatrixWorld();
+        let x0 = Infinity;
+        let x1 = -Infinity;
+        let y0 = Infinity;
+        let y1 = -Infinity;
+        for (const p of all) {
+          v.copy(p).project(cam);
+          const px = ((v.x + 1) / 2) * w;
+          const py = ((1 - v.y) / 2) * h;
+          x0 = Math.min(x0, px);
+          x1 = Math.max(x1, px);
+          y0 = Math.min(y0, py);
+          y1 = Math.max(y1, py);
+        }
+        const unitsPerPx = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / h;
+        target.addScaledVector(right, ((x0 + x1) / 2 - (free.x0 + free.x1) / 2) * unitsPerPx);
+        target.addScaledVector(ahead, -(((y0 + y1) / 2 - (free.y0 + free.y1) / 2) * unitsPerPx) / 0.72);
+        const ratio = Math.max((x1 - x0) / (free.x1 - free.x0), (y1 - y0) / (free.y1 - free.y0));
+        dist = Math.max(minDist, Math.min(1800, dist * Math.max(0.5, Math.min(2, ratio))));
+      }
+      return { target, dist, dir };
+    };
+
+    // Usual orientation first. A long east-west route does not fit an upright phone that way: turn it to run up the screen
+    let best = solve(0);
+    if (best.dist > 620 && h > w) {
+      const from = points[0];
+      const to = points[points.length - 1];
+      const turned = solve(Math.atan2(from.x - to.x, from.z - to.z));
+      if (turned.dist < best.dist * (best.dist > 1350 ? 1 : 0.8)) best = turned;
+    }
+    this.controls.maxDistance = Math.max(1350, best.dist * 1.05);
+    const offset = best.dir.multiplyScalar(best.dist);
+    if (animate) {
+      this.flyTo(best.target, offset);
+    } else {
+      this.camAnim = null;
+      this.controls.target.copy(best.target);
+      this.camera.position.copy(best.target).add(offset);
+      this.controls.update();
+    }
+  }
+
   focusWing(wing) {
     const sx = this._getSidebarShiftX(240);
     if (wing === 'east') {
@@ -20686,6 +21096,7 @@ class BigSightScene3D {
     dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.camAnim = null; // user drag overrides camera tween immediately
+      this._wake();
 
       if (e.pointerType === 'touch') {
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -20698,7 +21109,7 @@ class BigSightScene3D {
         }
       }
 
-      if (this.fpv.active && (e.pointerType !== 'touch' || activeTouches.size === 1)) {
+      if (this.fpv.active && !this._pageZoomed && (e.pointerType !== 'touch' || activeTouches.size === 1)) {
         this.fpv.dragging = true;
         this.fpv.lastDragX = e.clientX;
         this.fpv.lastDragY = e.clientY;
@@ -20706,10 +21117,13 @@ class BigSightScene3D {
       }
     });
 
+    dom.addEventListener('wheel', () => this._wake(), { passive: true });
+
     dom.addEventListener('pointermove', (e) => {
+      if (e.buttons) this._wake();
       if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (!this.fpv.active && activeTouches.size === 2) {
+        if (!this.fpv.active && !this._pageZoomed && activeTouches.size === 2) {
           const angle = getTwoTouchAngle();
           if (lastTwistAngle !== null && angle !== null) {
             let dAngle = angle - lastTwistAngle;
@@ -20938,7 +21352,25 @@ class BigSightScene3D {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
-    const t = this.clock.getElapsedTime();
+    const dt = Math.min(0.1, this.clock.getDelta());
+    const now = performance.now();
+
+    // OrbitControls glides on after the finger is lifted: it reports whether the camera still moves
+    if (!this.fpv.active && !this.camAnim && this.controls.update()) this._wake(400);
+    const moving =
+      this.fpv.active ||
+      !!this.camAnim ||
+      now < this._awakeUntil ||
+      Math.abs(this.explodeProgress - (this.exploded ? 1 : 0)) > 0.002;
+    const idleFor = now - this._lastRenderAt;
+    // The once-a-second frame repairs a canvas the browser dropped in the background
+    if (!moving && !this._dirty && !(this._headingDirty && idleFor > 100) && idleFor < 1000) return;
+    if (moving) this._animTime += dt; // decorations stand still together with the map
+    const t = this._animTime;
+    this._dirty = false;
+    this._headingDirty = false;
+    this._drawnHeading = this.userState.heading;
+    this._lastRenderAt = now;
 
     // 1. Smoothly animate Exploded Vertical View
     const targetExplode = this.exploded ? 1 : 0;
@@ -20983,7 +21415,11 @@ class BigSightScene3D {
       const ease = 1 - Math.pow(1 - p, 3);
       this.controls.target.lerpVectors(this.camAnim.startTarget, this.camAnim.endTarget, ease);
       this.camera.position.lerpVectors(this.camAnim.startCam, this.camAnim.endCam, ease);
-      if (p >= 1) this.camAnim = null;
+      this.controls.update();
+      if (p >= 1) {
+        this.camAnim = null;
+        this._wake();
+      }
     }
 
     // 3. Distance-adaptive visibility for Macro Hall Signs (Booth signage is physically printed/mounted on 3D models!)
@@ -20995,7 +21431,9 @@ class BigSightScene3D {
     const hallLabelOpacity = hasRoute ? baseHallOpacity * 0.78 : baseHallOpacity;
     for (const item of this.hallLabels) {
       const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
-      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12;
+      // The pin's own tag already names the hall: two plaques on top of each other are both unreadable
+      const underPin = !!this.targetPinData && item.hall.id === this._pinHallId && camDist < 650;
+      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12 && !underPin;
       item.sprite.material.opacity = hallLabelOpacity;
     }
 
@@ -21008,6 +21446,26 @@ class BigSightScene3D {
     for (const sp of this.macroLabels) {
       sp.visible = macroOpacity > 0.1;
       sp.material.opacity = macroOpacity;
+    }
+
+    // Area plaques (yards, stations, cosplay areas): never wider than part of the screen, and gone at booth distance -
+    // unless the camera is centred on that very place
+    const viewH = this.renderer.domElement.clientHeight || 1;
+    const viewW = this.renderer.domElement.clientWidth || 1;
+    const pxPerUnit = viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const maxPlaquePx = Math.min(viewW * 0.55, 300);
+    const plaqueOpacity = this.fpv.active ? 1 : Math.max(0, Math.min(1, (camDist - 90) / 40));
+    for (const item of this.landmarkLabels) {
+      const { sprite, landmark, baseScale } = item;
+      const centred =
+        Math.abs(landmark.x - this.controls.target.x) < 12 && Math.abs(landmark.z - this.controls.target.z) < 12;
+      const opacity = centred ? 1 : plaqueOpacity;
+      sprite.visible = opacity > 0.1;
+      sprite.material.opacity = opacity;
+      if (!sprite.visible) continue;
+      const dist = Math.max(1, sprite.getWorldPosition(this._tmpLabelPos).distanceTo(this.camera.position));
+      const shrink = this.fpv.active ? 1 : Math.min(1, maxPlaquePx / ((baseScale.x * pxPerUnit) / dist));
+      sprite.scale.set(baseScale.x * shrink, baseScale.y * shrink, 1);
     }
 
     // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills (always depth-tested!)
@@ -21080,9 +21538,6 @@ class BigSightScene3D {
       this.callbacks.onCameraUpdate(this.getCameraAzimuth(), camDist);
     }
 
-    if (!this.fpv.active) {
-      this.controls.update();
-    }
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -21277,7 +21732,7 @@ class C109App {
     this.tracker.subscribe((reason) => this._onTrackerUpdated(reason));
     this.tracker.initAsync();
     if (this._bootImportNotice) {
-      this._flashGpsStatus(this._bootImportNotice.startsWith('⚠️') ? 'warn' : 'live', this._bootImportNotice);
+      this._flashGpsStatus('idle', this._bootImportNotice);
       this._showMapToast(this._bootImportNotice, 6000);
     }
 
@@ -21293,7 +21748,33 @@ class C109App {
 
     // Default clean route view: show ONLY the single route from Current Location -> bottom Co-Pilot destination
     this._syncDefaultCopilotRoute({ focusView: false });
+    this._watchPanelSizes();
+    if (this._isPhoneLayout()) this._showOverview(false);
     this._startVenueClock();
+  }
+
+  /** Tell the stylesheet how tall the panels really are, so that nothing is placed underneath them */
+  _watchPanelSizes() {
+    const root = document.documentElement;
+    const watch = (selector, name) => {
+      const el = document.querySelector(selector);
+      const apply = () => {
+        if (el.offsetHeight > 0) root.style.setProperty(name, `${el.offsetHeight}px`);
+      };
+      apply();
+      if (typeof ResizeObserver === 'function') new ResizeObserver(apply).observe(el);
+    };
+    watch('.top-bar', '--top-bar-h');
+    watch('#route-copilot-bar', '--copilot-h');
+    watch('.fpv-dock', '--fpv-dock-h');
+    watch('.fpv-turn-card', '--fpv-turn-h');
+
+    const vv = window.visualViewport;
+    if (vv) {
+      const apply = () => this.scene3d.setPageZoomed(vv.scale > 1.01);
+      vv.addEventListener('resize', apply);
+      apply();
+    }
   }
 
   // ==================== VENUE CLOCK (JST) & UI STATE PERSISTENCE ====================
@@ -21482,6 +21963,13 @@ class C109App {
       cpStopTitle: document.getElementById('cp-stop-title'),
       cpStopTime: document.getElementById('cp-stop-time'),
       cpStopSub: document.getElementById('cp-stop-sub'),
+      cpStopRoute: document.getElementById('cp-stop-route'),
+      cpMiniRoute: document.getElementById('cp-mini-route'),
+      cpCustomNav: document.getElementById('cp-custom-nav'),
+      cpCustomTitle: document.getElementById('cp-custom-title'),
+      cpCustomRoute: document.getElementById('cp-custom-route'),
+      btnCpCustomFpv: document.getElementById('btn-cp-custom-fpv'),
+      btnCpCustomEnd: document.getElementById('btn-cp-custom-end'),
       btnCpNav: document.getElementById('btn-cp-nav'),
       btnCpSkipNext: document.getElementById('btn-cp-skip-next'),
       btnCpDoneNext: document.getElementById('btn-cp-done-next'),
@@ -21752,7 +22240,7 @@ class C109App {
       (f) => this.tracker.getCorpStatus(f.code, this.currentDay) !== 'done'
     );
     if (allPending.length === 0) {
-      this._flashGpsStatus('live', `🎉 全部 ${CORP_FREEBIES.length} 家免费企业摊均已标记为「已领」！`);
+      this._showMapToast(`🎉 全部 ${CORP_FREEBIES.length} 家免费企业摊均已标记为「已领」！`, 4000);
       return;
     }
 
@@ -21816,9 +22304,9 @@ class C109App {
       subtitle: `4F 最近未领免费无料 · ${best.summary}`,
     });
     this.el.sidebar.classList.remove('open');
-    this._flashGpsStatus(
-      'live',
-      `🧭 ${fellBackHall ? '本馆已全领，跨馆最近未领' : '最近未领'}：${shortHall} No.${best.code} ${best.name}（直线约 ${Math.round(bestRawDist)}m）`
+    this._showMapToast(
+      `🧭 ${fellBackHall ? '本馆已全领，跨馆最近未领' : '最近未领'}：${shortHall} No.${best.code} ${best.name}（直线约 ${Math.round(bestRawDist)}m）`,
+      5000
     );
   }
 
@@ -21970,6 +22458,8 @@ class C109App {
 
     if (this.circleCatalogZone === 'DAY1') {
       rows = rows.filter((c) => c.day === 1);
+    } else if (this.circleCatalogZone === 'DAY2') {
+      rows = rows.filter((c) => c.day === 2);
     } else if (this.circleCatalogZone === 'DAY3') {
       rows = rows.filter((c) => c.day === 3);
     } else if (this.circleCatalogZone === 'WALL') {
@@ -22142,7 +22632,10 @@ class C109App {
     });
 
     // Compass reset click
-    document.querySelector('.compass-widget').addEventListener('click', () => this._resetDefaultView());
+    document.querySelector('.compass-widget').addEventListener('click', () => {
+      if (this.fpvState.active) document.getElementById('btn-fpv-recenter').click();
+      else this._resetDefaultView();
+    });
 
     // Floor Filter Stack (Right HUD)
     document.querySelectorAll('.fl-btn').forEach((btn) => {
@@ -22174,6 +22667,9 @@ class C109App {
         if (parsed) {
           this._selectResolvedTarget(parsed, true);
           this.el.searchResults.classList.add('hidden');
+        } else {
+          const warning = this._boothInputWarning(this.el.searchInput.value);
+          if (warning) this._showMapToast(`⚠️ ${warning}`, 5000);
         }
       }
     });
@@ -22565,6 +23061,11 @@ class C109App {
       const target = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
       this._switchTab('nav');
       this.el.navEndInput.value = target.label;
+      if (this._isPhoneLayout()) {
+        // The card covers most of a phone screen: make room for the route it was asked to show
+        this.el.inspector.classList.add('hidden');
+        this.el.sidebar.classList.remove('open');
+      }
       this.navigateToTarget(target);
     });
 
@@ -22705,6 +23206,8 @@ class C109App {
         }
       });
     }
+    this.el.btnCpCustomFpv.addEventListener('click', () => this.startFPVGuidance(false));
+    this.el.btnCpCustomEnd.addEventListener('click', () => this._clearRoute());
     if (this.el.btnCpSkipNext) {
       this.el.btnCpSkipNext.addEventListener('click', () => {
         const stop = this._getCopilotStop();
@@ -22715,6 +23218,7 @@ class C109App {
             ? plan?.stops || []
             : (plan?.stops || []).filter((s) => s.phaseId === this.planPhaseFilter);
         const curIdx = pool.findIndex((s) => s.id === stop.id);
+        const undo = this._makeStopUndo(stop);
         this.tracker.setPlanStopSkipped(stop, this.currentDay);
         const nextStop =
           pool
@@ -22731,7 +23235,7 @@ class C109App {
           this._ensureFloorVisible(nextStop.floor || '1F');
           this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
         }
-        this._flashGpsStatus('live', `⏳ 已暂跳「${stop.code} ${stop.shortTitle}」，稍后可在台账「仅暂跳」中一键补领`);
+        this._showMapToast(`⏳ 已暂跳「${stop.code} ${stop.shortTitle}」，可在台账「仅暂跳」里补领`, 8000, undo);
       });
     }
     if (this.el.btnCpDoneNext) {
@@ -22813,7 +23317,8 @@ class C109App {
     if (dayChanged) {
       this.routeManuallyCleared = false;
       if (!this.hasCustomDestination) {
-        this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+        const mapInView = this._isPhoneLayout() && this.el.inspector.classList.contains('hidden');
+        this._syncDefaultCopilotRoute({ focusView: mapInView, keepInspector: true });
       }
       this._syncAutoTrafficPhase();
       this._saveUiState();
@@ -22955,11 +23460,30 @@ class C109App {
 
     // Filter by explicit hall number if provided (e.g., "東2 ア" -> east2)
     const anyHall = candidates;
+    let wrongHall = null; // the hall that was typed, when this block is not in it
     if (hallNum && wingFamily) {
       const expectedId = `${wingFamily}${hallNum}`;
       const exactHall = candidates.filter((b) => b.hallId === expectedId);
       if (exactHall.length > 0) candidates = exactHall;
+      else wrongHall = { id: expectedId, name: `${wingRaw === '東' ? '东' : wingRaw}${hallNum}馆` };
     }
+    const wrongHallHit = (code, alt) => {
+      const hall = HALL_BY_ID[wrongHall.id];
+      const homes = [...new Set(anyHall.map((b) => HALL_BY_ID[b.hallId].name))].join('、');
+      const why = !hall
+        ? '没有这个馆'
+        : hall.status !== 'active'
+          ? '改修闭馆中，没有摊位'
+          : anyHall[0].floor !== hall.floor
+            ? '不是社团区'
+            : '';
+      return {
+        kind: 'invalid',
+        title: `${wrongHall.name}没有 ${code}`,
+        detail: `${why ? `${wrongHall.name}${why}；` : ''}${blockChar}区在${homes}`,
+        alt,
+      };
+    };
 
     if (hasSpaceNum) {
       const hasSpace = (b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace;
@@ -22982,6 +23506,9 @@ class C109App {
       };
       // Pick the exact hall segment containing this space number (e.g. ア01-39=east1, 40-56=east2, 57-95=east3; a01-32=south2, 33-54=south1!)
       const chosen = candidates.find(hasSpace);
+      if (chosen && wrongHall) {
+        return wrongHallHit(`${blockChar}-${String(spaceNum).padStart(2, '0')}${ab}`, spaceTarget(chosen));
+      }
       if (chosen) return spaceTarget(chosen);
 
       // No such space: say which numbers exist instead of sending the user to the nearest booth
@@ -23011,7 +23538,7 @@ class C109App {
     // Block-only query (e.g. "東ア", "东B", "西め", "南a", "南k"): return ALL matching segments + primary block!
     const primary = candidates[0];
     const pHall = HALL_BY_ID[primary.hallId];
-    return {
+    const blockHit = {
       kind: 'booth',
       booth: primary,
       candidates,
@@ -23022,11 +23549,13 @@ class C109App {
       label: `${pHall.name} ${primary.code}区`,
       subtitle: `${pHall.jpName} · 编号 ${primary.minSpace}–${primary.maxSpace}`,
     };
+    return wrongHall ? wrongHallHit(`${blockChar}区`, blockHit) : blockHit;
   }
 
   /**
-   * Booth numbers that are well-formed but do not exist ("ア-99", "东2 ア-10", "1399").
+   * Booth numbers that are well-formed but do not exist ("ア-99", "东2 ア-10", "东4 ア-05", "1399", "103").
    * Returns { title, detail, alt } or null when the input is fine or is not a booth number at all.
+   * `unfinished: true` marks three digits that begin real four-digit numbers: not worth a warning while still typing.
    */
   _checkBoothInput(raw) {
     const circle = this._parseCircleCode(raw);
@@ -23034,8 +23563,23 @@ class C109App {
     const m = (raw || '')
       .normalize('NFKC')
       .trim()
-      .match(/^(?:[東东西南]\s*[1-8]\s*(?:[馆館]|ホール)?\s*(?:\(企业摊\)\s*)?)?(?:no\.?\s*|#)?([1-9]\d{3})$/i);
+      .match(/^(?:[東东西南]\s*[1-8]\s*(?:[馆館]|ホール)?\s*(?:\(企业摊\)\s*)?)?(?:no\.?\s*|#)?([1-9]\d{2,3})$/i);
     if (!m || CORPORATE_BOOTHS.some((c) => c.code === m[1])) return null;
+    if (m[1].length === 3) {
+      // A name may simply contain the number ("@Emil386")
+      const whole = new RegExp(`(?<!\\d)${m[1]}(?!\\d)`);
+      if (KNOWN_CIRCLES.some((c) => whole.test(`${c.circleName || ''} ${c.author || ''}`))) return null;
+      const codes = CORPORATE_BOOTHS.map((c) => c.code).sort();
+      const longer = codes.filter((c) => c.length === 4 && c.startsWith(m[1]));
+      const short = codes.filter((c) => c.length === 3);
+      return {
+        kind: 'invalid',
+        title: `没有企业摊 ${m[1]}`,
+        detail: longer.length ? `是不是少打了一位：${longer.join('、')}` : `三位数的企业摊只有 ${short.join('、')}`,
+        alt: null,
+        unfinished: longer.length > 0,
+      };
+    }
     const near = CORPORATE_BOOTHS.map((c) => c.code)
       .filter((c) => c.length === 4 && Math.abs(c - m[1]) <= 100)
       .sort((x, y) => Math.abs(x - m[1]) - Math.abs(y - m[1]))
@@ -23257,7 +23801,8 @@ class C109App {
     // Check direct circle space / block code parse first (works WITHOUT typing hall number, e.g. "東ア", "东B-12a", "西め", "南a")!
     const addedCircleIds = new Set();
     const addedKnownCircleIds = new Set();
-    const badBooth = this._checkBoothInput(q);
+    const checked = this._checkBoothInput(q);
+    const badBooth = checked?.unfinished ? null : checked;
     if (badBooth) {
       results.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', onClick: null });
       if (badBooth.alt) {
@@ -23717,7 +24262,7 @@ class C109App {
           <div class="insp-freebie-box">
             <div class="insp-freebie-head">
               <span>🎁 免费无料（无需消费 · ${this._escHtml(corpFreebie.tierLabel)}）</span>
-              <a class="insp-ext-link" href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px;padding:1px 6px">来源 ↗</a>
+              <a class="insp-ext-link" href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:1px 6px">来源 ↗</a>
             </div>
             <ul class="insp-freebie-list">
               ${corpFreebie.items
@@ -23897,7 +24442,7 @@ class C109App {
       ${circle.desc ? `<div><strong>新刊 / 品书信息：</strong>${this._escHtml(circle.desc)}</div>` : ''}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
       ${links.length > 0 ? `<div class="insp-link-row">${links.join('')}</div>` : ''}
-      <div style="color:var(--text-muted);font-size:10.5px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
+      <div style="color:var(--text-muted);font-size:11px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
     `;
 
     this.el.inspSpacePicker.classList.add('hidden');
@@ -24328,7 +24873,8 @@ class C109App {
 
     const addedNavBlockIds = new Set();
     const addedNavCircleIds = new Set();
-    const badBooth = this._checkBoothInput(q);
+    const checked = this._checkBoothInput(q);
+    const badBooth = checked?.unfinished ? null : checked;
     if (badBooth) {
       items.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', resolved: null });
       if (badBooth.alt) {
@@ -24695,10 +25241,27 @@ class C109App {
     this._saveUiState();
   }
 
-  _showMapToast(msg, ms = 2200) {
+  /** @param action optional button { label, run } */
+  _showMapToast(msg, ms = 2200, action = null) {
+    if (this.fpvState?.active && !action) {
+      this._showFPVToast(msg, ms); // the map toast would sit behind the first-person panels
+      return;
+    }
     const el = this.el.mapToast;
     if (!el) return;
     el.textContent = msg;
+    el.classList.toggle('has-action', !!action);
+    if (action) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-toast-btn';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => {
+        el.classList.add('hidden');
+        action.run();
+      });
+      el.appendChild(btn);
+    }
     el.classList.remove('hidden');
     if (this._mapToastTimer) clearTimeout(this._mapToastTimer);
     this._mapToastTimer = setTimeout(() => {
@@ -24775,8 +25338,50 @@ class C109App {
     document.querySelectorAll('.fl-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.floor === 'ALL');
     });
-    this.scene3d.resetOverview(true);
-    this._showMapToast('🏠 已恢复默认全景视角');
+    if (this._showOverview()) this._showMapToast('🏠 已恢复默认视角：起点 → 目的地');
+    else this._showMapToast('🏠 已恢复默认全景视角');
+  }
+
+  _isPhoneLayout() {
+    return window.innerWidth <= 920;
+  }
+
+  /** Default view. The whole venue does not fit an upright phone, so there it frames the current route instead. */
+  _showOverview(animate = true) {
+    if (this._isPhoneLayout() && window.innerHeight > window.innerWidth && this._frameRoute(animate)) return true;
+    this.scene3d.resetOverview(animate);
+    return false;
+  }
+
+  /** Bring start, route and destination into the part of the screen that no panel covers */
+  _frameRoute(animate = true) {
+    const route = this.activeRoute;
+    if (!route || !this.activeTarget) return false;
+    const { userPos: from, activeTarget: to } = this;
+    this.scene3d.fitPoints(
+      [
+        { x: from.x, z: from.z, floor: from.floor, tag: true },
+        ...route.points.map((p) => ({ x: p.x, z: p.z, floor: p.floor })),
+        { x: to.x, z: to.z, floor: to.floor, tag: true },
+      ],
+      this._mapInsets(),
+      { animate }
+    );
+    return true;
+  }
+
+  /** How much of the map each edge's panels cover, in px */
+  _mapInsets() {
+    const top = document.querySelector('.top-bar').getBoundingClientRect().bottom;
+    const hud = document.querySelector('.right-hud').getBoundingClientRect();
+    const card = [this.el.inspector, this.el.routeCopilotBar].find((e) => e && !e.classList.contains('hidden'));
+    if (card) this._lastCardTop = window.innerHeight - card.getBoundingClientRect().top;
+    return {
+      top: top + 14,
+      right: window.innerWidth - hud.left + 10,
+      bottom: (this._lastCardTop || 190) + 16,
+      left: 14,
+    };
   }
 
   // ==================== ONE-THUMB "WHERE AM I?" QUICK LOCATOR MODAL ====================
@@ -24825,7 +25430,7 @@ class C109App {
         const btn = document.createElement('button');
         btn.className = `loc-tile ${b.kind === 'wall' ? 'wall' : ''} ${absent ? 'absent' : ''}`;
         btn.innerHTML = b.kind === 'wall'
-          ? `<span>${b.code}</span><small style="font-size:9px;font-weight:700">${b.minSpace}-${b.maxSpace}</small>`
+          ? `<span>${b.code}</span><small style="font-size:11px;font-weight:700">${b.minSpace}-${b.maxSpace}</small>`
           : `<span>${b.code}</span>`;
         btn.title = `${HALL_BY_ID[hallId].name} ${b.code}区 (${b.minSpace}–${b.maxSpace})${absent ? ` · ${this.currentDay}日目无此区` : ''}`;
         btn.addEventListener('click', () => {
@@ -25660,7 +26265,13 @@ class C109App {
 
     this.el.routePanel.classList.remove('hidden');
 
-    if (focusView) {
+    if (focusView && this._isPhoneLayout()) {
+      // Next frame: panels that open or close together with this call have their final size then
+      cancelAnimationFrame(this._frameRouteRaf);
+      this._frameRouteRaf = requestAnimationFrame(() => {
+        if (!this.fpvState.active) this._frameRoute();
+      });
+    } else if (focusView) {
       // Frame midpoint between start and end with generous margin & desktop sidebar offset
       const midX = (this.userPos.x + target.x) / 2;
       const midZ = (this.userPos.z + target.z) / 2;
@@ -25686,7 +26297,7 @@ class C109App {
     this.el.routeBlockedBox.classList.add('hidden');
     if (wasCustom) {
       this.routeManuallyCleared = false;
-      this._syncDefaultCopilotRoute({ focusView: false });
+      this._syncDefaultCopilotRoute({ focusView: this._isPhoneLayout() });
       this._showMapToast('↩️ 已清除自定义终点，已恢复显示下方滑动栏目的地路线');
     } else {
       this.routeManuallyCleared = true;
@@ -26718,7 +27329,8 @@ class C109App {
         this.userPos = { ...this.userPos, x: endPt.x, z: endPt.z, floor: endPt.floor };
         this._syncUserFloorUI(endPt.floor);
         this.scene3d.setUserPosition({ x: endPt.x, z: endPt.z, floor: endPt.floor, accuracy: 5, visible: true });
-        this._flashGpsStatus('live', `🏁 模拟导航已抵达：${endPt.label}`);
+        this._flashGpsStatus('sim', `🏁 模拟导航已抵达：${endPt.label}`);
+        this._showMapToast(`🏁 模拟导航已抵达：${endPt.label}`, 4000);
         this._stopWalkSimulation();
         return;
       }
@@ -27213,7 +27825,7 @@ class C109App {
         }
         if (this.planOverlayVisible) {
           this._setFloorView('ALL');
-          this.scene3d.resetOverview(true);
+          this._showOverview();
         }
       });
       this.el.dpPhasePills.appendChild(allBtn);
@@ -27373,7 +27985,7 @@ class C109App {
       plan.day
     );
     box.classList.remove('hidden');
-    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 已领 ${uCounts.done}${uCounts.skip > 0 ? ` · 暂跳 ${uCounts.skip}` : ''} · 跨日同步）`;
+    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 已领 ${uCounts.done}${uCounts.skip > 0 ? ` · 暂跳 ${uCounts.skip}` : ''}，每天分开记录）`;
     listEl.innerHTML = '';
 
     const hallGroups = [
@@ -27403,7 +28015,7 @@ class C109App {
           .join('；');
 
         card.innerHTML = `
-          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记顺手已领（跨日同步至Day 2与台账）" />
+          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记${plan.day}日目顺手已领（每天分开记录，与台账同步）" />
           <div class="dp-unsched-body">
             <div class="dp-unsched-head">
               <span class="dp-unsched-code">No.${this._escHtml(f.code)}</span>
@@ -27578,11 +28190,23 @@ class C109App {
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
     }
 
+    const routingThis =
+      !this.hasCustomDestination &&
+      !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
+    const route = this.activeRoute;
+    const routeText = route ? `${route.totalDist} m · 约 ${route.normalMin}–${route.crowdMin} 分` : '';
+    this.el.cpStopRoute.textContent = routingThis ? `🚶 ${routeText}` : '';
+    this.el.cpMiniRoute.textContent = routingThis || this.hasCustomDestination ? routeText : '';
+    // Navigating somewhere that is not the stop shown below: say where to, how far, and how to end it
+    const custom = this.hasCustomDestination && this.activeTarget;
+    this.el.cpCustomNav.classList.toggle('hidden', !custom);
+    if (custom) {
+      this.el.cpCustomTitle.textContent = `正在去：${this.activeTarget.label.replace(/\s*\(企业摊\)/, '')}`;
+      this.el.cpCustomRoute.textContent = route ? `🚶 ${routeText}` : '⛔ 当前管制下到不了';
+      this.el.btnCpCustomFpv.classList.toggle('hidden', !route);
+    }
     if (this.el.btnCpNav) {
-      const routingThis =
-        !this.hasCustomDestination &&
-        !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
-      this.el.btnCpNav.textContent = routingThis ? '👁️ 开启实景导引' : '🧭 导航去这';
+      this.el.btnCpNav.textContent = routingThis ? '👁️ 实景导引' : '🧭 导航去这';
       this.el.btnCpNav.className = routingThis ? 'cp-act-btn fpv-ready' : 'cp-act-btn primary';
     }
     if (this.el.btnCpSkipNext) {
@@ -27611,7 +28235,7 @@ class C109App {
         }
         if (this.planOverlayVisible) {
           this._setFloorView('ALL');
-          this.scene3d.resetOverview(true);
+          this._showOverview();
         }
       });
       for (const p of plan.phases) {
@@ -27747,9 +28371,52 @@ class C109App {
     this.el.sidebar.classList.remove('open');
   }
 
+  /** Remember everything 已去·下站 / 暂跳 changes. Returns the 撤销 button for the toast. */
+  _makeStopUndo(stop) {
+    const day = stop.day || this.currentDay;
+    const before = {
+      status: this.tracker.getPlanStopStatus(stop, day),
+      userPos: { ...this.userPos },
+      startText: this.el.navStartInput.value,
+      phaseFilter: this.planPhaseFilter,
+      focusStopId: stop.id,
+      custom: this.hasCustomDestination ? this.activeTarget : null,
+      cleared: this.routeManuallyCleared,
+      lastCheckedCorpPos: this.lastCheckedCorpPos,
+    };
+    return {
+      label: '撤销',
+      run: () => {
+        if (stop.corpCode && stop.kind !== 'event') this.tracker.setCorpStatus(stop.corpCode, before.status, day);
+        else this.tracker.setPlanStopDone(stop, before.status === 'done', day);
+        this.lastCheckedCorpPos = before.lastCheckedCorpPos;
+        if (this.currentDay !== day) return; // the other day's screen has nothing else to put back
+        // Leave the position alone when GPS, a step or the user has moved it in the meantime
+        const nt = stop.navTarget;
+        if (nt && this.userPos.source === 'manual' && this.userPos.x === nt.x && this.userPos.z === nt.z) {
+          this.userPos = before.userPos;
+          this.el.navStartInput.value = before.startText;
+          this._syncUserFloorUI(this.userPos.floor);
+          this.scene3d.setUserPosition({ ...this.userPos, visible: !this.fpvState.active });
+          this._saveUiState();
+        }
+        this.planPhaseFilter = before.phaseFilter;
+        this.planFocusStopId = before.focusStopId;
+        this.hasCustomDestination = !!before.custom;
+        this.routeManuallyCleared = before.cleared;
+        this._syncDayPlan3D();
+        this._renderDayPlan();
+        if (before.custom) this.navigateToTarget(before.custom);
+        else this._syncDefaultCopilotRoute({ focusView: true });
+        this._showMapToast(`↩️ 已撤销，回到「${stop.code} ${stop.shortTitle}」`);
+      },
+    };
+  }
+
   _setStopAsStartAndNavNext(stop) {
     const plan = getDayPlan(stop.day || this.currentDay);
     if (!plan) return;
+    const undo = this._makeStopUndo(stop);
     // Mark current stop visited & update user position to this stop
     this._togglePlanStopDone(stop, true, plan.day);
     if (stop.navTarget) {
@@ -27790,7 +28457,7 @@ class C109App {
     this._renderCopilotBar();
 
     if (!next) {
-      alert(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`);
+      this._showMapToast(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`, 12000, undo);
       return;
     }
     this.el.navEndInput.value = next.code;
@@ -27800,6 +28467,9 @@ class C109App {
       pinSubtitle: `${next.code}${next.timeSlot ? ` · ${next.timeSlot}` : ''}`,
     });
     this.el.sidebar.classList.remove('open');
+    // A blocked next stop has just put its own message on screen: keep it, but still offer the way back
+    const blocked = this._lastBlockedKey ? `，但「${TRAFFIC_PHASES[this.trafficPhase].name}」下到不了下一站 ${next.code}` : '';
+    this._showMapToast(`✅ 已去「${stop.code} ${stop.shortTitle}」${blocked}`, 8000, undo);
   }
 
   _importDayPlanToChecklist() {
@@ -27821,7 +28491,7 @@ class C109App {
     }
     this._saveChecklist();
     this._renderChecklist();
-    this._flashGpsStatus('live', added > 0 ? `已同步 ${added} 个 ${this.currentDay}日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中');
+    this._showMapToast(added > 0 ? `已同步 ${added} 个 ${this.currentDay}日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中', 4000);
   }
 
   // ==================== PERSISTENCE / RECOVERY URL / GITHUB GIST CLOUD SYNC ====================
@@ -27861,6 +28531,9 @@ class C109App {
         btn.classList.add('synced');
       } else if (st === 'offline_queued') {
         btn.textContent = '☁️ 待补传';
+        btn.classList.add('queued');
+      } else if (st === 'error' && this.tracker.pendingCloudSync) {
+        btn.textContent = '☁️ 待重试';
         btn.classList.add('queued');
       } else if (st === 'error') {
         btn.textContent = '⚠️ 同步失败';
@@ -28048,7 +28721,7 @@ class C109App {
           }
           this._renderSyncModalStatus();
         } catch (err) {
-          this._setSyncFeedback(`⚠️ ${err.message || '云同步失败'}`, 'err');
+          this._setSyncFeedback(`⚠️ ${(err.retry && this.tracker.cloudMessage) || err.message || '云同步失败'}`, 'err');
         } finally {
           this.el.btnSyncGistNow.disabled = false;
         }
@@ -28080,7 +28753,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v60 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v61 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -28158,12 +28831,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);

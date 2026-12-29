@@ -118,6 +118,16 @@ export class BigSightScene3D {
     this.pointerDownPos = { x: 0, y: 0 };
     this.clock = new THREE.Clock();
 
+    // Drawing on demand: full frame rate while the view moves, no drawing while it stands still
+    this._animTime = 0;
+    this._awakeUntil = 0;
+    this._dirty = true;
+    this._headingDirty = false;
+    this._lastRenderAt = 0;
+    this._drawnHeading = 0;
+    this._pageZoomed = false;
+    this._tmpLabelPos = new THREE.Vector3();
+
     this._initRenderer();
     this._initLights();
     this._buildEnvironment();
@@ -139,7 +149,38 @@ export class BigSightScene3D {
 
     this.applyDay(1);
     this.resetOverview(false);
+    this._redrawAfterPublicCalls();
     this._animate();
+  }
+
+  /** Keep drawing at full frame rate for a moment (touches, camera moves) */
+  _wake(ms = 2500) {
+    this._awakeUntil = Math.max(this._awakeUntil, performance.now() + ms);
+  }
+
+  /** Everything the app can change goes through a public method: redraw after each of them */
+  _redrawAfterPublicCalls() {
+    for (const name of Object.getOwnPropertyNames(BigSightScene3D.prototype)) {
+      // setUserHeading fires up to 60 times a second on a phone and decides for itself
+      if (name === 'constructor' || name === 'setUserHeading' || name.startsWith('_') || name.startsWith('get')) continue;
+      const method = this[name];
+      this[name] = (...args) => {
+        this._dirty = true;
+        return method.apply(this, args);
+      };
+    }
+  }
+
+  /**
+   * While the browser page itself is pinch-zoomed, fingers must scroll and un-zoom the page,
+   * otherwise a map that swallows every touch leaves no way back.
+   */
+  setPageZoomed(zoomed) {
+    this._pageZoomed = !!zoomed;
+    this.fpv.dragging = false;
+    // The container counts as well: the strictest setting among the ancestors wins
+    for (const el of [this.container, this.renderer.domElement]) el.style.touchAction = zoomed ? 'auto' : 'none';
+    this.controls.enabled = !zoomed && !this.fpv.active;
   }
 
   _initRenderer() {
@@ -170,6 +211,10 @@ export class BigSightScene3D {
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       if (this.activeRoute) this._rebuildRouteMeshes();
       if (this.planData && this.planOverlayVisible) this._rebuildPlanMeshes();
+      this._dirty = true;
+    });
+    document.addEventListener('visibilitychange', () => {
+      this._dirty = true;
     });
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -1798,7 +1843,7 @@ export class BigSightScene3D {
           isCross ? lm.z - 16 : lm.z
         );
         parent.add(sp);
-        this.landmarkLabels.push({ sprite: sp, landmark: lm });
+        this.landmarkLabels.push({ sprite: sp, landmark: lm, baseScale: sp.scale.clone() });
       }
     }
   }
@@ -2445,6 +2490,9 @@ export class BigSightScene3D {
       9.5
     );
     this.userLabel.position.set(0, 16.8, 0);
+    // Like the destination tag, the start tag shows through buildings: the conference tower hides the usual start
+    this.userLabel.material.depthTest = false;
+    this.userLabel.renderOrder = 44;
     this.userGroup.add(this.userLabel);
     this._lastUserLabelKey = '';
 
@@ -2538,6 +2586,8 @@ export class BigSightScene3D {
     if (this.userHeadingGroup) {
       this.userHeadingGroup.rotation.y = -headingRad;
     }
+    // A hand-held phone never reports the exact same heading twice: ignore turns too small to see
+    if (this.userState.visible && Math.abs(headingRad - this._drawnHeading) > 0.03) this._headingDirty = true;
   }
 
   /**
@@ -2598,6 +2648,8 @@ export class BigSightScene3D {
   showTargetPin({ x, z, floor = '1F', title = '目标摊位', subtitle = '' }) {
     this.clearTargetPin();
     this.targetPinData = { x, z, floor };
+    this._pinHallId =
+      HALLS.find((h) => h.floor === floor && Math.abs(x - h.x) <= h.w / 2 && Math.abs(z - h.z) <= h.d / 2)?.id || null;
 
     const y = this._getCurrentFloorY(floor);
     const pinMeshGroup = new THREE.Group();
@@ -3222,7 +3274,7 @@ export class BigSightScene3D {
     if (!this.fpv.active) return;
     this.fpv.active = false;
     this.fpv.dragging = false;
-    this.controls.enabled = true;
+    this.controls.enabled = !this._pageZoomed;
     this.camera.near = 1;
     this.camera.fov = 42;
     this.camera.updateProjectionMatrix();
@@ -3301,6 +3353,87 @@ export class BigSightScene3D {
     }
   }
 
+  /**
+   * Fly to a view that shows all points inside the free part of the screen.
+   * @param points [{ x, z, floor }]
+   * @param insets { top, right, bottom, left } in px: areas covered by panels
+   */
+  fitPoints(points, insets, { minDist = 95, animate = true } = {}) {
+    if (!points || points.length === 0) return;
+    const w = this.renderer.domElement.clientWidth || 1;
+    const h = this.renderer.domElement.clientHeight || 1;
+    const free = {
+      x0: insets.left,
+      x1: Math.max(insets.left + 60, w - insets.right),
+      y0: insets.top,
+      y1: Math.max(insets.top + 60, h - insets.bottom),
+    };
+    const world = [];
+    for (const p of points) {
+      const y = this._getCurrentFloorY(p.floor || '1F');
+      world.push(new THREE.Vector3(p.x, y, p.z));
+    }
+    // Start / target carry a name tag: about 26 units wide, 20 above the floor, always facing the camera
+    const tags = points.filter((p) => p.tag).map((p) => new THREE.Vector3(p.x, this._getCurrentFloorY(p.floor || '1F') + 20, p.z));
+    const cam = this.camera.clone();
+    const v = new THREE.Vector3();
+
+    const solve = (azimuth) => {
+      const dir = new THREE.Vector3(Math.sin(azimuth) * 0.7, 0.72, Math.cos(azimuth) * 0.7).normalize();
+      const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+      const ahead = new THREE.Vector3(-Math.sin(azimuth), 0, -Math.cos(azimuth));
+      const all = [...world];
+      for (const tag of tags) all.push(tag.clone().addScaledVector(right, 13), tag.clone().addScaledVector(right, -13));
+      const target = new THREE.Vector3();
+      for (const p of all) target.add(p);
+      target.divideScalar(all.length);
+      let dist = 400;
+      for (let i = 0; i < 40; i++) {
+        cam.position.copy(target).addScaledVector(dir, dist);
+        cam.lookAt(target);
+        cam.updateMatrixWorld();
+        let x0 = Infinity;
+        let x1 = -Infinity;
+        let y0 = Infinity;
+        let y1 = -Infinity;
+        for (const p of all) {
+          v.copy(p).project(cam);
+          const px = ((v.x + 1) / 2) * w;
+          const py = ((1 - v.y) / 2) * h;
+          x0 = Math.min(x0, px);
+          x1 = Math.max(x1, px);
+          y0 = Math.min(y0, py);
+          y1 = Math.max(y1, py);
+        }
+        const unitsPerPx = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / h;
+        target.addScaledVector(right, ((x0 + x1) / 2 - (free.x0 + free.x1) / 2) * unitsPerPx);
+        target.addScaledVector(ahead, -(((y0 + y1) / 2 - (free.y0 + free.y1) / 2) * unitsPerPx) / 0.72);
+        const ratio = Math.max((x1 - x0) / (free.x1 - free.x0), (y1 - y0) / (free.y1 - free.y0));
+        dist = Math.max(minDist, Math.min(1800, dist * Math.max(0.5, Math.min(2, ratio))));
+      }
+      return { target, dist, dir };
+    };
+
+    // Usual orientation first. A long east-west route does not fit an upright phone that way: turn it to run up the screen
+    let best = solve(0);
+    if (best.dist > 620 && h > w) {
+      const from = points[0];
+      const to = points[points.length - 1];
+      const turned = solve(Math.atan2(from.x - to.x, from.z - to.z));
+      if (turned.dist < best.dist * (best.dist > 1350 ? 1 : 0.8)) best = turned;
+    }
+    this.controls.maxDistance = Math.max(1350, best.dist * 1.05);
+    const offset = best.dir.multiplyScalar(best.dist);
+    if (animate) {
+      this.flyTo(best.target, offset);
+    } else {
+      this.camAnim = null;
+      this.controls.target.copy(best.target);
+      this.camera.position.copy(best.target).add(offset);
+      this.controls.update();
+    }
+  }
+
   focusWing(wing) {
     const sx = this._getSidebarShiftX(240);
     if (wing === 'east') {
@@ -3369,6 +3502,7 @@ export class BigSightScene3D {
     dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.camAnim = null; // user drag overrides camera tween immediately
+      this._wake();
 
       if (e.pointerType === 'touch') {
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3381,7 +3515,7 @@ export class BigSightScene3D {
         }
       }
 
-      if (this.fpv.active && (e.pointerType !== 'touch' || activeTouches.size === 1)) {
+      if (this.fpv.active && !this._pageZoomed && (e.pointerType !== 'touch' || activeTouches.size === 1)) {
         this.fpv.dragging = true;
         this.fpv.lastDragX = e.clientX;
         this.fpv.lastDragY = e.clientY;
@@ -3389,10 +3523,13 @@ export class BigSightScene3D {
       }
     });
 
+    dom.addEventListener('wheel', () => this._wake(), { passive: true });
+
     dom.addEventListener('pointermove', (e) => {
+      if (e.buttons) this._wake();
       if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (!this.fpv.active && activeTouches.size === 2) {
+        if (!this.fpv.active && !this._pageZoomed && activeTouches.size === 2) {
           const angle = getTwoTouchAngle();
           if (lastTwistAngle !== null && angle !== null) {
             let dAngle = angle - lastTwistAngle;
@@ -3621,7 +3758,25 @@ export class BigSightScene3D {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
-    const t = this.clock.getElapsedTime();
+    const dt = Math.min(0.1, this.clock.getDelta());
+    const now = performance.now();
+
+    // OrbitControls glides on after the finger is lifted: it reports whether the camera still moves
+    if (!this.fpv.active && !this.camAnim && this.controls.update()) this._wake(400);
+    const moving =
+      this.fpv.active ||
+      !!this.camAnim ||
+      now < this._awakeUntil ||
+      Math.abs(this.explodeProgress - (this.exploded ? 1 : 0)) > 0.002;
+    const idleFor = now - this._lastRenderAt;
+    // The once-a-second frame repairs a canvas the browser dropped in the background
+    if (!moving && !this._dirty && !(this._headingDirty && idleFor > 100) && idleFor < 1000) return;
+    if (moving) this._animTime += dt; // decorations stand still together with the map
+    const t = this._animTime;
+    this._dirty = false;
+    this._headingDirty = false;
+    this._drawnHeading = this.userState.heading;
+    this._lastRenderAt = now;
 
     // 1. Smoothly animate Exploded Vertical View
     const targetExplode = this.exploded ? 1 : 0;
@@ -3666,7 +3821,11 @@ export class BigSightScene3D {
       const ease = 1 - Math.pow(1 - p, 3);
       this.controls.target.lerpVectors(this.camAnim.startTarget, this.camAnim.endTarget, ease);
       this.camera.position.lerpVectors(this.camAnim.startCam, this.camAnim.endCam, ease);
-      if (p >= 1) this.camAnim = null;
+      this.controls.update();
+      if (p >= 1) {
+        this.camAnim = null;
+        this._wake();
+      }
     }
 
     // 3. Distance-adaptive visibility for Macro Hall Signs (Booth signage is physically printed/mounted on 3D models!)
@@ -3678,7 +3837,9 @@ export class BigSightScene3D {
     const hallLabelOpacity = hasRoute ? baseHallOpacity * 0.78 : baseHallOpacity;
     for (const item of this.hallLabels) {
       const floorAllowed = showAllFloors || item.hall.floor === this.floorFilter;
-      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12;
+      // The pin's own tag already names the hall: two plaques on top of each other are both unreadable
+      const underPin = !!this.targetPinData && item.hall.id === this._pinHallId && camDist < 650;
+      item.sprite.visible = !this.fpv.active && floorAllowed && hallLabelOpacity > 0.12 && !underPin;
       item.sprite.material.opacity = hallLabelOpacity;
     }
 
@@ -3691,6 +3852,26 @@ export class BigSightScene3D {
     for (const sp of this.macroLabels) {
       sp.visible = macroOpacity > 0.1;
       sp.material.opacity = macroOpacity;
+    }
+
+    // Area plaques (yards, stations, cosplay areas): never wider than part of the screen, and gone at booth distance -
+    // unless the camera is centred on that very place
+    const viewH = this.renderer.domElement.clientHeight || 1;
+    const viewW = this.renderer.domElement.clientWidth || 1;
+    const pxPerUnit = viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const maxPlaquePx = Math.min(viewW * 0.55, 300);
+    const plaqueOpacity = this.fpv.active ? 1 : Math.max(0, Math.min(1, (camDist - 90) / 40));
+    for (const item of this.landmarkLabels) {
+      const { sprite, landmark, baseScale } = item;
+      const centred =
+        Math.abs(landmark.x - this.controls.target.x) < 12 && Math.abs(landmark.z - this.controls.target.z) < 12;
+      const opacity = centred ? 1 : plaqueOpacity;
+      sprite.visible = opacity > 0.1;
+      sprite.material.opacity = opacity;
+      if (!sprite.visible) continue;
+      const dist = Math.max(1, sprite.getWorldPosition(this._tmpLabelPos).distanceTo(this.camera.position));
+      const shrink = this.fpv.active ? 1 : Math.min(1, maxPlaquePx / ((baseScale.x * pxPerUnit) / dist));
+      sprite.scale.set(baseScale.x * shrink, baseScale.y * shrink, 1);
     }
 
     // 3b. Distance-adaptive & FPV scaling for 3D Access Gate pills (always depth-tested!)
@@ -3763,9 +3944,6 @@ export class BigSightScene3D {
       this.callbacks.onCameraUpdate(this.getCameraAzimuth(), camDist);
     }
 
-    if (!this.fpv.active) {
-      this.controls.update();
-    }
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -183,7 +183,7 @@ class C109App {
     this.tracker.subscribe((reason) => this._onTrackerUpdated(reason));
     this.tracker.initAsync();
     if (this._bootImportNotice) {
-      this._flashGpsStatus(this._bootImportNotice.startsWith('⚠️') ? 'warn' : 'live', this._bootImportNotice);
+      this._flashGpsStatus('idle', this._bootImportNotice);
       this._showMapToast(this._bootImportNotice, 6000);
     }
 
@@ -199,7 +199,33 @@ class C109App {
 
     // Default clean route view: show ONLY the single route from Current Location -> bottom Co-Pilot destination
     this._syncDefaultCopilotRoute({ focusView: false });
+    this._watchPanelSizes();
+    if (this._isPhoneLayout()) this._showOverview(false);
     this._startVenueClock();
+  }
+
+  /** Tell the stylesheet how tall the panels really are, so that nothing is placed underneath them */
+  _watchPanelSizes() {
+    const root = document.documentElement;
+    const watch = (selector, name) => {
+      const el = document.querySelector(selector);
+      const apply = () => {
+        if (el.offsetHeight > 0) root.style.setProperty(name, `${el.offsetHeight}px`);
+      };
+      apply();
+      if (typeof ResizeObserver === 'function') new ResizeObserver(apply).observe(el);
+    };
+    watch('.top-bar', '--top-bar-h');
+    watch('#route-copilot-bar', '--copilot-h');
+    watch('.fpv-dock', '--fpv-dock-h');
+    watch('.fpv-turn-card', '--fpv-turn-h');
+
+    const vv = window.visualViewport;
+    if (vv) {
+      const apply = () => this.scene3d.setPageZoomed(vv.scale > 1.01);
+      vv.addEventListener('resize', apply);
+      apply();
+    }
   }
 
   // ==================== VENUE CLOCK (JST) & UI STATE PERSISTENCE ====================
@@ -388,6 +414,13 @@ class C109App {
       cpStopTitle: document.getElementById('cp-stop-title'),
       cpStopTime: document.getElementById('cp-stop-time'),
       cpStopSub: document.getElementById('cp-stop-sub'),
+      cpStopRoute: document.getElementById('cp-stop-route'),
+      cpMiniRoute: document.getElementById('cp-mini-route'),
+      cpCustomNav: document.getElementById('cp-custom-nav'),
+      cpCustomTitle: document.getElementById('cp-custom-title'),
+      cpCustomRoute: document.getElementById('cp-custom-route'),
+      btnCpCustomFpv: document.getElementById('btn-cp-custom-fpv'),
+      btnCpCustomEnd: document.getElementById('btn-cp-custom-end'),
       btnCpNav: document.getElementById('btn-cp-nav'),
       btnCpSkipNext: document.getElementById('btn-cp-skip-next'),
       btnCpDoneNext: document.getElementById('btn-cp-done-next'),
@@ -658,7 +691,7 @@ class C109App {
       (f) => this.tracker.getCorpStatus(f.code, this.currentDay) !== 'done'
     );
     if (allPending.length === 0) {
-      this._flashGpsStatus('live', `🎉 全部 ${CORP_FREEBIES.length} 家免费企业摊均已标记为「已领」！`);
+      this._showMapToast(`🎉 全部 ${CORP_FREEBIES.length} 家免费企业摊均已标记为「已领」！`, 4000);
       return;
     }
 
@@ -722,9 +755,9 @@ class C109App {
       subtitle: `4F 最近未领免费无料 · ${best.summary}`,
     });
     this.el.sidebar.classList.remove('open');
-    this._flashGpsStatus(
-      'live',
-      `🧭 ${fellBackHall ? '本馆已全领，跨馆最近未领' : '最近未领'}：${shortHall} No.${best.code} ${best.name}（直线约 ${Math.round(bestRawDist)}m）`
+    this._showMapToast(
+      `🧭 ${fellBackHall ? '本馆已全领，跨馆最近未领' : '最近未领'}：${shortHall} No.${best.code} ${best.name}（直线约 ${Math.round(bestRawDist)}m）`,
+      5000
     );
   }
 
@@ -876,6 +909,8 @@ class C109App {
 
     if (this.circleCatalogZone === 'DAY1') {
       rows = rows.filter((c) => c.day === 1);
+    } else if (this.circleCatalogZone === 'DAY2') {
+      rows = rows.filter((c) => c.day === 2);
     } else if (this.circleCatalogZone === 'DAY3') {
       rows = rows.filter((c) => c.day === 3);
     } else if (this.circleCatalogZone === 'WALL') {
@@ -1048,7 +1083,10 @@ class C109App {
     });
 
     // Compass reset click
-    document.querySelector('.compass-widget').addEventListener('click', () => this._resetDefaultView());
+    document.querySelector('.compass-widget').addEventListener('click', () => {
+      if (this.fpvState.active) document.getElementById('btn-fpv-recenter').click();
+      else this._resetDefaultView();
+    });
 
     // Floor Filter Stack (Right HUD)
     document.querySelectorAll('.fl-btn').forEach((btn) => {
@@ -1080,6 +1118,9 @@ class C109App {
         if (parsed) {
           this._selectResolvedTarget(parsed, true);
           this.el.searchResults.classList.add('hidden');
+        } else {
+          const warning = this._boothInputWarning(this.el.searchInput.value);
+          if (warning) this._showMapToast(`⚠️ ${warning}`, 5000);
         }
       }
     });
@@ -1471,6 +1512,11 @@ class C109App {
       const target = this.inspectedItem.exactTarget || this.inspectedItem.navTarget;
       this._switchTab('nav');
       this.el.navEndInput.value = target.label;
+      if (this._isPhoneLayout()) {
+        // The card covers most of a phone screen: make room for the route it was asked to show
+        this.el.inspector.classList.add('hidden');
+        this.el.sidebar.classList.remove('open');
+      }
       this.navigateToTarget(target);
     });
 
@@ -1611,6 +1657,8 @@ class C109App {
         }
       });
     }
+    this.el.btnCpCustomFpv.addEventListener('click', () => this.startFPVGuidance(false));
+    this.el.btnCpCustomEnd.addEventListener('click', () => this._clearRoute());
     if (this.el.btnCpSkipNext) {
       this.el.btnCpSkipNext.addEventListener('click', () => {
         const stop = this._getCopilotStop();
@@ -1621,6 +1669,7 @@ class C109App {
             ? plan?.stops || []
             : (plan?.stops || []).filter((s) => s.phaseId === this.planPhaseFilter);
         const curIdx = pool.findIndex((s) => s.id === stop.id);
+        const undo = this._makeStopUndo(stop);
         this.tracker.setPlanStopSkipped(stop, this.currentDay);
         const nextStop =
           pool
@@ -1637,7 +1686,7 @@ class C109App {
           this._ensureFloorVisible(nextStop.floor || '1F');
           this.scene3d.focusPoint(nextStop.x, nextStop.z, nextStop.floor || '1F', nextStop.floor === '4F' ? 68 : 48);
         }
-        this._flashGpsStatus('live', `⏳ 已暂跳「${stop.code} ${stop.shortTitle}」，稍后可在台账「仅暂跳」中一键补领`);
+        this._showMapToast(`⏳ 已暂跳「${stop.code} ${stop.shortTitle}」，可在台账「仅暂跳」里补领`, 8000, undo);
       });
     }
     if (this.el.btnCpDoneNext) {
@@ -1719,7 +1768,8 @@ class C109App {
     if (dayChanged) {
       this.routeManuallyCleared = false;
       if (!this.hasCustomDestination) {
-        this._syncDefaultCopilotRoute({ focusView: false, keepInspector: true });
+        const mapInView = this._isPhoneLayout() && this.el.inspector.classList.contains('hidden');
+        this._syncDefaultCopilotRoute({ focusView: mapInView, keepInspector: true });
       }
       this._syncAutoTrafficPhase();
       this._saveUiState();
@@ -1861,11 +1911,30 @@ class C109App {
 
     // Filter by explicit hall number if provided (e.g., "東2 ア" -> east2)
     const anyHall = candidates;
+    let wrongHall = null; // the hall that was typed, when this block is not in it
     if (hallNum && wingFamily) {
       const expectedId = `${wingFamily}${hallNum}`;
       const exactHall = candidates.filter((b) => b.hallId === expectedId);
       if (exactHall.length > 0) candidates = exactHall;
+      else wrongHall = { id: expectedId, name: `${wingRaw === '東' ? '东' : wingRaw}${hallNum}馆` };
     }
+    const wrongHallHit = (code, alt) => {
+      const hall = HALL_BY_ID[wrongHall.id];
+      const homes = [...new Set(anyHall.map((b) => HALL_BY_ID[b.hallId].name))].join('、');
+      const why = !hall
+        ? '没有这个馆'
+        : hall.status !== 'active'
+          ? '改修闭馆中，没有摊位'
+          : anyHall[0].floor !== hall.floor
+            ? '不是社团区'
+            : '';
+      return {
+        kind: 'invalid',
+        title: `${wrongHall.name}没有 ${code}`,
+        detail: `${why ? `${wrongHall.name}${why}；` : ''}${blockChar}区在${homes}`,
+        alt,
+      };
+    };
 
     if (hasSpaceNum) {
       const hasSpace = (b) => spaceNum >= b.minSpace && spaceNum <= b.maxSpace;
@@ -1888,6 +1957,9 @@ class C109App {
       };
       // Pick the exact hall segment containing this space number (e.g. ア01-39=east1, 40-56=east2, 57-95=east3; a01-32=south2, 33-54=south1!)
       const chosen = candidates.find(hasSpace);
+      if (chosen && wrongHall) {
+        return wrongHallHit(`${blockChar}-${String(spaceNum).padStart(2, '0')}${ab}`, spaceTarget(chosen));
+      }
       if (chosen) return spaceTarget(chosen);
 
       // No such space: say which numbers exist instead of sending the user to the nearest booth
@@ -1917,7 +1989,7 @@ class C109App {
     // Block-only query (e.g. "東ア", "东B", "西め", "南a", "南k"): return ALL matching segments + primary block!
     const primary = candidates[0];
     const pHall = HALL_BY_ID[primary.hallId];
-    return {
+    const blockHit = {
       kind: 'booth',
       booth: primary,
       candidates,
@@ -1928,11 +2000,13 @@ class C109App {
       label: `${pHall.name} ${primary.code}区`,
       subtitle: `${pHall.jpName} · 编号 ${primary.minSpace}–${primary.maxSpace}`,
     };
+    return wrongHall ? wrongHallHit(`${blockChar}区`, blockHit) : blockHit;
   }
 
   /**
-   * Booth numbers that are well-formed but do not exist ("ア-99", "东2 ア-10", "1399").
+   * Booth numbers that are well-formed but do not exist ("ア-99", "东2 ア-10", "东4 ア-05", "1399", "103").
    * Returns { title, detail, alt } or null when the input is fine or is not a booth number at all.
+   * `unfinished: true` marks three digits that begin real four-digit numbers: not worth a warning while still typing.
    */
   _checkBoothInput(raw) {
     const circle = this._parseCircleCode(raw);
@@ -1940,8 +2014,23 @@ class C109App {
     const m = (raw || '')
       .normalize('NFKC')
       .trim()
-      .match(/^(?:[東东西南]\s*[1-8]\s*(?:[馆館]|ホール)?\s*(?:\(企业摊\)\s*)?)?(?:no\.?\s*|#)?([1-9]\d{3})$/i);
+      .match(/^(?:[東东西南]\s*[1-8]\s*(?:[馆館]|ホール)?\s*(?:\(企业摊\)\s*)?)?(?:no\.?\s*|#)?([1-9]\d{2,3})$/i);
     if (!m || CORPORATE_BOOTHS.some((c) => c.code === m[1])) return null;
+    if (m[1].length === 3) {
+      // A name may simply contain the number ("@Emil386")
+      const whole = new RegExp(`(?<!\\d)${m[1]}(?!\\d)`);
+      if (KNOWN_CIRCLES.some((c) => whole.test(`${c.circleName || ''} ${c.author || ''}`))) return null;
+      const codes = CORPORATE_BOOTHS.map((c) => c.code).sort();
+      const longer = codes.filter((c) => c.length === 4 && c.startsWith(m[1]));
+      const short = codes.filter((c) => c.length === 3);
+      return {
+        kind: 'invalid',
+        title: `没有企业摊 ${m[1]}`,
+        detail: longer.length ? `是不是少打了一位：${longer.join('、')}` : `三位数的企业摊只有 ${short.join('、')}`,
+        alt: null,
+        unfinished: longer.length > 0,
+      };
+    }
     const near = CORPORATE_BOOTHS.map((c) => c.code)
       .filter((c) => c.length === 4 && Math.abs(c - m[1]) <= 100)
       .sort((x, y) => Math.abs(x - m[1]) - Math.abs(y - m[1]))
@@ -2163,7 +2252,8 @@ class C109App {
     // Check direct circle space / block code parse first (works WITHOUT typing hall number, e.g. "東ア", "东B-12a", "西め", "南a")!
     const addedCircleIds = new Set();
     const addedKnownCircleIds = new Set();
-    const badBooth = this._checkBoothInput(q);
+    const checked = this._checkBoothInput(q);
+    const badBooth = checked?.unfinished ? null : checked;
     if (badBooth) {
       results.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', onClick: null });
       if (badBooth.alt) {
@@ -2623,7 +2713,7 @@ class C109App {
           <div class="insp-freebie-box">
             <div class="insp-freebie-head">
               <span>🎁 免费无料（无需消费 · ${this._escHtml(corpFreebie.tierLabel)}）</span>
-              <a class="insp-ext-link" href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px;padding:1px 6px">来源 ↗</a>
+              <a class="insp-ext-link" href="${this._escHtml(CORP_FREEBIES_META.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:1px 6px">来源 ↗</a>
             </div>
             <ul class="insp-freebie-list">
               ${corpFreebie.items
@@ -2803,7 +2893,7 @@ class C109App {
       ${circle.desc ? `<div><strong>新刊 / 品书信息：</strong>${this._escHtml(circle.desc)}</div>` : ''}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
       ${links.length > 0 ? `<div class="insp-link-row">${links.join('')}</div>` : ''}
-      <div style="color:var(--text-muted);font-size:10.5px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
+      <div style="color:var(--text-muted);font-size:11px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
     `;
 
     this.el.inspSpacePicker.classList.add('hidden');
@@ -3234,7 +3324,8 @@ class C109App {
 
     const addedNavBlockIds = new Set();
     const addedNavCircleIds = new Set();
-    const badBooth = this._checkBoothInput(q);
+    const checked = this._checkBoothInput(q);
+    const badBooth = checked?.unfinished ? null : checked;
     if (badBooth) {
       items.push({ title: `⚠️ ${badBooth.title}`, sub: badBooth.detail, tag: '编号有误', color: '#c2410c', resolved: null });
       if (badBooth.alt) {
@@ -3601,10 +3692,27 @@ class C109App {
     this._saveUiState();
   }
 
-  _showMapToast(msg, ms = 2200) {
+  /** @param action optional button { label, run } */
+  _showMapToast(msg, ms = 2200, action = null) {
+    if (this.fpvState?.active && !action) {
+      this._showFPVToast(msg, ms); // the map toast would sit behind the first-person panels
+      return;
+    }
     const el = this.el.mapToast;
     if (!el) return;
     el.textContent = msg;
+    el.classList.toggle('has-action', !!action);
+    if (action) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-toast-btn';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => {
+        el.classList.add('hidden');
+        action.run();
+      });
+      el.appendChild(btn);
+    }
     el.classList.remove('hidden');
     if (this._mapToastTimer) clearTimeout(this._mapToastTimer);
     this._mapToastTimer = setTimeout(() => {
@@ -3681,8 +3789,50 @@ class C109App {
     document.querySelectorAll('.fl-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.floor === 'ALL');
     });
-    this.scene3d.resetOverview(true);
-    this._showMapToast('🏠 已恢复默认全景视角');
+    if (this._showOverview()) this._showMapToast('🏠 已恢复默认视角：起点 → 目的地');
+    else this._showMapToast('🏠 已恢复默认全景视角');
+  }
+
+  _isPhoneLayout() {
+    return window.innerWidth <= 920;
+  }
+
+  /** Default view. The whole venue does not fit an upright phone, so there it frames the current route instead. */
+  _showOverview(animate = true) {
+    if (this._isPhoneLayout() && window.innerHeight > window.innerWidth && this._frameRoute(animate)) return true;
+    this.scene3d.resetOverview(animate);
+    return false;
+  }
+
+  /** Bring start, route and destination into the part of the screen that no panel covers */
+  _frameRoute(animate = true) {
+    const route = this.activeRoute;
+    if (!route || !this.activeTarget) return false;
+    const { userPos: from, activeTarget: to } = this;
+    this.scene3d.fitPoints(
+      [
+        { x: from.x, z: from.z, floor: from.floor, tag: true },
+        ...route.points.map((p) => ({ x: p.x, z: p.z, floor: p.floor })),
+        { x: to.x, z: to.z, floor: to.floor, tag: true },
+      ],
+      this._mapInsets(),
+      { animate }
+    );
+    return true;
+  }
+
+  /** How much of the map each edge's panels cover, in px */
+  _mapInsets() {
+    const top = document.querySelector('.top-bar').getBoundingClientRect().bottom;
+    const hud = document.querySelector('.right-hud').getBoundingClientRect();
+    const card = [this.el.inspector, this.el.routeCopilotBar].find((e) => e && !e.classList.contains('hidden'));
+    if (card) this._lastCardTop = window.innerHeight - card.getBoundingClientRect().top;
+    return {
+      top: top + 14,
+      right: window.innerWidth - hud.left + 10,
+      bottom: (this._lastCardTop || 190) + 16,
+      left: 14,
+    };
   }
 
   // ==================== ONE-THUMB "WHERE AM I?" QUICK LOCATOR MODAL ====================
@@ -3731,7 +3881,7 @@ class C109App {
         const btn = document.createElement('button');
         btn.className = `loc-tile ${b.kind === 'wall' ? 'wall' : ''} ${absent ? 'absent' : ''}`;
         btn.innerHTML = b.kind === 'wall'
-          ? `<span>${b.code}</span><small style="font-size:9px;font-weight:700">${b.minSpace}-${b.maxSpace}</small>`
+          ? `<span>${b.code}</span><small style="font-size:11px;font-weight:700">${b.minSpace}-${b.maxSpace}</small>`
           : `<span>${b.code}</span>`;
         btn.title = `${HALL_BY_ID[hallId].name} ${b.code}区 (${b.minSpace}–${b.maxSpace})${absent ? ` · ${this.currentDay}日目无此区` : ''}`;
         btn.addEventListener('click', () => {
@@ -4566,7 +4716,13 @@ class C109App {
 
     this.el.routePanel.classList.remove('hidden');
 
-    if (focusView) {
+    if (focusView && this._isPhoneLayout()) {
+      // Next frame: panels that open or close together with this call have their final size then
+      cancelAnimationFrame(this._frameRouteRaf);
+      this._frameRouteRaf = requestAnimationFrame(() => {
+        if (!this.fpvState.active) this._frameRoute();
+      });
+    } else if (focusView) {
       // Frame midpoint between start and end with generous margin & desktop sidebar offset
       const midX = (this.userPos.x + target.x) / 2;
       const midZ = (this.userPos.z + target.z) / 2;
@@ -4592,7 +4748,7 @@ class C109App {
     this.el.routeBlockedBox.classList.add('hidden');
     if (wasCustom) {
       this.routeManuallyCleared = false;
-      this._syncDefaultCopilotRoute({ focusView: false });
+      this._syncDefaultCopilotRoute({ focusView: this._isPhoneLayout() });
       this._showMapToast('↩️ 已清除自定义终点，已恢复显示下方滑动栏目的地路线');
     } else {
       this.routeManuallyCleared = true;
@@ -5624,7 +5780,8 @@ class C109App {
         this.userPos = { ...this.userPos, x: endPt.x, z: endPt.z, floor: endPt.floor };
         this._syncUserFloorUI(endPt.floor);
         this.scene3d.setUserPosition({ x: endPt.x, z: endPt.z, floor: endPt.floor, accuracy: 5, visible: true });
-        this._flashGpsStatus('live', `🏁 模拟导航已抵达：${endPt.label}`);
+        this._flashGpsStatus('sim', `🏁 模拟导航已抵达：${endPt.label}`);
+        this._showMapToast(`🏁 模拟导航已抵达：${endPt.label}`, 4000);
         this._stopWalkSimulation();
         return;
       }
@@ -6119,7 +6276,7 @@ class C109App {
         }
         if (this.planOverlayVisible) {
           this._setFloorView('ALL');
-          this.scene3d.resetOverview(true);
+          this._showOverview();
         }
       });
       this.el.dpPhasePills.appendChild(allBtn);
@@ -6279,7 +6436,7 @@ class C109App {
       plan.day
     );
     box.classList.remove('hidden');
-    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 已领 ${uCounts.done}${uCounts.skip > 0 ? ` · 暂跳 ${uCounts.skip}` : ''} · 跨日同步）`;
+    sumEl.textContent = `🎁 ${plan.day}日目未排入主线的零消费企业摊参考（共 ${unsched.length} 社 · 已领 ${uCounts.done}${uCounts.skip > 0 ? ` · 暂跳 ${uCounts.skip}` : ''}，每天分开记录）`;
     listEl.innerHTML = '';
 
     const hallGroups = [
@@ -6309,7 +6466,7 @@ class C109App {
           .join('；');
 
         card.innerHTML = `
-          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记顺手已领（跨日同步至Day 2与台账）" />
+          <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记${plan.day}日目顺手已领（每天分开记录，与台账同步）" />
           <div class="dp-unsched-body">
             <div class="dp-unsched-head">
               <span class="dp-unsched-code">No.${this._escHtml(f.code)}</span>
@@ -6484,11 +6641,23 @@ class C109App {
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
     }
 
+    const routingThis =
+      !this.hasCustomDestination &&
+      !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
+    const route = this.activeRoute;
+    const routeText = route ? `${route.totalDist} m · 约 ${route.normalMin}–${route.crowdMin} 分` : '';
+    this.el.cpStopRoute.textContent = routingThis ? `🚶 ${routeText}` : '';
+    this.el.cpMiniRoute.textContent = routingThis || this.hasCustomDestination ? routeText : '';
+    // Navigating somewhere that is not the stop shown below: say where to, how far, and how to end it
+    const custom = this.hasCustomDestination && this.activeTarget;
+    this.el.cpCustomNav.classList.toggle('hidden', !custom);
+    if (custom) {
+      this.el.cpCustomTitle.textContent = `正在去：${this.activeTarget.label.replace(/\s*\(企业摊\)/, '')}`;
+      this.el.cpCustomRoute.textContent = route ? `🚶 ${routeText}` : '⛔ 当前管制下到不了';
+      this.el.btnCpCustomFpv.classList.toggle('hidden', !route);
+    }
     if (this.el.btnCpNav) {
-      const routingThis =
-        !this.hasCustomDestination &&
-        !!(this.activeRoute && this.activeTarget && stop.navTarget && this.activeTarget.label === stop.navTarget.label);
-      this.el.btnCpNav.textContent = routingThis ? '👁️ 开启实景导引' : '🧭 导航去这';
+      this.el.btnCpNav.textContent = routingThis ? '👁️ 实景导引' : '🧭 导航去这';
       this.el.btnCpNav.className = routingThis ? 'cp-act-btn fpv-ready' : 'cp-act-btn primary';
     }
     if (this.el.btnCpSkipNext) {
@@ -6517,7 +6686,7 @@ class C109App {
         }
         if (this.planOverlayVisible) {
           this._setFloorView('ALL');
-          this.scene3d.resetOverview(true);
+          this._showOverview();
         }
       });
       for (const p of plan.phases) {
@@ -6653,9 +6822,52 @@ class C109App {
     this.el.sidebar.classList.remove('open');
   }
 
+  /** Remember everything 已去·下站 / 暂跳 changes. Returns the 撤销 button for the toast. */
+  _makeStopUndo(stop) {
+    const day = stop.day || this.currentDay;
+    const before = {
+      status: this.tracker.getPlanStopStatus(stop, day),
+      userPos: { ...this.userPos },
+      startText: this.el.navStartInput.value,
+      phaseFilter: this.planPhaseFilter,
+      focusStopId: stop.id,
+      custom: this.hasCustomDestination ? this.activeTarget : null,
+      cleared: this.routeManuallyCleared,
+      lastCheckedCorpPos: this.lastCheckedCorpPos,
+    };
+    return {
+      label: '撤销',
+      run: () => {
+        if (stop.corpCode && stop.kind !== 'event') this.tracker.setCorpStatus(stop.corpCode, before.status, day);
+        else this.tracker.setPlanStopDone(stop, before.status === 'done', day);
+        this.lastCheckedCorpPos = before.lastCheckedCorpPos;
+        if (this.currentDay !== day) return; // the other day's screen has nothing else to put back
+        // Leave the position alone when GPS, a step or the user has moved it in the meantime
+        const nt = stop.navTarget;
+        if (nt && this.userPos.source === 'manual' && this.userPos.x === nt.x && this.userPos.z === nt.z) {
+          this.userPos = before.userPos;
+          this.el.navStartInput.value = before.startText;
+          this._syncUserFloorUI(this.userPos.floor);
+          this.scene3d.setUserPosition({ ...this.userPos, visible: !this.fpvState.active });
+          this._saveUiState();
+        }
+        this.planPhaseFilter = before.phaseFilter;
+        this.planFocusStopId = before.focusStopId;
+        this.hasCustomDestination = !!before.custom;
+        this.routeManuallyCleared = before.cleared;
+        this._syncDayPlan3D();
+        this._renderDayPlan();
+        if (before.custom) this.navigateToTarget(before.custom);
+        else this._syncDefaultCopilotRoute({ focusView: true });
+        this._showMapToast(`↩️ 已撤销，回到「${stop.code} ${stop.shortTitle}」`);
+      },
+    };
+  }
+
   _setStopAsStartAndNavNext(stop) {
     const plan = getDayPlan(stop.day || this.currentDay);
     if (!plan) return;
+    const undo = this._makeStopUndo(stop);
     // Mark current stop visited & update user position to this stop
     this._togglePlanStopDone(stop, true, plan.day);
     if (stop.navTarget) {
@@ -6696,7 +6908,7 @@ class C109App {
     this._renderCopilotBar();
 
     if (!next) {
-      alert(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`);
+      this._showMapToast(`🎉 已打卡最后一站，${this.currentDay}日目全路线完成！`, 12000, undo);
       return;
     }
     this.el.navEndInput.value = next.code;
@@ -6706,6 +6918,9 @@ class C109App {
       pinSubtitle: `${next.code}${next.timeSlot ? ` · ${next.timeSlot}` : ''}`,
     });
     this.el.sidebar.classList.remove('open');
+    // A blocked next stop has just put its own message on screen: keep it, but still offer the way back
+    const blocked = this._lastBlockedKey ? `，但「${TRAFFIC_PHASES[this.trafficPhase].name}」下到不了下一站 ${next.code}` : '';
+    this._showMapToast(`✅ 已去「${stop.code} ${stop.shortTitle}」${blocked}`, 8000, undo);
   }
 
   _importDayPlanToChecklist() {
@@ -6727,7 +6942,7 @@ class C109App {
     }
     this._saveChecklist();
     this._renderChecklist();
-    this._flashGpsStatus('live', added > 0 ? `已同步 ${added} 个 ${this.currentDay}日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中');
+    this._showMapToast(added > 0 ? `已同步 ${added} 个 ${this.currentDay}日目 主站至自定义收藏清单` : '全部主站均已在收藏清单中', 4000);
   }
 
   // ==================== PERSISTENCE / RECOVERY URL / GITHUB GIST CLOUD SYNC ====================
@@ -6767,6 +6982,9 @@ class C109App {
         btn.classList.add('synced');
       } else if (st === 'offline_queued') {
         btn.textContent = '☁️ 待补传';
+        btn.classList.add('queued');
+      } else if (st === 'error' && this.tracker.pendingCloudSync) {
+        btn.textContent = '☁️ 待重试';
         btn.classList.add('queued');
       } else if (st === 'error') {
         btn.textContent = '⚠️ 同步失败';
@@ -6954,7 +7172,7 @@ class C109App {
           }
           this._renderSyncModalStatus();
         } catch (err) {
-          this._setSyncFeedback(`⚠️ ${err.message || '云同步失败'}`, 'err');
+          this._setSyncFeedback(`⚠️ ${(err.retry && this.tracker.cloudMessage) || err.message || '云同步失败'}`, 'err');
         } finally {
           this.el.btnSyncGistNow.disabled = false;
         }
@@ -6986,7 +7204,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v60 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v61 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -7064,12 +7282,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v60').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
