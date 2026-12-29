@@ -1,11 +1,11 @@
 /**
- * C109 Tokyo Big Sight 3D Navigator · Comiket Lie-Fi & Airplane-Mode Bulletproof Service Worker (v61)
+ * C109 Tokyo Big Sight 3D Navigator · Comiket Lie-Fi & Airplane-Mode Bulletproof Service Worker (v62)
  * - Cache-First with instant local disk serving (<10ms even in Airplane Mode or Big Sight 4G congestion!).
  * - Ignores query strings (?v=56 etc.) on cache lookup and falls back to ./index.html for navigations.
  * - Quietly revalidates in the background with a strict 4-second abort timeout so flaky venue signal
  *   NEVER blocks or hangs page reloads.
  */
-const CACHE_NAME = 'c109-bigsight-3d-v61';
+const CACHE_NAME = 'c109-bigsight-3d-v62';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './vendor/OrbitControls.js',
   './js/venue-data.js',
   './js/circle-catalog.js',
+  './js/mail-order.js',
   './js/corp-freebies.js',
   './js/tracker-store.js',
   './js/day-plans.js',

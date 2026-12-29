@@ -101,6 +101,7 @@ $orderedMods = @(
   @('OrbitControls', 'vendor/OrbitControls.js'),
   @('venue-data', 'js/venue-data.js'),
   @('circle-catalog', 'js/circle-catalog.js'),
+  @('mail-order', 'js/mail-order.js'),
   @('corp-freebies', 'js/corp-freebies.js'),
   @('tracker-store', 'js/tracker-store.js'),
   @('pathfinder', 'js/pathfinder.js'),

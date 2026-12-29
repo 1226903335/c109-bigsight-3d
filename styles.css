@@ -1034,6 +1034,8 @@ body.dark .route-tip { color: #fcd34d; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
 }
 
 .close-x {
@@ -1079,7 +1081,11 @@ body.dark .route-tip { color: #fcd34d; }
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.insp-body > * { flex-shrink: 0; }
 
 .insp-genre-pill {
   display: inline-block;
@@ -1223,6 +1229,11 @@ body.dark .route-tip { color: #fcd34d; }
   }
 
   .legend-bar { display: none; }
+}
+
+/* Very narrow phones: the top bar needs a third row, so the card has to stay lower */
+@media (max-width: 359px) {
+  .inspector { max-height: calc(100vh - 173px); max-height: calc(100dvh - 173px); }
 }
 
 @media (max-width: 760px) {
@@ -2962,6 +2973,66 @@ body.dark #btn-insp-save.saved {
   background: rgba(37, 99, 235, 0.18);
   text-decoration: underline;
 }
+
+/* ==================== MAIL ORDER (通贩) MARK & DETAILS ==================== */
+.mail-mark {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin: 0 5px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #fde047;
+  color: #7c2d12;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.mail-mark.sold { background: #475569; color: #fff; }
+.dp-stop-title .mail-mark { margin: 0 5px 1px 0; }
+.dp-stop-card.done .mail-mark { text-decoration: none; }
+.circle-row-left {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.circle-row-left .mail-mark { margin: 0; padding: 1px 4px; text-align: center; }
+.cp-stop-sub .mail-mark { margin: 0 5px 0 0; padding: 0 6px; }
+
+.mail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.1);
+}
+.mail-box.yes { border-color: rgba(194, 65, 12, 0.45); background: rgba(249, 115, 22, 0.1); }
+.mail-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.mail-item > span:first-child { flex: 1 1 100%; font-weight: 600; }
+.mail-offer {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #9a3412;
+  background: rgba(249, 115, 22, 0.18);
+}
+.mail-offer.sold { color: var(--text-muted); background: rgba(148, 163, 184, 0.18); text-decoration: line-through; }
+.mail-offer.later { color: var(--primary); background: rgba(37, 99, 235, 0.1); }
+body.dark .mail-offer:not(.sold):not(.later) { color: #fdba74; }
+.mail-note { font-size: 11px; color: var(--text-muted); }
 
 /* ==================== CORPORATE FREEBIES (NO-PURCHASE GIVEAWAYS) ==================== */
 .freebie-drawer[open] .guide-summary {

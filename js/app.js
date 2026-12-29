@@ -40,6 +40,7 @@ import {
   getCorpFreebiesByHall,
   searchCorpFreebies,
 } from './corp-freebies.js';
+import { getMailOrder, MAIL_ORDER_META } from './mail-order.js';
 import { getDayPlan, buildDayPlanRouteLegs } from './day-plans.js';
 import { TrackerStore, isDailyCorp } from './tracker-store.js';
 
@@ -414,6 +415,7 @@ class C109App {
       cpStopTitle: document.getElementById('cp-stop-title'),
       cpStopTime: document.getElementById('cp-stop-time'),
       cpStopSub: document.getElementById('cp-stop-sub'),
+      cpStopMail: document.getElementById('cp-stop-mail'),
       cpStopRoute: document.getElementById('cp-stop-route'),
       cpMiniRoute: document.getElementById('cp-mini-route'),
       cpCustomNav: document.getElementById('cp-custom-nav'),
@@ -937,7 +939,10 @@ class C109App {
         : c.displayName;
       const isSaved = this._isInChecklist(c.fullCode);
       row.innerHTML = `
-        <span class="circle-space-pill ${c.isWall ? 'wall' : ''}">${this._escHtml(c.spaceCode)}</span>
+        <div class="circle-row-left">
+          <span class="circle-space-pill ${c.isWall ? 'wall' : ''}">${this._escHtml(c.spaceCode)}</span>
+          ${this._mailMarkHtml(c)}
+        </div>
         <div class="circle-row-main">
           <strong>${this._escHtml(titleText)}</strong>
           <small>${this._escHtml(c.desc || `${c.day}日目 ${c.fullCode}`)}</small>
@@ -2839,6 +2844,38 @@ class C109App {
     this._syncInspectorSaveBtn();
   }
 
+  /** Small eye-catching mark for cards: the new book can be ordered by mail, or is sold out there. */
+  _mailMarkHtml(circle, short = false) {
+    const status = getMailOrder(circle)?.status;
+    if (status === 'yes') return `<span class="mail-mark">🛒 ${short ? '' : '有'}通贩</span>`;
+    if (status === 'sold') return '<span class="mail-mark sold">通贩售罄</span>';
+    return '';
+  }
+
+  /** Mail-order details of a circle: every title with shop, price, state and link. */
+  _mailOrderHtml(circle) {
+    const mail = getMailOrder(circle);
+    if (!mail) return '';
+    const head = { yes: '有', sold: '已售罄', none: '没找到新刊通贩', unlisted: '未收录' }[mail.status];
+    const rows = mail.items.map((it) => {
+      const offers = it.offers.map((o) => {
+        const text = `${this._escHtml(o.shop)}${o.price ? ` ¥${o.price.toLocaleString('en-US')}` : ''} · ${this._escHtml(o.state)}`;
+        const cls = `mail-offer${o.open ? '' : o.sold ? ' sold' : ' later'}`;
+        return o.url
+          ? `<a class="${cls}" href="${this._escHtml(o.url)}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`
+          : `<span class="${cls}">${text}</span>`;
+      });
+      return `<div class="mail-item"><span>${this._escHtml(it.title)}</span>${offers.join('')}</div>`;
+    });
+    return `
+      <div class="mail-box ${mail.status}">
+        <strong>🛒 通贩：${head}</strong>
+        ${rows.join('')}
+        ${mail.note ? `<div class="mail-note">${this._escHtml(mail.note)}</div>` : ''}
+        <div class="mail-note">${MAIL_ORDER_META.checkedAt} 查，库存随时会变，以商店页面为准。</div>
+      </div>`;
+  }
+
   inspectCircle(circle) {
     if (!circle) return;
     if (this.currentDay !== circle.day) {
@@ -2876,6 +2913,7 @@ class C109App {
     this.el.inspBadge.textContent = `${circle.day}日目 · 1F ${hall.name} · ${circle.isWall ? '壁摊' : '岛摊'}`;
     this.el.inspBadge.style.background = circle.isWall ? '#e11d48' : '#059669';
     this.el.inspTitle.textContent = `${circle.spaceCode} · ${circle.displayName}`;
+    this.el.inspTitle.insertAdjacentHTML('beforeend', this._mailMarkHtml(circle));
     this.el.inspSub.textContent = `${hall.jpName} · ${C109_DAYS[circle.day].date}${circle.circleName && circle.author ? ` · 作者：${circle.author}` : ''}`;
 
     const tagsHtml = (circle.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
@@ -2891,6 +2929,7 @@ class C109App {
       ${circle.circleName ? `<div><strong>社团名：</strong>${this._escHtml(circle.circleName)}</div>` : ''}
       ${circle.author ? `<div><strong>作者：</strong>${this._escHtml(circle.author)}</div>` : ''}
       ${circle.desc ? `<div><strong>新刊 / 品书信息：</strong>${this._escHtml(circle.desc)}</div>` : ''}
+      ${this._mailOrderHtml(circle)}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
       ${links.length > 0 ? `<div class="insp-link-row">${links.join('')}</div>` : ''}
       <div style="color:var(--text-muted);font-size:11px">数据来自公开网络检索核验（${CIRCLE_CATALOG_META.updatedAt}），当天颁布与售罄请以作者最新原帖为准。</div>
@@ -5856,6 +5895,11 @@ class C109App {
   }
 
   _syncInspectorSaveBtn() {
+    // A long card scrolls: start at its top for a new item, stay put when the same item is redrawn
+    if (this._inspScrollItem !== this.inspectedItem?.data) {
+      this._inspScrollItem = this.inspectedItem?.data;
+      this.el.inspBody.scrollTop = 0;
+    }
     const btn = document.getElementById('btn-insp-save');
     if (!btn) return;
     const t = this.inspectedItem ? (this.inspectedItem.exactTarget || this.inspectedItem.navTarget) : null;
@@ -6350,7 +6394,7 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
+            <div class="dp-stop-title">${this._mailMarkHtml(s.circle)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
             ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
@@ -6636,6 +6680,7 @@ class C109App {
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
     if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
     if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
+    if (this.el.cpStopMail) this.el.cpStopMail.innerHTML = this._mailMarkHtml(stop.circle, true);
     if (this.el.cpStopSub) {
       const chancePrefix = stop.buyChance ? `${stop.buyChance.short} · ` : '';
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
@@ -6749,6 +6794,7 @@ class C109App {
     this.el.inspBadge.textContent = `${phase ? phase.shortLabel : `${stop.day}日目路线`} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
     this.el.inspBadge.style.background = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
     this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
+    this.el.inspTitle.insertAdjacentHTML('beforeend', this._mailMarkHtml(stop.circle));
     this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
 
     const tagsHtml = (stop.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
@@ -6771,6 +6817,7 @@ class C109App {
         <button id="btn-insp-plan-next" class="btn-primary compact">⏭ 打卡并去下一站</button>
         ${links.join('')}
       </div>
+      ${this._mailOrderHtml(stop.circle)}
     `;
 
     const doneBtn = document.getElementById('btn-insp-plan-done');
@@ -7204,7 +7251,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v61 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v62 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -7282,12 +7329,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v62').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v61').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v62').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
