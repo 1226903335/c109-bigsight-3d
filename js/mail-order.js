@@ -11,7 +11,7 @@
  *   unlisted: true = details are left out on purpose; the card only says so
  *   An entry without items means: looked for, no mail order of the new book found.
  */
-export const MAIL_ORDER_META = { checkedAt: '12/30 08:10', days: [2, 3] };
+export const MAIL_ORDER_META = { checkedAt: '12/30 10:48', days: [2, 3] };
 
 const SHOPS = {
   M: { name: '蜜瓜', url: (id) => `https://www.melonbooks.co.jp/detail/detail.php?product_id=${id}` },
@@ -35,6 +35,9 @@ const MAIL_ORDERS = {
   },
   '2|A-33ab': {
     note: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（含新刊《しなの本》），暂无蜜瓜链接，2日目买完3日目可直接跳过。',
+  },
+  '2|A-35ab': {
+    note: '官方 BOOTH（totometori.booth.pm）暂未上架 C109 新品；往届实体包与周边会后常规上架官方 BOOTH。',
   },
   '2|T-25a': { items: [['正月周边套', ['B', 9534749, 550, 'x']]], note: 'BOOTH 版一月中旬发货，目前已售罄。' },
   '2|フ-02a': {

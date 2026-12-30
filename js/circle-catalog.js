@@ -11,7 +11,7 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-30',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 export const KNOWN_CIRCLES = [
@@ -465,6 +465,22 @@ export const KNOWN_CIRCLES = [
     desc: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含新刊《しなの本》等）！明天 2日目 买完，3日目 W-48ab 可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc/status/2136065165397491979',
     sourceLabel: 'X 摊位原帖',
+  },
+  {
+    id: 'c109_d2_e7_A35ab',
+    day: 2,
+    hallId: 'east7',
+    block: 'A',
+    spaceNum: 35,
+    ab: 'ab',
+    spaceCode: 'A-35ab',
+    circleName: 'トトメトリ',
+    author: 'すしめかぶ（桐葉）× ルクル (@sushimekabu)',
+    profileUrl: 'https://x.com/sushimekabu',
+    tags: ['2日目备选', '壁摊', 'プトリカ', '紧邻A-33ab'],
+    desc: '前ウグイスカグラ班底视觉小说《プトリカ 1st/2nd.cut》社团。C109 现场新刊 1,000円 / 色纸套装 2,000円；就在 A-33ab 紧隔壁仅 2 桌，顺路 0 绕路可看品书。',
+    sourceUrl: 'https://totometori.booth.pm/',
+    sourceLabel: '官方 BOOTH',
   },
   {
     id: 'c109_d2_e7_T25a',

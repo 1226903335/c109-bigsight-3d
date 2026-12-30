@@ -4604,7 +4604,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v64-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v65-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5092,7 +5092,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v64</span>
+    <span style="opacity:0.65;font-weight:700">v65</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5253,7 +5253,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v64-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v65-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -9510,7 +9510,7 @@ const { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } = __MODS['venue-dat
 
 const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-30',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 11 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）115 社（含个人主线 40 社＋备选 20 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 const KNOWN_CIRCLES = [
@@ -9964,6 +9964,22 @@ const KNOWN_CIRCLES = [
     desc: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含新刊《しなの本》等）！明天 2日目 买完，3日目 W-48ab 可直接跳过。',
     sourceUrl: 'https://x.com/A_R_vrc/status/2136065165397491979',
     sourceLabel: 'X 摊位原帖',
+  },
+  {
+    id: 'c109_d2_e7_A35ab',
+    day: 2,
+    hallId: 'east7',
+    block: 'A',
+    spaceNum: 35,
+    ab: 'ab',
+    spaceCode: 'A-35ab',
+    circleName: 'トトメトリ',
+    author: 'すしめかぶ（桐葉）× ルクル (@sushimekabu)',
+    profileUrl: 'https://x.com/sushimekabu',
+    tags: ['2日目备选', '壁摊', 'プトリカ', '紧邻A-33ab'],
+    desc: '前ウグイスカグラ班底视觉小说《プトリカ 1st/2nd.cut》社团。C109 现场新刊 1,000円 / 色纸套装 2,000円；就在 A-33ab 紧隔壁仅 2 桌，顺路 0 绕路可看品书。',
+    sourceUrl: 'https://totometori.booth.pm/',
+    sourceLabel: '官方 BOOTH',
   },
   {
     id: 'c109_d2_e7_T25a',
@@ -11979,7 +11995,7 @@ __MODS['mail-order'] = (function(){
  *   unlisted: true = details are left out on purpose; the card only says so
  *   An entry without items means: looked for, no mail order of the new book found.
  */
-const MAIL_ORDER_META = { checkedAt: '12/30 08:10', days: [2, 3] };
+const MAIL_ORDER_META = { checkedAt: '12/30 10:48', days: [2, 3] };
 
 const SHOPS = {
   M: { name: '蜜瓜', url: (id) => `https://www.melonbooks.co.jp/detail/detail.php?product_id=${id}` },
@@ -12003,6 +12019,9 @@ const MAIL_ORDERS = {
   },
   '2|A-33ab': {
     note: '12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（含新刊《しなの本》），暂无蜜瓜链接，2日目买完3日目可直接跳过。',
+  },
+  '2|A-35ab': {
+    note: '官方 BOOTH（totometori.booth.pm）暂未上架 C109 新品；往届实体包与周边会后常规上架官方 BOOTH。',
   },
   '2|T-25a': { items: [['正月周边套', ['B', 9534749, 550, 'x']]], note: 'BOOTH 版一月中旬发货，目前已售罄。' },
   '2|フ-02a': {
@@ -15541,7 +15560,7 @@ const DAY2_RAW_PHASES = [
   {
     id: 'p3',
     shortLabel: '③ 东7→东2',
-    title: '第3阶段 · 东区单向回撤（东7→东3→东2 · 5主摊+1备 · 巨幅提前52分！）',
+    title: '第3阶段 · 东区单向回撤（东7→东3→东2 · 5主摊+2备 · 巨幅提前52分！）',
     time: '12:55 – 14:10',
     color: '#2563eb',
     floorHint: '1F',
@@ -16031,6 +16050,28 @@ const DAY2_RAW_STOPS = [
     buyChance: { level: 'mid', short: '🟡 新刊 ~55–70%（2日目买完3日目可直接跳过！）', detail: '12/29 官宣两日颁布物完全一致！今天 13:20 提前52分冲东7拿下，明天 3日目 W-48ab 就能直接省掉一趟' },
     note: '🎉 12/29 官宣：2日目 A-33ab 与 3日目 W-48ab 颁布物完全一致（均含《しなの本》）！今天买完后天 W-48ab 直接跳过。',
     tags: ['壁摊', '双日相同', '提前52分'],
+  },
+  {
+    id: 'd2_e7_A35ab_opt',
+    day: 2,
+    phaseId: 'p3',
+    badge: '备',
+    kind: 'circle',
+    optional: true,
+    hallId: 'east7',
+    block: 'A',
+    spaceNum: 35,
+    ab: 'ab',
+    spaceCode: 'A-35ab',
+    code: '东7壁 A-35ab',
+    title: '【备选】トトメトリ（すしめかぶ/桐葉 · 紧邻A-33ab）',
+    shortTitle: '备选·トトメトリ',
+    handle: '@sushimekabu',
+    timeSlot: '顺路备选',
+    price: '新刊 1,000円 / 色纸套装 2,000円（《プトリカ》系列·暂未上BOOTH）',
+    buyChance: { level: 'mid', short: '🟡 备选（就在 A-33ab 隔壁 2 桌·0 绕路）', detail: '前ウグイスカグラ核心班底（すしめかぶ/桐葉 × ルクル）视觉小说《プトリカ》社团；就在东7首站 A-33ab 旁约 3 米，买完顺脚即可查看品书与余货' },
+    note: '【备选】就在 A-33ab 紧隔壁仅 2 桌（约 3m）0 绕路！新刊 1,000円 / 色纸套 2,000円，往期会后常上官方 BOOTH（totometori.booth.pm）。',
+    tags: ['备选', '壁摊', 'プトリカ', '紧邻A-33ab'],
   },
   {
     id: 'd2_e7_T25a',
@@ -29690,7 +29731,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v64 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v65 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -29768,12 +29809,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v64').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v65').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v64').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v65').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);
