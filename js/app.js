@@ -40,7 +40,7 @@ import {
   getCorpFreebiesByHall,
   searchCorpFreebies,
 } from './corp-freebies.js';
-import { getMailOrder } from './mail-order.js';
+import { getMailOrder, MAIL_ORDER_META } from './mail-order.js';
 import { getDayPlan, buildDayPlanRouteLegs } from './day-plans.js';
 import { TrackerStore, isDailyCorp } from './tracker-store.js';
 
@@ -2876,7 +2876,7 @@ class C109App {
         <strong>🛒 通贩：${head}</strong>
         ${rows.join('')}
         ${mail.note ? `<div class="mail-note">${this._escHtml(mail.note)}</div>` : ''}
-        <div class="mail-note">${mail.checkedAt} 查，库存随时会变，以商店页面为准。</div>
+        <div class="mail-note">${MAIL_ORDER_META.checkedAt} 查，库存随时会变，以商店页面为准。</div>
       </div>`;
   }
 

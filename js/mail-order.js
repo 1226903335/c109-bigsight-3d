@@ -1,7 +1,6 @@
 /**
  * Comic Market 109 · Mail-order (通贩) information for the circles of day 2 and day 3.
- * Read from the public shop pages (Melonbooks, Toranoana, BOOTH, DLsite); MAIL_ORDER_META.checkedAt says when, per day.
- * DLsite and FANZA offers were not read again in the last day-3 check.
+ * Read from the public shop pages (Melonbooks, Toranoana, BOOTH, DLsite) at MAIL_ORDER_META.checkedAt.
  * Day 1 was not checked, so day-1 circles have no entry and show no mark.
  *
  * MAIL_ORDERS key: `${day}|${spaceCode}`
@@ -12,9 +11,7 @@
  *   unlisted: true = details are left out on purpose; the card only says so
  *   An entry without items means: looked for, no mail order of the new book found.
  */
-export const MAIL_ORDER_META = { checkedAt: { 2: '12/30 10:48', 3: '12/30 23:00' }, days: [2, 3] };
-/** Entries that were left as they were in the last check of their day. */
-const OLDER_CHECK = { '3|E-07a': '12/30 10:48', '3|ト-38a': '12/30 10:48' };
+export const MAIL_ORDER_META = { checkedAt: '12/30 23:20', days: [2, 3] };
 
 const SHOPS = {
   M: { name: '蜜瓜', url: (id) => `https://www.melonbooks.co.jp/detail/detail.php?product_id=${id}` },
@@ -81,7 +78,7 @@ const MAIL_ORDERS = {
     note: '作者同时标注当日颁布＋DLsite 电子版。',
   },
   '3|G-47a': {
-    items: [['ファスナー越しの不確定性', ['M', 4020841, 785, 'x']]],
+    items: [['ファスナー越しの不確定性', ['M', 4020841, null, 'x']]],
     note: '蜜瓜预约分已切（仅会场余货转送）；精装合同志《.408》无通贩；与 1日目 T-36a 同书目。',
   },
   '3|J-18b': { note: '实体暂未见通贩；作者 12/29 官宣 DLsite / FANZA 电子版预定 1 月中旬配信。' },
@@ -117,12 +114,12 @@ const MAIL_ORDERS = {
     ],
     note: '蜜瓜另有单册（¥715）。',
   },
-  '3|A-06': { items: [['うさぎちゃん最速NTRチャレンジ', ['M', 4037290, 1210, 's'], ['T', '040031359397', 1210, 'p']]] },
+  '3|A-06': { items: [['うさぎちゃん最速NTRチャレンジ', ['M', 4037290, 1210, 'p'], ['T', '040031359397', 1210, 'p']]] },
   '3|T-41b': {
     items: [
       [
         'とらぶる★ティーチャーズ vol.7',
-        ['M', 4011433, 770, 's'],
+        ['M', 4011433, 770, 'p'],
         ['T', '040031355414', 770, 'p'],
         ['W', 'http://toramachine.blog.2nt.com/', null, '1/7 起 FANZA・DLsite'],
       ],
@@ -186,6 +183,7 @@ const MAIL_ORDERS = {
     ],
     note: 'BOOTH 的周边套装（¥2,000）目前已售罄。',
   },
+  '3|キ-36b': { note: '全网未查到实体通贩或电子版（蜜瓜/虎穴/BOOTH/DLsite/FANZA 均无），大概率会场直颁为主。' },
   '3|キ-31b': { items: [['新刊', ['M', 4037069, 863, 'p']]] },
   '3|キ-15ab': {
     items: [
@@ -198,8 +196,8 @@ const MAIL_ORDERS = {
   '3|ア-19': {
     items: [
       ['放課後、部室の言いなりタイム', ['M', 4037283, 880, 'p']],
-      ['両片想いギャル… 2', ['M', 3990159, 864, 's']],
-      ['ニャンコロジ14', ['M', 3990158, 1005, 's']],
+      ['両片想いギャル… 2', ['M', 3990159, 864, 'p']],
+      ['ニャンコロジ14', ['M', 3990158, 1005, 'p']],
     ],
   },
   '3|ク-50ab': { items: [['新刊 2 册套装', ['M', 4013570, 2420, 'x']]] },
@@ -238,14 +236,14 @@ const MAIL_ORDERS = {
       ['莉々子ちゃんの一人遊び', ['M', 4013894, 785, 's']],
     ],
   },
-  '3|め-66ab': { items: [['田舎の幼なじみになじみたい', ['M', 3975377, 1100, 's']]] },
+  '3|め-66ab': { items: [['田舎の幼なじみになじみたい', ['M', 3975377, 1100, 'p']]] },
   '3|め-68ab': { items: [['秋の風', ['M', 4019878, 1540, 's']]] },
   '3|ぬ-22ab': {
     items: [
       ['Guns x Girls 6', ['M', 4019707, 850, 's']],
       ['MFJK vol.3', ['M', 4019693, 850, 's']],
     ],
-    note: '立牌 4 种已全部售罄。',
+    note: '立牌 4 种里有 2 种已售罄。',
   },
 
   // ==================== DAY 3 (12/31) · OTHER EAST-7 CIRCLES ====================
@@ -271,10 +269,7 @@ const MAIL_ORDERS = {
       ['VTuber 新刊套装', ['M', 4005025, 4400, 'p']],
     ],
   },
-  '3|C-14a': {
-    items: [['楽鬼', ['M', 4019852, 1100, 'x']]],
-    note: '1 日目新刊《ONIBON4》在蜜瓜还能预约（¥1,100）。',
-  },
+  '3|C-14a': { items: [['楽鬼', ['M', 4019852, 1100, 'p']]] },
   '3|D-40a': { items: [['艦嬢画報2026冬', ['M', 3958430, 660, 'p']]] },
   '3|D-46b': {
     items: [
@@ -287,13 +282,13 @@ const MAIL_ORDERS = {
   '3|F-37a': { items: [['デンジャラスぽんぽこ!', ['M', 4013874, 785, 's']]] },
   '3|G-21b': { items: [['シグまん', ['M', 4024122, 628, 'p']]] },
   '3|G-23b': { items: [['HOLLOFiles File:03', ['M', 4010326, 1500, 'p']]] },
-  '3|G-32a': { items: [['緋英といちゃつく本', ['M', 4034721, 660, 's']]] },
+  '3|G-32a': { items: [['緋英といちゃつく本', ['M', 4034721, 660, 'p']]] },
   '3|H-24ab': {
     items: [
       ['先生!私のどこがダメだったんですか!?', ['M', 3971226, 1430, 's']],
       ['依存、ときどき曇り', ['M', 3971228, 785, 's']],
     ],
-    note: '套装和特典版已售罄；另有签名本（¥1,980 / ¥1,335，预约中）。',
+    note: '套装和特典版已售罄。',
   },
   '3|H-25ab': {
     items: [
@@ -304,12 +299,12 @@ const MAIL_ORDERS = {
   '3|I-47ab': {
     items: [
       ['Little Secret Illustrations Vol.1', ['M', 3971093, 1430, 'p']],
-      ['ほしのいろメモリーVol.6', ['M', 3971092, 1430, 's']],
+      ['ほしのいろメモリーVol.6', ['M', 3971092, 1430, 'p']],
       ['DAY3 新刊套装', ['M', 3971094, 4180, 'x']],
     ],
   },
   '3|K-01b': { items: [['ラズベリー', ['M', 4000613, 966, 'p'], ['T', '040031354481', 967, 'p']]] },
-  '3|L-19a': { items: [['えっちな同人音声作品好きな後輩', ['M', 3998674, 660, 'x']]] },
+  '3|L-19a': { items: [['えっちな同人音声作品好きな後輩', ['M', 3998674, 660, 's']]] },
   '3|Q-03b': {
     items: [
       ['緋袴 Vol.31', ['M', 4008652, 770, 's'], ['Me', 4039976, 770, 's']],
@@ -330,10 +325,7 @@ const MAIL_ORDERS = {
   '3|V-06b': { note: '新刊没找到；BOOTH 有色纸（¥6,600）。' },
   '3|W-16b': { items: [['动画合同年历', ['B', 9050568, null, 'x']]] },
   '3|W-30a': { items: [['INCOMPLETENESS 8', ['T', '040031359501', 1572, 'p']]], note: '虎穴标的发售日是 2027/1/2。' },
-  '3|W-37b': {
-    items: [['新刊', ['M', 4010739, 770, 'p']], ['いろごと', ['M', 4005968, 1100, 's']]],
-    note: '《いろごと》标的发行日是 12/30。',
-  },
+  '3|W-37b': { items: [['新刊', ['M', 4010739, 770, 'p']]] },
   '3|M-06b': { note: '作者的 X 名字写着“C109欠席”，可能不参展。' },
 
   '3|S-22b': { unlisted: true },
@@ -350,8 +342,7 @@ const MAIL_ORDERS = {
  */
 export function getMailOrder(circle) {
   if (!circle || !MAIL_ORDER_META.days.includes(circle.day)) return null;
-  const key = `${circle.day}|${circle.spaceCode}`;
-  const raw = MAIL_ORDERS[key] || {};
+  const raw = MAIL_ORDERS[`${circle.day}|${circle.spaceCode}`] || {};
   const items = (raw.items || []).map(([title, ...offers]) => ({
     title,
     offers: offers.map(([shop, id, price, state]) => ({
@@ -365,7 +356,7 @@ export function getMailOrder(circle) {
   }));
   const offers = items.flatMap((it) => it.offers);
   const status = raw.unlisted ? 'unlisted' : offers.some((o) => o.open) ? 'yes' : offers.some((o) => o.sold) ? 'sold' : 'none';
-  return { status, items, note: raw.note || '', checkedAt: OLDER_CHECK[key] || MAIL_ORDER_META.checkedAt[circle.day] };
+  return { status, items, note: raw.note || '' };
 }
 
 export const MAIL_ORDER_KEYS = Object.keys(MAIL_ORDERS);

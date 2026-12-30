@@ -9545,7 +9545,7 @@ const { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } = __MODS['venue-dat
 
 const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-30',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）115 社（含个人主线 32 社＋备选 24 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）116 社（含个人主线 33 社＋备选 24 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 const KNOWN_CIRCLES = [
@@ -10688,6 +10688,22 @@ const KNOWN_CIRCLES = [
     tags: ['3日目路线#30', '3日目'],
     desc: '女仆新刊 500円 / 直笔色纸套装(共79枚·限1) 6,000円。キ 列 3 连第一站（向北走 7 桌即达 キ-31b）。',
     sourceUrl: 'https://x.com/takappe',
+    sourceLabel: 'X 主页',
+  },
+  {
+    id: 'c109_d3_e1_ki36b',
+    day: 3,
+    hallId: 'east1',
+    block: 'キ',
+    spaceNum: 36,
+    ab: 'b',
+    spaceCode: 'キ-36b',
+    circleName: 'パンツ脱がすな教',
+    author: 'ういぱち (@wi8NTOP)',
+    profileUrl: 'https://x.com/wi8NTOP',
+    tags: ['3日目路线#24', '3日目', '❌无通贩', 'キ列4连'],
+    desc: '【❌无通贩/无电子】新刊《固定バイブメイドカフェへようこそ》(R-18 · 72P) ¥1,000 / C108既刊2种(36P)各¥500 / 旧名义(ネーゼ倶楽部)《スネキャン△》既刊。正夹在 キ-38a 与 キ-31b 之间仅隔2桌，0绕路必收！',
+    sourceUrl: 'https://x.com/wi8NTOP',
     sourceLabel: 'X 主页',
   },
   {
@@ -12019,8 +12035,7 @@ return { CIRCLE_CATALOG_META, KNOWN_CIRCLES, getKnownCirclesForDay, getKnownCirc
 __MODS['mail-order'] = (function(){
 /**
  * Comic Market 109 · Mail-order (通贩) information for the circles of day 2 and day 3.
- * Read from the public shop pages (Melonbooks, Toranoana, BOOTH, DLsite); MAIL_ORDER_META.checkedAt says when, per day.
- * DLsite and FANZA offers were not read again in the last day-3 check.
+ * Read from the public shop pages (Melonbooks, Toranoana, BOOTH, DLsite) at MAIL_ORDER_META.checkedAt.
  * Day 1 was not checked, so day-1 circles have no entry and show no mark.
  *
  * MAIL_ORDERS key: `${day}|${spaceCode}`
@@ -12031,9 +12046,7 @@ __MODS['mail-order'] = (function(){
  *   unlisted: true = details are left out on purpose; the card only says so
  *   An entry without items means: looked for, no mail order of the new book found.
  */
-const MAIL_ORDER_META = { checkedAt: { 2: '12/30 10:48', 3: '12/30 23:00' }, days: [2, 3] };
-/** Entries that were left as they were in the last check of their day. */
-const OLDER_CHECK = { '3|E-07a': '12/30 10:48', '3|ト-38a': '12/30 10:48' };
+const MAIL_ORDER_META = { checkedAt: '12/30 23:20', days: [2, 3] };
 
 const SHOPS = {
   M: { name: '蜜瓜', url: (id) => `https://www.melonbooks.co.jp/detail/detail.php?product_id=${id}` },
@@ -12100,7 +12113,7 @@ const MAIL_ORDERS = {
     note: '作者同时标注当日颁布＋DLsite 电子版。',
   },
   '3|G-47a': {
-    items: [['ファスナー越しの不確定性', ['M', 4020841, 785, 'x']]],
+    items: [['ファスナー越しの不確定性', ['M', 4020841, null, 'x']]],
     note: '蜜瓜预约分已切（仅会场余货转送）；精装合同志《.408》无通贩；与 1日目 T-36a 同书目。',
   },
   '3|J-18b': { note: '实体暂未见通贩；作者 12/29 官宣 DLsite / FANZA 电子版预定 1 月中旬配信。' },
@@ -12136,12 +12149,12 @@ const MAIL_ORDERS = {
     ],
     note: '蜜瓜另有单册（¥715）。',
   },
-  '3|A-06': { items: [['うさぎちゃん最速NTRチャレンジ', ['M', 4037290, 1210, 's'], ['T', '040031359397', 1210, 'p']]] },
+  '3|A-06': { items: [['うさぎちゃん最速NTRチャレンジ', ['M', 4037290, 1210, 'p'], ['T', '040031359397', 1210, 'p']]] },
   '3|T-41b': {
     items: [
       [
         'とらぶる★ティーチャーズ vol.7',
-        ['M', 4011433, 770, 's'],
+        ['M', 4011433, 770, 'p'],
         ['T', '040031355414', 770, 'p'],
         ['W', 'http://toramachine.blog.2nt.com/', null, '1/7 起 FANZA・DLsite'],
       ],
@@ -12205,6 +12218,7 @@ const MAIL_ORDERS = {
     ],
     note: 'BOOTH 的周边套装（¥2,000）目前已售罄。',
   },
+  '3|キ-36b': { note: '全网未查到实体通贩或电子版（蜜瓜/虎穴/BOOTH/DLsite/FANZA 均无），大概率会场直颁为主。' },
   '3|キ-31b': { items: [['新刊', ['M', 4037069, 863, 'p']]] },
   '3|キ-15ab': {
     items: [
@@ -12217,8 +12231,8 @@ const MAIL_ORDERS = {
   '3|ア-19': {
     items: [
       ['放課後、部室の言いなりタイム', ['M', 4037283, 880, 'p']],
-      ['両片想いギャル… 2', ['M', 3990159, 864, 's']],
-      ['ニャンコロジ14', ['M', 3990158, 1005, 's']],
+      ['両片想いギャル… 2', ['M', 3990159, 864, 'p']],
+      ['ニャンコロジ14', ['M', 3990158, 1005, 'p']],
     ],
   },
   '3|ク-50ab': { items: [['新刊 2 册套装', ['M', 4013570, 2420, 'x']]] },
@@ -12257,14 +12271,14 @@ const MAIL_ORDERS = {
       ['莉々子ちゃんの一人遊び', ['M', 4013894, 785, 's']],
     ],
   },
-  '3|め-66ab': { items: [['田舎の幼なじみになじみたい', ['M', 3975377, 1100, 's']]] },
+  '3|め-66ab': { items: [['田舎の幼なじみになじみたい', ['M', 3975377, 1100, 'p']]] },
   '3|め-68ab': { items: [['秋の風', ['M', 4019878, 1540, 's']]] },
   '3|ぬ-22ab': {
     items: [
       ['Guns x Girls 6', ['M', 4019707, 850, 's']],
       ['MFJK vol.3', ['M', 4019693, 850, 's']],
     ],
-    note: '立牌 4 种已全部售罄。',
+    note: '立牌 4 种里有 2 种已售罄。',
   },
 
   // ==================== DAY 3 (12/31) · OTHER EAST-7 CIRCLES ====================
@@ -12290,10 +12304,7 @@ const MAIL_ORDERS = {
       ['VTuber 新刊套装', ['M', 4005025, 4400, 'p']],
     ],
   },
-  '3|C-14a': {
-    items: [['楽鬼', ['M', 4019852, 1100, 'x']]],
-    note: '1 日目新刊《ONIBON4》在蜜瓜还能预约（¥1,100）。',
-  },
+  '3|C-14a': { items: [['楽鬼', ['M', 4019852, 1100, 'p']]] },
   '3|D-40a': { items: [['艦嬢画報2026冬', ['M', 3958430, 660, 'p']]] },
   '3|D-46b': {
     items: [
@@ -12306,13 +12317,13 @@ const MAIL_ORDERS = {
   '3|F-37a': { items: [['デンジャラスぽんぽこ!', ['M', 4013874, 785, 's']]] },
   '3|G-21b': { items: [['シグまん', ['M', 4024122, 628, 'p']]] },
   '3|G-23b': { items: [['HOLLOFiles File:03', ['M', 4010326, 1500, 'p']]] },
-  '3|G-32a': { items: [['緋英といちゃつく本', ['M', 4034721, 660, 's']]] },
+  '3|G-32a': { items: [['緋英といちゃつく本', ['M', 4034721, 660, 'p']]] },
   '3|H-24ab': {
     items: [
       ['先生!私のどこがダメだったんですか!?', ['M', 3971226, 1430, 's']],
       ['依存、ときどき曇り', ['M', 3971228, 785, 's']],
     ],
-    note: '套装和特典版已售罄；另有签名本（¥1,980 / ¥1,335，预约中）。',
+    note: '套装和特典版已售罄。',
   },
   '3|H-25ab': {
     items: [
@@ -12323,12 +12334,12 @@ const MAIL_ORDERS = {
   '3|I-47ab': {
     items: [
       ['Little Secret Illustrations Vol.1', ['M', 3971093, 1430, 'p']],
-      ['ほしのいろメモリーVol.6', ['M', 3971092, 1430, 's']],
+      ['ほしのいろメモリーVol.6', ['M', 3971092, 1430, 'p']],
       ['DAY3 新刊套装', ['M', 3971094, 4180, 'x']],
     ],
   },
   '3|K-01b': { items: [['ラズベリー', ['M', 4000613, 966, 'p'], ['T', '040031354481', 967, 'p']]] },
-  '3|L-19a': { items: [['えっちな同人音声作品好きな後輩', ['M', 3998674, 660, 'x']]] },
+  '3|L-19a': { items: [['えっちな同人音声作品好きな後輩', ['M', 3998674, 660, 's']]] },
   '3|Q-03b': {
     items: [
       ['緋袴 Vol.31', ['M', 4008652, 770, 's'], ['Me', 4039976, 770, 's']],
@@ -12349,10 +12360,7 @@ const MAIL_ORDERS = {
   '3|V-06b': { note: '新刊没找到；BOOTH 有色纸（¥6,600）。' },
   '3|W-16b': { items: [['动画合同年历', ['B', 9050568, null, 'x']]] },
   '3|W-30a': { items: [['INCOMPLETENESS 8', ['T', '040031359501', 1572, 'p']]], note: '虎穴标的发售日是 2027/1/2。' },
-  '3|W-37b': {
-    items: [['新刊', ['M', 4010739, 770, 'p']], ['いろごと', ['M', 4005968, 1100, 's']]],
-    note: '《いろごと》标的发行日是 12/30。',
-  },
+  '3|W-37b': { items: [['新刊', ['M', 4010739, 770, 'p']]] },
   '3|M-06b': { note: '作者的 X 名字写着“C109欠席”，可能不参展。' },
 
   '3|S-22b': { unlisted: true },
@@ -12369,8 +12377,7 @@ const MAIL_ORDERS = {
  */
 function getMailOrder(circle) {
   if (!circle || !MAIL_ORDER_META.days.includes(circle.day)) return null;
-  const key = `${circle.day}|${circle.spaceCode}`;
-  const raw = MAIL_ORDERS[key] || {};
+  const raw = MAIL_ORDERS[`${circle.day}|${circle.spaceCode}`] || {};
   const items = (raw.items || []).map(([title, ...offers]) => ({
     title,
     offers: offers.map(([shop, id, price, state]) => ({
@@ -12384,7 +12391,7 @@ function getMailOrder(circle) {
   }));
   const offers = items.flatMap((it) => it.offers);
   const status = raw.unlisted ? 'unlisted' : offers.some((o) => o.open) ? 'yes' : offers.some((o) => o.sold) ? 'sold' : 'none';
-  return { status, items, note: raw.note || '', checkedAt: OLDER_CHECK[key] || MAIL_ORDER_META.checkedAt[circle.day] };
+  return { status, items, note: raw.note || '' };
 }
 
 const MAIL_ORDER_KEYS = Object.keys(MAIL_ORDERS);
@@ -16285,13 +16292,13 @@ const DAY3_RAW_PHASES = [
   {
     id: 'p3',
     shortLabel: '③ 东1冲刺',
-    title: '第3阶段 · 东1 东→西单向收官（9主摊+8备）',
-    time: '12:38 – 13:55',
+    title: '第3阶段 · 东1 东→西单向收官（10主摊+8备）',
+    time: '12:38 – 13:58',
     color: '#7c3aed',
     floorHint: '1F',
     focusWing: 'east',
     alarm: '⏰ 14:05 全场最硬止损！离东1西口上2F北连廊→7-11旁南展示栋2F自动步道→南2F→4F长扶梯→4F平层桥直进西4（避西中庭转圈，死保 14:35 東雲うみ！）',
-    desc: '东1主线减负至 9 摊！沿 シ→サ→ク-24ab→キ→エ→西壁ア-19 一路向西直抵东1西口，留出充足缓冲在 14:05 前从容跨西。',
+    desc: '东1主线 10 摊！沿 シ→サ→ク-24ab→キ列4连(38a/36b/31b/15ab)→エ→西壁ア-19 一路向西直抵东1西口，14:05 前从容跨西。',
   },
   {
     id: 'p4',
@@ -16950,7 +16957,7 @@ const DAY3_RAW_STOPS = [
     tags: ['备选', '销量#17'],
   },
 
-  // --- Phase 3: East 1 East-to-West Final Push (12:38–13:55 · 9 active + 8 optional) ---
+  // --- Phase 3: East 1 East-to-West Final Push (12:38–13:58 · 10 active + 8 optional) ---
   {
     id: 'd3_e1_shi59a',
     day: 3,
@@ -17032,7 +17039,7 @@ const DAY3_RAW_STOPS = [
     timeSlot: '12:52–12:56',
     price: '东1双摊（DLsite 曾登综合榜）',
     buyChance: { level: 'high', short: '🟢 新刊 ~85%（双摊较稳）', detail: '4.37万粉双摊，提前 22 分钟抵达零压力' },
-    note: '买完向西跨 1 列即进入 キ 列三连（キ-38a → キ-31b → キ-15ab）！',
+    note: '买完向西跨 1 列即进入 キ 列四连（キ-38a → キ-36b → キ-31b → キ-15ab）！',
     tags: ['4.4万粉', '双摊'],
   },
   {
@@ -17050,17 +17057,38 @@ const DAY3_RAW_STOPS = [
     title: 'ぺったか（たかっぺ）',
     shortTitle: 'ぺったか',
     handle: '@takappe',
-    timeSlot: '12:57–13:02',
+    timeSlot: '12:57–13:01',
     price: '女仆新刊 500円 / 直笔色纸套装(共79枚·限1) 6,000円',
     buyChance: { level: 'high', short: '🟢 单本 ~90%（79枚色纸套 ~20%）', detail: '3.4K粉单摊，500円新刊单本12:57极稳；79张色纸套装午前竞争激烈' },
-    note: 'キ 列 3 连第一站（向北走 7 桌即达 キ-31b）。',
-    tags: ['キ列3连', '500円', '79枚色纸'],
+    note: 'キ 列 4 连第一站（向北走 2 桌即达 キ-36b）。',
+    tags: ['キ列4连', '500円', '79枚色纸'],
+  },
+  {
+    id: 'd3_e1_ki36b',
+    day: 3,
+    phaseId: 'p3',
+    badge: '24',
+    kind: 'circle',
+    hallId: 'east1',
+    block: 'キ',
+    spaceNum: 36,
+    ab: 'b',
+    spaceCode: 'キ-36b',
+    code: '东1馆 キ-36b',
+    title: 'パンツ脱がすな教（ういぱち · ❌无通贩）',
+    shortTitle: 'ういぱち(无通贩)',
+    handle: '@wi8NTOP',
+    timeSlot: '13:01–13:04',
+    price: '❌无通贩/无电子 · 新刊《固定バイブメイドカフェへようこそ》(72P) 1,000円 / C108既刊2种(36P)各 500円 / 《スネキャン△》既刊 1,000–2,000円',
+    buyChance: { level: 'high', short: '🟢 新刊 ~95%（❌无通贩·0绕路必收）', detail: '全网蜜瓜/虎穴/BOOTH/DLsite/FANZA均未查到通贩或电子版，大概率纯会场直颁；正夹在 キ-38a 与 キ-31b 之间仅隔2桌，基本免排队稳拿！' },
+    note: '❌无通贩！正夹在 #23 キ-38a 与 #25 キ-31b 之间仅隔 2 桌（0 绕路），72P 实体新刊 1,000円 免排队必收！',
+    tags: ['❌无通贩', 'キ列4连', '72P新刊', '0绕路'],
   },
   {
     id: 'd3_e1_ki31b',
     day: 3,
     phaseId: 'p3',
-    badge: '24',
+    badge: '25',
     kind: 'circle',
     hallId: 'east1',
     block: 'キ',
@@ -17071,18 +17099,18 @@ const DAY3_RAW_STOPS = [
     title: 'むおと（15.9万粉 · 蜜瓜保底）',
     shortTitle: 'むおと',
     handle: '@muotou',
-    timeSlot: '13:02–13:07',
+    timeSlot: '13:04–13:09',
     price: '原创三名女仆新刊（✅蜜瓜4037069委托保底）',
     queueWarn: { level: 'mid', short: '注意排队 5–15分', detail: '15.9万粉单摊；蜜瓜4037069已保底，排长龙可直接跳过' },
-    buyChance: { level: 'mid', short: '🟡 新刊 ~65%（提前22分·蜜瓜保底）', detail: '15.9万粉单摊，13:02 现场机会更高，若切直接走蜜瓜委托无忧' },
-    note: 'キ 列 3 连第二站，距 キ-38a 仅 7 桌。',
-    tags: ['⏳注意排队', 'キ列3连', '15.9万粉', '蜜瓜保底'],
+    buyChance: { level: 'mid', short: '🟡 新刊 ~65%（提前20分·蜜瓜保底）', detail: '15.9万粉单摊，13:04 现场机会更高，若切直接走蜜瓜委托无忧' },
+    note: 'キ 列 4 连第三站，距 キ-36b 仅 5 桌。',
+    tags: ['⏳注意排队', 'キ列4连', '15.9万粉', '蜜瓜保底'],
   },
   {
     id: 'd3_e1_ki15ab',
     day: 3,
     phaseId: 'p3',
-    badge: '25',
+    badge: '26',
     kind: 'circle',
     hallId: 'east1',
     block: 'キ',
@@ -17093,18 +17121,18 @@ const DAY3_RAW_STOPS = [
     title: 'さいくら・のうしゅ（500円 48P准备号）',
     shortTitle: 'さいくら',
     handle: '@saikura_noushu',
-    timeSlot: '13:07–13:12',
+    timeSlot: '13:09–13:14',
     price: '新系列48P准备号 500円 / 72P既刊特价 500円 / 300P总集编 2,000円',
     queueWarn: { level: 'mid', short: '注意排队 5–10分', detail: '10.6万粉双摊；500円 48P准备号无通贩，值得排' },
-    buyChance: { level: 'mid', short: '🟡 准备号 ~75%（提前22分·既刊特价90%）', detail: '10.6万粉双摊，48P准备号仅500円且无通贩，13:07赶到胜算很高' },
-    note: 'キ 列 3 连收尾！全场会场特价极划算。',
-    tags: ['⏳注意排队', 'キ列3连', '500円准备号', '会场特价'],
+    buyChance: { level: 'mid', short: '🟡 准备号 ~75%（提前20分·既刊特价90%）', detail: '10.6万粉双摊，48P准备号仅500円且无通贩，13:09赶到胜算很高' },
+    note: 'キ 列 4 连收尾！全场会场特价极划算。',
+    tags: ['⏳注意排队', 'キ列4连', '500円准备号', '会场特价'],
   },
   {
     id: 'd3_e1_e59ab',
     day: 3,
     phaseId: 'p3',
-    badge: '26',
+    badge: '27',
     kind: 'circle',
     hallId: 'east1',
     block: 'エ',
@@ -17115,10 +17143,10 @@ const DAY3_RAW_STOPS = [
     title: 'ハヤシ（封面 1.47万赞双摊）',
     shortTitle: 'ハヤシ',
     handle: '@Hayasi90224',
-    timeSlot: '13:13–13:20',
+    timeSlot: '13:15–13:22',
     price: 'C109新刊（封面 1.47万赞 · ✅蜜瓜专卖4010733保底）',
     queueWarn: { level: 'mid', short: '注意排队 5–15分', detail: '7.8万粉1.47万赞端头双摊；蜜瓜4010733专卖保底，排长龙可跳' },
-    buyChance: { level: 'mid', short: '🟡 新刊 ~60%（提前22分·蜜瓜保底）', detail: '7.81万粉商业漫画家端头双摊，13:13抵达胜算大增，且蜜瓜 4010733 稳保底' },
+    buyChance: { level: 'mid', short: '🟡 新刊 ~60%（提前20分·蜜瓜保底）', detail: '7.81万粉商业漫画家端头双摊，13:15抵达胜算大增，且蜜瓜 4010733 稳保底' },
     note: '从 キ 列斜穿至 エ 列南端，紧接最后 1 站东1西壁 ア-19！',
     tags: ['⏳注意排队', '1.47万赞', '双摊'],
   },
@@ -17126,7 +17154,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_e1_A19',
     day: 3,
     phaseId: 'p3',
-    badge: '27',
+    badge: '28',
     kind: 'circle',
     hallId: 'east1',
     block: 'ア',
@@ -17137,10 +17165,10 @@ const DAY3_RAW_STOPS = [
     title: 'きのこのみ（konomi · 紧邻西口）',
     shortTitle: 'きのこのみ',
     handle: '@konominoco',
-    timeSlot: '13:22–13:45',
+    timeSlot: '13:24–13:47',
     price: '全本脱稿（原创/谎言游戏/超辉夜姬 · ✅蜜瓜多本保底）',
     queueWarn: { level: 'heavy', short: '注意排队 15–30分', detail: '24.3万粉壁摊；紧邻东1西口，守死14:05硬止损跨西保東雲うみ（蜜瓜多本保底）' },
-    buyChance: { level: 'high', short: '🟢 新刊 ~85%（大幅提前22分·C108 15:16仍有货！）', detail: '24.3万粉壁摊印量极稳，且紧贴东1西口！⏰ 14:05 未买到也必须硬止损撤离跨西（余量交蜜瓜）' },
+    buyChance: { level: 'high', short: '🟢 新刊 ~85%（大幅提前20分·C108 15:16仍有货！）', detail: '24.3万粉壁摊印量极稳，且紧贴东1西口！⏰ 14:05 未买到也必须硬止损撤离跨西（余量交蜜瓜）' },
     note: '东区完美压轴！就在东1西口边上，提前 20 分钟抵达可从容排完再出门上 2F！⏰ 14:05 硬止损！',
     tags: ['🔥注意排队', '壁摊', 'C108 15:16有货', '14:05止损'],
   },
@@ -17358,7 +17386,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_w2_o06ab',
     day: 3,
     phaseId: 'p5',
-    badge: '28',
+    badge: '29',
     kind: 'circle',
     hallId: 'west2',
     block: 'お',
@@ -17379,7 +17407,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_w2_i19a',
     day: 3,
     phaseId: 'p5',
-    badge: '29',
+    badge: '30',
     kind: 'circle',
     hallId: 'west2',
     block: 'い',
@@ -17400,7 +17428,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_w2_i52b',
     day: 3,
     phaseId: 'p5',
-    badge: '30',
+    badge: '31',
     kind: 'circle',
     hallId: 'west2',
     block: 'い',
@@ -17421,7 +17449,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_w2_ku48a',
     day: 3,
     phaseId: 'p5',
-    badge: '31',
+    badge: '32',
     kind: 'circle',
     hallId: 'west2',
     block: 'く',
@@ -17442,7 +17470,7 @@ const DAY3_RAW_STOPS = [
     id: 'd3_w2_ta13ab',
     day: 3,
     phaseId: 'p5',
-    badge: '32',
+    badge: '33',
     kind: 'circle',
     hallId: 'west2',
     block: 'た',
@@ -17608,11 +17636,11 @@ const DAY_PLANS = {
     startNodeId: 'link_space',
     startLabel: '东7入口 Link Space (1F 东停车场直入)',
     title: '3日目（12/31 木）实战路径',
-    subtitle: '东停车场直入 · 32同人主摊+24备选 · 14:35 東雲うみ · 16:00全馆闭馆',
-    updatedAt: '2026-12-30 18:35 JST',
+    subtitle: '东停车场直入 · 33同人主摊+24备选 · 14:35 東雲うみ · 16:00全馆闭馆',
+    updatedAt: '2026-12-30 23:20 JST',
     reminders: [
       '⚠️ 12/31 全馆提前 1 小时闭馆：同人馆与 4F 企业馆统一在 16:00 结束！',
-      '🚀 东停车场直入东7（大幅减负提速！）：东7(11主摊，首冲 H-23b → ⭐高优先壁摊 A-14b → E-07a/E-12b → G/S/J/M) → 东2(7主摊) → 东1(9主摊) → 14:05 跨西！',
+      '🚀 东停车场直入东7（大幅减负提速！）：东7(11主摊，首冲 H-23b → ⭐高优先壁摊 A-14b → E-07a/E-12b → G/S/J/M) → 东2(7主摊) → 东1(10主摊，含❌无通贩 キ-36b) → 14:05 跨西！',
       '🛡️ 壁摊止损铁律：除 ⭐A-14b 必排外，东2南壁 ア-47ab / ア-45a 若单摊排队超 12–15 分钟立刻止损跳过，绝不拖死后面岛摊！',
       '📱 西4 No.1461 東雲うみ 14:35 必带：护照/在留卡原件＋3张严禁裁剪修图的原图截屏（中选邮件 / CBT应募完了 / 关注@Miresi_jp）；全场禁拍禁录禁直播！',
       '🚇 东1回西4防中庭转圈路线：14:05 东1西口上2F北连廊 → 中央大厅直过7-11拐入【南展示栋2F自动步道连廊】→ 南2F大厅(LAWSON旁)坐【2F→4F超长扶梯】→ 走【4F平层桥】直进西4（出桥30秒即达 1461 MIRESI）！',
@@ -22502,7 +22530,7 @@ const {
   getCorpFreebiesByHall,
   searchCorpFreebies,
 } = __MODS['corp-freebies'];
-const { getMailOrder } = __MODS['mail-order'];
+const { getMailOrder, MAIL_ORDER_META } = __MODS['mail-order'];
 const { getDayPlan, buildDayPlanRouteLegs } = __MODS['day-plans'];
 const { TrackerStore, isDailyCorp } = __MODS['tracker-store'];
 
@@ -25338,7 +25366,7 @@ class C109App {
         <strong>🛒 通贩：${head}</strong>
         ${rows.join('')}
         ${mail.note ? `<div class="mail-note">${this._escHtml(mail.note)}</div>` : ''}
-        <div class="mail-note">${mail.checkedAt} 查，库存随时会变，以商店页面为准。</div>
+        <div class="mail-note">${MAIL_ORDER_META.checkedAt} 查，库存随时会变，以商店页面为准。</div>
       </div>`;
   }
 

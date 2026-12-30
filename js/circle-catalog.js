@@ -11,7 +11,7 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-30',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）115 社（含个人主线 32 社＋备选 24 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）116 社（含个人主线 33 社＋备选 24 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 export const KNOWN_CIRCLES = [
@@ -1154,6 +1154,22 @@ export const KNOWN_CIRCLES = [
     tags: ['3日目路线#30', '3日目'],
     desc: '女仆新刊 500円 / 直笔色纸套装(共79枚·限1) 6,000円。キ 列 3 连第一站（向北走 7 桌即达 キ-31b）。',
     sourceUrl: 'https://x.com/takappe',
+    sourceLabel: 'X 主页',
+  },
+  {
+    id: 'c109_d3_e1_ki36b',
+    day: 3,
+    hallId: 'east1',
+    block: 'キ',
+    spaceNum: 36,
+    ab: 'b',
+    spaceCode: 'キ-36b',
+    circleName: 'パンツ脱がすな教',
+    author: 'ういぱち (@wi8NTOP)',
+    profileUrl: 'https://x.com/wi8NTOP',
+    tags: ['3日目路线#24', '3日目', '❌无通贩', 'キ列4连'],
+    desc: '【❌无通贩/无电子】新刊《固定バイブメイドカフェへようこそ》(R-18 · 72P) ¥1,000 / C108既刊2种(36P)各¥500 / 旧名义(ネーゼ倶楽部)《スネキャン△》既刊。正夹在 キ-38a 与 キ-31b 之间仅隔2桌，0绕路必收！',
+    sourceUrl: 'https://x.com/wi8NTOP',
     sourceLabel: 'X 主页',
   },
   {
