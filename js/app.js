@@ -2847,6 +2847,15 @@ class C109App {
     return '';
   }
 
+  _queueWarnHtml(stop, short = false) {
+    const q = stop?.queueWarn;
+    if (!q) return '';
+    const isHeavy = q.level === 'heavy';
+    const icon = isHeavy ? '🔥' : '⏳';
+    const label = short ? '注意排队' : q.short || '注意排队';
+    return `<span class="queue-mark${isHeavy ? ' heavy' : ''}" title="${this._escHtml(q.detail || '')}">${icon} ${this._escHtml(label)}</span>`;
+  }
+
   /** Mail-order details of a circle: every title with shop, price, state and link. */
   _mailOrderHtml(circle) {
     const mail = getMailOrder(circle);
@@ -6389,7 +6398,7 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._mailMarkHtml(s.circle)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
+            <div class="dp-stop-title">${this._mailMarkHtml(s.circle)}${this._queueWarnHtml(s)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
             ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
@@ -6663,7 +6672,8 @@ class C109App {
       this.el.cpMiniBadge.style.background = badgeColor;
     }
     if (this.el.cpMiniText) {
-      this.el.cpMiniText.textContent = `${stop.code} · ${stop.shortTitle}`;
+      const qIcon = stop.queueWarn ? (stop.queueWarn.level === 'heavy' ? '🔥' : '⏳') : '';
+      this.el.cpMiniText.textContent = `${stop.code} · ${qIcon}${stop.shortTitle}`;
     }
     if (this.el.cpMiniProg) this.el.cpMiniProg.textContent = progTxt;
     if (this.el.cpProgPill) this.el.cpProgPill.textContent = progTxt;
@@ -6675,7 +6685,9 @@ class C109App {
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
     if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
     if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
-    if (this.el.cpStopMail) this.el.cpStopMail.innerHTML = this._mailMarkHtml(stop.circle, true);
+    if (this.el.cpStopMail) {
+      this.el.cpStopMail.innerHTML = `${this._mailMarkHtml(stop.circle, true)}${this._queueWarnHtml(stop, true)}`;
+    }
     if (this.el.cpStopSub) {
       const chancePrefix = stop.buyChance ? `${stop.buyChance.short} · ` : '';
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
@@ -6789,7 +6801,7 @@ class C109App {
     this.el.inspBadge.textContent = `${phase ? phase.shortLabel : `${stop.day}日目路线`} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
     this.el.inspBadge.style.background = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
     this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
-    this.el.inspTitle.insertAdjacentHTML('beforeend', this._mailMarkHtml(stop.circle));
+    this.el.inspTitle.insertAdjacentHTML('beforeend', `${this._mailMarkHtml(stop.circle)}${this._queueWarnHtml(stop)}`);
     this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
 
     const tagsHtml = (stop.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
@@ -6802,6 +6814,7 @@ class C109App {
     }
 
     this.el.inspBody.innerHTML = `
+      ${stop.queueWarn ? `<div class="dp-queue-box${stop.queueWarn.level === 'heavy' ? ' heavy' : ''}"><strong>${stop.queueWarn.level === 'heavy' ? '🔥' : '⏳'} 排队预警：${this._escHtml(stop.queueWarn.short)}</strong><br><small>${this._escHtml(stop.queueWarn.detail || '')}</small></div>` : ''}
       ${stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
       ${stop.price ? `<div><strong>💴 颁布物 / 预算：</strong>${this._escHtml(stop.price)}</div>` : ''}
       ${stop.note ? `<div><strong>📌 实战备注：</strong>${this._escHtml(stop.note)}</div>` : ''}
@@ -7246,7 +7259,7 @@ class C109App {
 
     const isStandaloneHtml = !!window.__C109_OFFLINE_STANDALONE__ || location.protocol === 'file:';
     if (isStandaloneHtml) {
-      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v66 · 0 联网运行)');
+      this._setOfflineBadge(true, '📦 纯本地单文件离线版 (v67 · 0 联网运行)');
       for (const el of [
         this.el.btnInstallPwa,
         this.el.btnSyncInstallPwa,
@@ -7324,12 +7337,12 @@ class C109App {
       navigator.serviceWorker.addEventListener('message', (ev) => {
         const d = ev.data || {};
         if (d.type === 'SW_OFFLINE_READY' || d.type === 'SW_CACHE_STATUS') {
-          const ver = (d.cacheName || 'v66').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v67').replace('c109-bigsight-3d-', '');
           if (d.ready) {
             this._setOfflineBadge(true, `✅ 离线缓存就绪 (${ver} · ${d.cached}/${d.total} · 断网/飞行模式秒开)`);
           }
         } else if (d.type === 'SW_PRECACHE_DONE') {
-          const ver = (d.cacheName || 'v66').replace('c109-bigsight-3d-', '');
+          const ver = (d.cacheName || 'v67').replace('c109-bigsight-3d-', '');
           if (d.ok) {
             this._setOfflineBadge(true, `✅ 离线缓存已更新 (${ver} · ${d.cached}/${d.total} · 断网秒开)`);
             this._showMapToast(`✅ 本地离线缓存已锁定至最新 (${ver})，会场断网也能秒开！`, 3200);

@@ -3002,6 +3002,41 @@ body.dark #btn-insp-save.saved {
 .circle-row-left .mail-mark { margin: 0; padding: 1px 4px; text-align: center; }
 .cp-stop-sub .mail-mark { margin: 0 5px 0 0; padding: 0 6px; }
 
+.queue-mark {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin: 0 5px 1px 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #ea580c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+}
+.queue-mark.heavy { background: #dc2626; }
+.dp-stop-card.done .queue-mark { text-decoration: none; opacity: 0.72; }
+.cp-stop-sub .queue-mark { margin: 0 5px 0 0; padding: 0 6px; }
+.dp-queue-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 6px;
+  background: rgba(234, 88, 12, 0.13);
+  border: 1px solid rgba(234, 88, 12, 0.42);
+  color: #c2410c;
+}
+.dp-queue-box.heavy {
+  background: rgba(220, 38, 38, 0.13);
+  border-color: rgba(220, 38, 38, 0.45);
+  color: #b91c1c;
+}
+body.dark .dp-queue-box { color: #fdba74; background: rgba(234, 88, 12, 0.22); }
+body.dark .dp-queue-box.heavy { color: #fca5a5; background: rgba(220, 38, 38, 0.24); }
+
 .mail-box {
   display: flex;
   flex-direction: column;
