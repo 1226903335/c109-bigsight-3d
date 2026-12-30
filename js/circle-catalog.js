@@ -11,7 +11,7 @@ import { CIRCLE_BLOCKS, HALL_BY_ID, getSpacePositionInBlock } from './venue-data
 
 export const CIRCLE_CATALOG_META = {
   updatedAt: '2026-12-30',
-  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）116 社（含个人主线 33 社＋备选 24 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
+  note: '收录 C109 1日目（12/29）22 社、2日目（12/30）个人路线全 12 社及 3日目（12/31）116 社（含个人主线 30 社＋备选 27 社），均已核验展馆与桌号。“🛒 有通贩”表示新刊能从网店订到（只查了 2、3 日目）。',
 };
 
 export const KNOWN_CIRCLES = [
@@ -911,7 +911,7 @@ export const KNOWN_CIRCLES = [
     circleName: 'くつかけ',
     author: '@kutsukake0801',
     profileUrl: 'https://x.com/kutsukake0801',
-    tags: ['3日目路线#17', '3日目'],
+    tags: ['3日目备选', '3日目'],
     desc: '冬CM新刊（12/26 极限赶稿中，印量易偏少）。紧接 ナ-28b 杀入 ト 列：ト-49b → ト-38a → ト-13a 直线三连！',
     sourceUrl: 'https://x.com/kutsukake0801',
     sourceLabel: 'X 主页',
@@ -1087,7 +1087,7 @@ export const KNOWN_CIRCLES = [
     circleName: 'Akari blast!',
     author: '@akaricomicgames',
     profileUrl: 'https://x.com/akaricomicgames',
-    tags: ['3日目路线#25', '3日目'],
+    tags: ['3日目备选', '3日目', '蜜瓜保底'],
     desc: '新刊2种各 800円 / 242P新刊总集编 2,300円 / 既刊 500円。刚踏进东1即在脚边！242P 总集编 2,300円 实惠。',
     sourceUrl: 'https://x.com/akaricomicgames',
     sourceLabel: 'X 主页',
@@ -1520,7 +1520,7 @@ export const KNOWN_CIRCLES = [
     circleName: '僥倖酒',
     author: 'ごん。',
     profileUrl: '',
-    tags: ['3日目', '原创', 'R-18'],
+    tags: ['3日目备选', '3日目', '原创', 'R-18'],
     desc: '新刊①《メイドさんはただ乳を出しているだけ。準備号》200円；新刊②《倫理code外設定》(附健全伪装Paper) 500円；既刊各种 500円（注：作者另参1日目 ケ-20）。',
     sourceUrl: '',
     sourceLabel: 'X 品书截图',
