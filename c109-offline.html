@@ -4639,7 +4639,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v70-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v71-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5127,7 +5127,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v70</span>
+    <span style="opacity:0.65;font-weight:700">v71</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5288,7 +5288,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v70-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v71-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -10541,8 +10541,8 @@ const KNOWN_CIRCLES = [
     circleName: 'KAROMIX',
     author: '@karory',
     profileUrl: 'https://x.com/karory',
-    tags: ['3日目路线#23', '3日目'],
-    desc: '预定：るるか本彩色版 / 友達ちゃん本 / 会场限定套装。东2南壁双雄之一，与紧邻的 ア-45a 仅隔 1 摊！注意控制 12:55 止损线。',
+    tags: ['3日目路线#16', '3日目', '❌无通贩'],
+    desc: '❌新刊漫画无通贩：1.光美全彩漫画新刊套(含A6文件夹) 1,000円（品书明示コミケ限定・通販＆委託は無し） / 2.插画集4点套 4,000円（仅画集有蜜瓜） / 3.抱枕套 13,000円 / 4.Switch2盒 7,000円。东2南壁双雄之一，紧邻 ア-45a。',
     sourceUrl: 'https://x.com/karory',
     sourceLabel: 'X 主页',
   },
@@ -12186,10 +12186,7 @@ const MAIL_ORDERS = {
     note: 'FANZA 同人电子版预告已公开。',
   },
   '3|ア-47ab': {
-    items: [
-      ['Karorful Winter Mix C109', ['M', 4039629, 880, 'p']],
-      ['同上・蜜瓜特典版', ['M', 4039630, 1100, 'p']],
-    ],
+    note: '❌ 新刊漫画《プリキュア新刊セット（全彩 ¥1,000）》品书明示「コミケ限定・通販＆委託は無し」（仅插画集《Karorful Winter Mix C109》在蜜瓜 4039629/4039630 委托中；抱枕套/Switch2盒亦无通贩）。',
   },
   '3|ア-45a': { items: [['どスケベ蹲踞淑女', ['M', 4038223, 785, 'p']]] },
   '3|ヌ-15b': { items: [['恋愛感情皆無セフレ系幼馴染まとめ本1', ['M', 4001286, 1485, 'p']]] },
@@ -16824,15 +16821,15 @@ const DAY3_RAW_STOPS = [
     ab: 'ab',
     spaceCode: 'ア-47ab',
     code: '东2南壁 ア-47ab',
-    title: 'KAROMIX（karory · 45.8万粉壁摊）',
+    title: 'KAROMIX（karory · 45.8万粉壁摊 · ❌新刊漫画无通贩）',
     shortTitle: 'karory',
     handle: '@karory',
     timeSlot: '12:10–12:22',
-    price: '预定：るるか本彩色版 / 友達ちゃん本 / 会场限定套装（✅画集蜜瓜4039629保底）',
-    queueWarn: { level: 'heavy', short: '注意排队 20–45分', detail: '45.8万粉超长列壁摊；画集有蜜瓜4039629保底，单摊超15分果断止损跳过' },
-    buyChance: { level: 'mid', short: '🟡 新刊 ~55%（限时15分止损）', detail: '45.8万粉超长列常客；已在扫完东2全岛摊后再排，单摊超15分立刻止损转东1' },
-    note: '东2南壁双雄之一，与紧邻的 ア-45a 仅隔 1 摊！注意控制 12:40 止损线。',
-    tags: ['🔥注意排队', '壁摊', '45.8万粉', '15分止损'],
+    price: '❌漫画新刊无通贩 · ①光美全彩漫画新刊套(含A6文件夹) 1,000円 / ②插画集4点套 4,000円(仅画集有蜜瓜) / ③抱枕套 13,000円 / ④Switch2盒 7,000円',
+    queueWarn: { level: 'heavy', short: '注意排队 20–45分', detail: '45.8万粉超长列壁摊；①光美全彩漫画新刊品书明示无通贩/无委托（仅画集有蜜瓜），按现场队列与12:40止损线权衡' },
+    buyChance: { level: 'mid', short: '🟡 新刊漫画 ~55%（❌无通贩·限时15分止损）', detail: '45.8万粉超长列常客；①光美全彩新刊套 ¥1,000 品书明示コミケ限定・无通贩/无委托，扫完东2岛摊后排并严守12:40止损线' },
+    note: '❌ ①光美全彩漫画新刊套 ¥1,000 品书明示「コミケ限定・通販＆委託は無し」；东2南壁双雄之一，与紧邻的 ア-45a 仅隔 1 摊！注意控制 12:40 止损线。',
+    tags: ['❌无通贩', '🔥注意排队', '壁摊', '45.8万粉'],
   },
   {
     id: 'd3_e2_A45a',
