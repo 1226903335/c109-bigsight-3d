@@ -4705,7 +4705,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v76-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v77-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5193,7 +5193,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v76</span>
+    <span style="opacity:0.65;font-weight:700">v77</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5354,7 +5354,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v76-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v77-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -16994,6 +16994,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: '榎屋(eno)',
     handle: '@enosan_Q',
     timeSlot: '13:12–13:18',
+    soldOut: {
+      time: '12:08',
+      detail: '作者 12:08 推文宣告「新刊完売です（仅剩ウミカ立牌）」（✅蜜瓜 4038223 可通贩，直接跳过早进东7！）',
+      url: 'https://x.com/enosan_Q/status/2138472364157571129',
+    },
     price: '原创本《どスケベ蹲踞淑女》（✅蜜瓜4038223预约中 · C108 14:21切）',
     queueWarn: { level: 'heavy', short: '注意排队 15–35分', detail: '34.1万粉壁摊；新刊有蜜瓜4038223保底，若排队过长或临近12:20立刻跳过穿东3杀进东7！' },
     buyChance: { level: 'mid', short: '🟡 新刊 ~60–70%（未上外周大队·蜜瓜4038223保底）', detail: '09:48确认未上外周大队表且早于C108 14:21切点约1小时；若队短顺收，到13:20硬止损立刻穿东3进东7！' },
@@ -17281,6 +17286,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: 'かみ田',
     handle: '@kmt_eaka',
     timeSlot: '14:02–14:06',
+    soldOut: {
+      time: '12:20',
+      detail: '作者 12:20 推文宣告「新刊既刊共に完売しております！」（❌无通贩/未查到，东7直接跳过）',
+      url: 'https://x.com/kmt_eaka/status/2138475257552073095',
+    },
     price: 'R-18 双摊（品书待现场确认）',
     buyChance: { level: 'mid', short: '🟡 新刊 ~65–75%（端头双摊·❌未见通贩）', detail: '双摊备货较足，14:02 沿 J 列顺扫机会不错' },
     note: 'J 列 3 连摊起点：J-47ab → J-18b → J-01ab 直线横穿！',
@@ -17562,6 +17572,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: 'minase(3日)',
     handle: '@kayaminase',
     timeSlot: '14:56–15:01',
+    soldOut: {
+      time: '12:05',
+      detail: '作者 12:05 推文宣告「minase完売しました！」（✅两本新刊均有蜜瓜委托保底，西2直接跳过）',
+      url: 'https://x.com/kayaminase/status/2138471453922381829',
+    },
     price: '3日目新刊《推しGIRLS!》&《和泉妃愛》各 500円（蜜瓜保底）',
     buyChance: { level: 'high', short: '🟢 双新刊 ~90%（C108 16:28未切+蜜瓜双保底）', detail: 'C108 实测稳撑至闭场，14:56 拿双新刊各500円极稳' },
     note: '3日目 卖美少女游戏新刊 2 本各 500円（与 2日目 ち-14a 不同！）。',
@@ -17796,7 +17811,7 @@ const DAY_PLANS = {
     startLabel: '东1西口 (12:00 西/南列直入红大玉1F)',
     title: '3日目（12/31 木）实战路径',
     subtitle: '12:00抵东1→2→3→7→西2 · 32同人主摊+29备选 · 跳外周ア-19 · 16:00闭馆',
-    updatedAt: '2026-12-31 12:00 JST',
+    updatedAt: '2026-12-31 12:30 JST',
     reminders: [
       '⚠️ 12/31 全馆提前 1 小时闭馆：同人馆与 4F 企业馆统一在 16:00 结束！（已取消東雲うみ活动，12:00抵东后约15:16清完主线）',
       '🔥 09:48 现场实测外周大队警报：#1 东1 ア-19（きのこのみ）与 #15 东2 ア-47ab（KAROMIX）均已上外周卷帘门大队！#1 きのこのみ 蜜瓜3本全保底强烈建议直接跳过；#15 KAROMIX 光美漫画无通贩，先清完东2岛摊后再去外周限时15分钟排！',
