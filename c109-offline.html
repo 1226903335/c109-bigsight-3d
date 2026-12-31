@@ -3050,6 +3050,59 @@ body.dark #btn-insp-save.saved {
 body.dark .dp-queue-box { color: #fdba74; background: rgba(234, 88, 12, 0.22); }
 body.dark .dp-queue-box.heavy { color: #fca5a5; background: rgba(220, 38, 38, 0.24); }
 
+.soldout-mark {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin: 0 5px 1px 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  text-decoration: none !important;
+}
+.dp-stop-card.done .soldout-mark,
+.dp-stop-card.soldout .soldout-mark,
+.dp-stop-card.soldout .mail-mark { text-decoration: none; }
+.cp-stop-sub .soldout-mark { margin: 0 5px 0 0; padding: 0 6px; }
+.dp-soldout-pill {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  color: #b91c1c;
+}
+body.dark .dp-soldout-pill {
+  background: rgba(220, 38, 38, 0.24);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+.dp-soldout-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 6px;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
+  color: #991b1b;
+}
+.dp-soldout-box a { color: inherit; font-weight: 700; text-decoration: underline; }
+body.dark .dp-soldout-box {
+  background: rgba(220, 38, 38, 0.24);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
 .mail-box {
   display: flex;
   flex-direction: column;
@@ -3563,6 +3616,19 @@ body.dark .dp-stop-card {
   opacity: 0.56;
 }
 .dp-stop-card.done .dp-stop-title {
+  text-decoration: line-through;
+}
+
+.dp-stop-card.soldout {
+  opacity: 0.72;
+  border-color: rgba(220, 38, 38, 0.48);
+  background: rgba(220, 38, 38, 0.06);
+}
+body.dark .dp-stop-card.soldout {
+  background: rgba(127, 29, 29, 0.25);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.dp-stop-card.soldout .dp-stop-title {
   text-decoration: line-through;
 }
 
@@ -4639,7 +4705,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v74-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v75-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5127,7 +5193,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v74</span>
+    <span style="opacity:0.65;font-weight:700">v75</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5288,7 +5354,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v74-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v75-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -21578,7 +21644,7 @@ class BigSightScene3D {
     }
   }
 
-  _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false) {
+  _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false, isSoldOut = false) {
     const c = document.createElement('canvas');
     c.width = 320;
     c.height = 192;
@@ -21590,14 +21656,14 @@ class BigSightScene3D {
     ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
     ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 4;
-    ctx.fillStyle = isDone ? '#10b981' : isOptional ? '#64748b' : bgColor;
+    ctx.fillStyle = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isOptional ? '#64748b' : bgColor;
     this._roundRect(ctx, 14, 12, 132, 68, 34);
     ctx.fill();
     ctx.restore();
 
     ctx.lineWidth = 5;
-    ctx.strokeStyle = isDone ? '#d1fae5' : isOptional ? '#cbd5e1' : '#ffffff';
-    if (isOptional && !isDone) ctx.setLineDash([10, 6]);
+    ctx.strokeStyle = isDone ? '#d1fae5' : isSoldOut ? '#fecaca' : isOptional ? '#cbd5e1' : '#ffffff';
+    if (isOptional && !isDone && !isSoldOut) ctx.setLineDash([10, 6]);
     this._roundRect(ctx, 14, 12, 132, 68, 34);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -21605,7 +21671,7 @@ class BigSightScene3D {
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const label = isDone ? `✓${badgeText}` : `${badgeText}`;
+    const label = isDone ? `✓${badgeText}` : isSoldOut ? `✕${badgeText}` : `${badgeText}`;
     ctx.font = `900 ${label.length >= 3 ? 34 : 40}px "Segoe UI", "Microsoft YaHei", sans-serif`;
     ctx.fillText(label, 80, 47);
 
@@ -21712,6 +21778,7 @@ class BigSightScene3D {
       if (typeof stop.x !== 'number' || typeof stop.z !== 'number') continue;
 
       const isDone = completedIds.has(stop.id);
+      const isSoldOut = !!stop.soldOut;
       const baseColor = phaseColorMap.get(stop.phaseId) || '#2563eb';
       const floorY = this._getCurrentFloorY(stop.floor);
 
@@ -21734,10 +21801,10 @@ class BigSightScene3D {
       const ringGeo = new THREE.RingGeometry(1.4, 2.5, 20);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
-        color: isDone ? '#10b981' : stop.optional ? '#94a3b8' : baseColor,
+        color: isDone ? '#10b981' : isSoldOut ? '#dc2626' : stop.optional ? '#94a3b8' : baseColor,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: isDone ? 0.55 : 0.9,
+        opacity: isDone || isSoldOut ? 0.55 : 0.9,
         depthWrite: false,
       });
       const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -21757,11 +21824,11 @@ class BigSightScene3D {
       grp.add(stem);
 
       // Crisp numbered badge sprite (depth-tested so no ugly z-fight)
-      const tex = this._makePlanBadgeTexture(stop.badge, baseColor, isDone, !!stop.optional);
+      const tex = this._makePlanBadgeTexture(stop.badge, baseColor, isDone, !!stop.optional, isSoldOut);
       const spMat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
-        opacity: isDone ? 0.72 : 1.0,
+        opacity: isDone ? 0.72 : isSoldOut ? 0.8 : 1.0,
         depthTest: true,
         depthWrite: false,
       });
@@ -25423,6 +25490,13 @@ class C109App {
     return `<span class="queue-mark${isHeavy ? ' heavy' : ''}" title="${this._escHtml(q.detail || '')}">${icon} ${this._escHtml(label)}</span>`;
   }
 
+  _soldOutHtml(stop, short = false) {
+    const so = stop?.soldOut;
+    if (!so) return '';
+    const label = short ? '已售罄' : `已售罄${so.time ? ` ${so.time}` : ''}`;
+    return `<span class="soldout-mark" title="${this._escHtml(so.detail || '')}">🚫 ${this._escHtml(label)}</span>`;
+  }
+
   /** Mail-order details of a circle: every title with shop, price, state and link. */
   _mailOrderHtml(circle) {
     const mail = getMailOrder(circle);
@@ -28950,12 +29024,13 @@ class C109App {
         const st = this.tracker.getPlanStopStatus(s, plan.day);
         const isDone = st === 'done';
         const isSkip = st === 'skip';
+        const isSoldOut = !!s.soldOut;
         const isCorpStop = !!(s.corpCode && s.kind !== 'event');
         const daily = isCorpStop && isDailyCorp(s.corpCode);
         const prevDays = isCorpStop ? this.tracker.getCorpOtherDaysDone(s.corpCode, plan.day) : [];
         const card = document.createElement('div');
-        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${s.optional ? 'optional' : ''}`;
-        const badgeBg = isDone ? '#10b981' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
+        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${isSoldOut ? 'soldout' : ''} ${s.optional ? 'optional' : ''}`;
+        const badgeBg = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
 
         card.innerHTML = `
           <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记已去" />
@@ -28965,8 +29040,8 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._mailMarkHtml(s.circle)}${this._queueWarnHtml(s)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
-            ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
+            <div class="dp-stop-title">${this._soldOutHtml(s)}${this._mailMarkHtml(s.circle)}${isSoldOut ? '' : this._queueWarnHtml(s)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
+            ${isSoldOut ? `<div class="dp-soldout-pill" title="${this._escHtml(s.soldOut.detail || '')}">🚫 现场已售罄${s.soldOut.time ? `（${this._escHtml(s.soldOut.time)}）` : ''}${s.soldOut.detail ? ` · ${this._escHtml(s.soldOut.detail)}` : ''}</div>` : s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
           </div>
@@ -29152,6 +29227,7 @@ class C109App {
       if (hit) return hit;
     }
     return (
+      pool.find((s) => !s.optional && !s.soldOut && this.tracker.getPlanStopStatus(s, plan.day) === 'todo') ||
       pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo') ||
       pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip') ||
       pool[0]
@@ -29229,7 +29305,8 @@ class C109App {
     const st = this.tracker.getPlanStopStatus(stop, plan.day);
     const isDone = st === 'done';
     const isSkip = st === 'skip';
-    const badgeColor = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
+    const isSoldOut = !!stop.soldOut;
+    const badgeColor = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
 
     if (this.el.cpCollapsedPill) this.el.cpCollapsedPill.classList.toggle('hidden', !this.copilotCollapsed);
     if (this.el.cpExpandedCard) this.el.cpExpandedCard.classList.toggle('hidden', this.copilotCollapsed);
@@ -29239,24 +29316,28 @@ class C109App {
       this.el.cpMiniBadge.style.background = badgeColor;
     }
     if (this.el.cpMiniText) {
-      const qIcon = stop.queueWarn ? (stop.queueWarn.level === 'heavy' ? '🔥' : '⏳') : '';
+      const qIcon = isSoldOut ? '🚫' : stop.queueWarn ? (stop.queueWarn.level === 'heavy' ? '🔥' : '⏳') : '';
       this.el.cpMiniText.textContent = `${stop.code} · ${qIcon}${stop.shortTitle}`;
     }
     if (this.el.cpMiniProg) this.el.cpMiniProg.textContent = progTxt;
     if (this.el.cpProgPill) this.el.cpProgPill.textContent = progTxt;
 
     if (this.el.cpStopBadge) {
-      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : isSkip ? `⏳${stop.badge}` : stop.badge;
+      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : isSoldOut ? `🚫${stop.badge}` : isSkip ? `⏳${stop.badge}` : stop.badge;
       this.el.cpStopBadge.style.background = badgeColor;
     }
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
     if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
     if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
     if (this.el.cpStopMail) {
-      this.el.cpStopMail.innerHTML = `${this._mailMarkHtml(stop.circle, true)}${this._queueWarnHtml(stop, true)}`;
+      this.el.cpStopMail.innerHTML = `${this._soldOutHtml(stop, true)}${this._mailMarkHtml(stop.circle, true)}${isSoldOut ? '' : this._queueWarnHtml(stop, true)}`;
     }
     if (this.el.cpStopSub) {
-      const chancePrefix = stop.buyChance ? `${stop.buyChance.short} · ` : '';
+      const chancePrefix = isSoldOut
+        ? `🚫 已售罄${stop.soldOut.time ? `(${stop.soldOut.time})` : ''} · ${stop.soldOut.detail ? `${stop.soldOut.detail} · ` : ''}`
+        : stop.buyChance
+          ? `${stop.buyChance.short} · `
+          : '';
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
     }
 
@@ -29345,6 +29426,7 @@ class C109App {
     const st = this.tracker.getPlanStopStatus(stop, stop.day || this.currentDay);
     const isDone = st === 'done';
     const isSkip = st === 'skip';
+    const isSoldOut = !!stop.soldOut;
     const isCorpStop = !!(stop.corpCode && stop.kind !== 'event');
 
     this.inspectedItem = {
@@ -29366,9 +29448,9 @@ class C109App {
     }
 
     this.el.inspBadge.textContent = `${phase ? phase.shortLabel : `${stop.day}日目路线`} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
-    this.el.inspBadge.style.background = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
+    this.el.inspBadge.style.background = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
     this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
-    this.el.inspTitle.insertAdjacentHTML('beforeend', `${this._mailMarkHtml(stop.circle)}${this._queueWarnHtml(stop)}`);
+    this.el.inspTitle.insertAdjacentHTML('beforeend', `${this._soldOutHtml(stop)}${this._mailMarkHtml(stop.circle)}${isSoldOut ? '' : this._queueWarnHtml(stop)}`);
     this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
 
     const tagsHtml = (stop.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
@@ -29380,9 +29462,14 @@ class C109App {
       links.push(`<a class="insp-ext-link" href="${this._escHtml(stop.circle.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 ${this._escHtml(stop.circle.sourceLabel || '原帖')} ↗</a>`);
     }
 
+    const soldOutBoxHtml = isSoldOut
+      ? `<div class="dp-soldout-box"><strong>🚫 现场已彻底售罄${stop.soldOut.time ? `（${this._escHtml(stop.soldOut.time)} JST）` : ''}</strong><br><small>${this._escHtml(stop.soldOut.detail || '作者已宣告新刊全部售罄或摊位撤收')}${stop.soldOut.url ? ` · <a href="${this._escHtml(stop.soldOut.url)}" target="_blank" rel="noopener noreferrer">查看原推 ↗</a>` : ''}</small></div>`
+      : '';
+
     this.el.inspBody.innerHTML = `
-      ${stop.queueWarn ? `<div class="dp-queue-box${stop.queueWarn.level === 'heavy' ? ' heavy' : ''}"><strong>${stop.queueWarn.level === 'heavy' ? '🔥' : '⏳'} 排队预警：${this._escHtml(stop.queueWarn.short)}</strong><br><small>${this._escHtml(stop.queueWarn.detail || '')}</small></div>` : ''}
-      ${stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
+      ${soldOutBoxHtml}
+      ${!isSoldOut && stop.queueWarn ? `<div class="dp-queue-box${stop.queueWarn.level === 'heavy' ? ' heavy' : ''}"><strong>${stop.queueWarn.level === 'heavy' ? '🔥' : '⏳'} 排队预警：${this._escHtml(stop.queueWarn.short)}</strong><br><small>${this._escHtml(stop.queueWarn.detail || '')}</small></div>` : ''}
+      ${!isSoldOut && stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
       ${stop.price ? `<div><strong>💴 颁布物 / 预算：</strong>${this._escHtml(stop.price)}</div>` : ''}
       ${stop.note ? `<div><strong>📌 实战备注：</strong>${this._escHtml(stop.note)}</div>` : ''}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
@@ -29425,6 +29512,7 @@ class C109App {
     const plan = getDayPlan(this.currentDay);
     if (!plan) return;
     const next =
+      plan.stops.find((s) => !s.optional && !s.soldOut && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
       plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
       plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip' && s.navTarget);
     if (!next) {

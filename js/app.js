@@ -2856,6 +2856,13 @@ class C109App {
     return `<span class="queue-mark${isHeavy ? ' heavy' : ''}" title="${this._escHtml(q.detail || '')}">${icon} ${this._escHtml(label)}</span>`;
   }
 
+  _soldOutHtml(stop, short = false) {
+    const so = stop?.soldOut;
+    if (!so) return '';
+    const label = short ? '已售罄' : `已售罄${so.time ? ` ${so.time}` : ''}`;
+    return `<span class="soldout-mark" title="${this._escHtml(so.detail || '')}">🚫 ${this._escHtml(label)}</span>`;
+  }
+
   /** Mail-order details of a circle: every title with shop, price, state and link. */
   _mailOrderHtml(circle) {
     const mail = getMailOrder(circle);
@@ -6383,12 +6390,13 @@ class C109App {
         const st = this.tracker.getPlanStopStatus(s, plan.day);
         const isDone = st === 'done';
         const isSkip = st === 'skip';
+        const isSoldOut = !!s.soldOut;
         const isCorpStop = !!(s.corpCode && s.kind !== 'event');
         const daily = isCorpStop && isDailyCorp(s.corpCode);
         const prevDays = isCorpStop ? this.tracker.getCorpOtherDaysDone(s.corpCode, plan.day) : [];
         const card = document.createElement('div');
-        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${s.optional ? 'optional' : ''}`;
-        const badgeBg = isDone ? '#10b981' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
+        card.className = `dp-stop-card ${isDone ? 'done' : ''} ${isSkip ? 'skipped' : ''} ${isSoldOut ? 'soldout' : ''} ${s.optional ? 'optional' : ''}`;
+        const badgeBg = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : s.optional ? '#64748b' : ph.color;
 
         card.innerHTML = `
           <input type="checkbox" class="dp-stop-chk" ${isDone ? 'checked' : ''} title="标记已去" />
@@ -6398,8 +6406,8 @@ class C109App {
               <span class="dp-stop-code">${this._escHtml(s.code)}</span>
               <span class="dp-stop-time">${this._escHtml(s.timeSlot || '')}</span>
             </div>
-            <div class="dp-stop-title">${this._mailMarkHtml(s.circle)}${this._queueWarnHtml(s)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
-            ${s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
+            <div class="dp-stop-title">${this._soldOutHtml(s)}${this._mailMarkHtml(s.circle)}${isSoldOut ? '' : this._queueWarnHtml(s)}${this._escHtml(s.title)}${isSkip ? '<span class="dp-skip-tag">⏳ 暂跳</span>' : ''}${daily ? `<span class="fb-daily-tag" style="margin-left:4px">📅日替</span>` : ''}${prevDays.length ? `<span class="fb-daily-tag" style="margin-left:4px;background:#eef2ff;color:#4338ca;border-color:#c7d2fe">✓${prevDays.map((d) => `${d}日目`).join('/')}领过</span>` : ''}</div>
+            ${isSoldOut ? `<div class="dp-soldout-pill" title="${this._escHtml(s.soldOut.detail || '')}">🚫 现场已售罄${s.soldOut.time ? `（${this._escHtml(s.soldOut.time)}）` : ''}${s.soldOut.detail ? ` · ${this._escHtml(s.soldOut.detail)}` : ''}</div>` : s.buyChance ? `<div class="dp-chance-pill chance-${this._escHtml(s.buyChance.level)}" title="${this._escHtml(s.buyChance.detail || '')}">🎯 ${this._escHtml(s.buyChance.short)}</div>` : ''}
             ${s.price ? `<div class="dp-stop-price">💴 ${this._escHtml(s.price)}</div>` : ''}
             ${s.note ? `<div class="dp-stop-note">${this._escHtml(s.note)}</div>` : ''}
           </div>
@@ -6585,6 +6593,7 @@ class C109App {
       if (hit) return hit;
     }
     return (
+      pool.find((s) => !s.optional && !s.soldOut && this.tracker.getPlanStopStatus(s, plan.day) === 'todo') ||
       pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo') ||
       pool.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip') ||
       pool[0]
@@ -6662,7 +6671,8 @@ class C109App {
     const st = this.tracker.getPlanStopStatus(stop, plan.day);
     const isDone = st === 'done';
     const isSkip = st === 'skip';
-    const badgeColor = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
+    const isSoldOut = !!stop.soldOut;
+    const badgeColor = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (ph?.color || '#2563eb');
 
     if (this.el.cpCollapsedPill) this.el.cpCollapsedPill.classList.toggle('hidden', !this.copilotCollapsed);
     if (this.el.cpExpandedCard) this.el.cpExpandedCard.classList.toggle('hidden', this.copilotCollapsed);
@@ -6672,24 +6682,28 @@ class C109App {
       this.el.cpMiniBadge.style.background = badgeColor;
     }
     if (this.el.cpMiniText) {
-      const qIcon = stop.queueWarn ? (stop.queueWarn.level === 'heavy' ? '🔥' : '⏳') : '';
+      const qIcon = isSoldOut ? '🚫' : stop.queueWarn ? (stop.queueWarn.level === 'heavy' ? '🔥' : '⏳') : '';
       this.el.cpMiniText.textContent = `${stop.code} · ${qIcon}${stop.shortTitle}`;
     }
     if (this.el.cpMiniProg) this.el.cpMiniProg.textContent = progTxt;
     if (this.el.cpProgPill) this.el.cpProgPill.textContent = progTxt;
 
     if (this.el.cpStopBadge) {
-      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : isSkip ? `⏳${stop.badge}` : stop.badge;
+      this.el.cpStopBadge.textContent = isDone ? `✓${stop.badge}` : isSoldOut ? `🚫${stop.badge}` : isSkip ? `⏳${stop.badge}` : stop.badge;
       this.el.cpStopBadge.style.background = badgeColor;
     }
     if (this.el.cpStopCode) this.el.cpStopCode.textContent = stop.code;
     if (this.el.cpStopTitle) this.el.cpStopTitle.textContent = stop.shortTitle;
     if (this.el.cpStopTime) this.el.cpStopTime.textContent = stop.timeSlot || '';
     if (this.el.cpStopMail) {
-      this.el.cpStopMail.innerHTML = `${this._mailMarkHtml(stop.circle, true)}${this._queueWarnHtml(stop, true)}`;
+      this.el.cpStopMail.innerHTML = `${this._soldOutHtml(stop, true)}${this._mailMarkHtml(stop.circle, true)}${isSoldOut ? '' : this._queueWarnHtml(stop, true)}`;
     }
     if (this.el.cpStopSub) {
-      const chancePrefix = stop.buyChance ? `${stop.buyChance.short} · ` : '';
+      const chancePrefix = isSoldOut
+        ? `🚫 已售罄${stop.soldOut.time ? `(${stop.soldOut.time})` : ''} · ${stop.soldOut.detail ? `${stop.soldOut.detail} · ` : ''}`
+        : stop.buyChance
+          ? `${stop.buyChance.short} · `
+          : '';
       this.el.cpStopSub.textContent = `${chancePrefix}${stop.price || stop.note || ''}`;
     }
 
@@ -6778,6 +6792,7 @@ class C109App {
     const st = this.tracker.getPlanStopStatus(stop, stop.day || this.currentDay);
     const isDone = st === 'done';
     const isSkip = st === 'skip';
+    const isSoldOut = !!stop.soldOut;
     const isCorpStop = !!(stop.corpCode && stop.kind !== 'event');
 
     this.inspectedItem = {
@@ -6799,9 +6814,9 @@ class C109App {
     }
 
     this.el.inspBadge.textContent = `${phase ? phase.shortLabel : `${stop.day}日目路线`} · ${stop.floor || '1F'} · ${stop.optional ? '备选' : `第${stop.badge}站`}`;
-    this.el.inspBadge.style.background = isDone ? '#10b981' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
+    this.el.inspBadge.style.background = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isSkip ? '#f59e0b' : stop.optional ? '#64748b' : (phase?.color || '#2563eb');
     this.el.inspTitle.textContent = `${stop.code} · ${stop.title}`;
-    this.el.inspTitle.insertAdjacentHTML('beforeend', `${this._mailMarkHtml(stop.circle)}${this._queueWarnHtml(stop)}`);
+    this.el.inspTitle.insertAdjacentHTML('beforeend', `${this._soldOutHtml(stop)}${this._mailMarkHtml(stop.circle)}${isSoldOut ? '' : this._queueWarnHtml(stop)}`);
     this.el.inspSub.textContent = `${stop.timeSlot || ''} · ${stop.hallName || ''}${stop.handle ? ` · ${stop.handle}` : ''}`;
 
     const tagsHtml = (stop.tags || []).map((t) => `<span class="insp-genre-pill">${this._escHtml(t)}</span>`).join('');
@@ -6813,9 +6828,14 @@ class C109App {
       links.push(`<a class="insp-ext-link" href="${this._escHtml(stop.circle.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 ${this._escHtml(stop.circle.sourceLabel || '原帖')} ↗</a>`);
     }
 
+    const soldOutBoxHtml = isSoldOut
+      ? `<div class="dp-soldout-box"><strong>🚫 现场已彻底售罄${stop.soldOut.time ? `（${this._escHtml(stop.soldOut.time)} JST）` : ''}</strong><br><small>${this._escHtml(stop.soldOut.detail || '作者已宣告新刊全部售罄或摊位撤收')}${stop.soldOut.url ? ` · <a href="${this._escHtml(stop.soldOut.url)}" target="_blank" rel="noopener noreferrer">查看原推 ↗</a>` : ''}</small></div>`
+      : '';
+
     this.el.inspBody.innerHTML = `
-      ${stop.queueWarn ? `<div class="dp-queue-box${stop.queueWarn.level === 'heavy' ? ' heavy' : ''}"><strong>${stop.queueWarn.level === 'heavy' ? '🔥' : '⏳'} 排队预警：${this._escHtml(stop.queueWarn.short)}</strong><br><small>${this._escHtml(stop.queueWarn.detail || '')}</small></div>` : ''}
-      ${stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
+      ${soldOutBoxHtml}
+      ${!isSoldOut && stop.queueWarn ? `<div class="dp-queue-box${stop.queueWarn.level === 'heavy' ? ' heavy' : ''}"><strong>${stop.queueWarn.level === 'heavy' ? '🔥' : '⏳'} 排队预警：${this._escHtml(stop.queueWarn.short)}</strong><br><small>${this._escHtml(stop.queueWarn.detail || '')}</small></div>` : ''}
+      ${!isSoldOut && stop.buyChance ? `<div class="dp-chance-box chance-${this._escHtml(stop.buyChance.level)}"><strong>🎯 当前日程新刊入手率：${this._escHtml(stop.buyChance.short)}</strong><br><small>${this._escHtml(stop.buyChance.detail || '')}</small></div>` : ''}
       ${stop.price ? `<div><strong>💴 颁布物 / 预算：</strong>${this._escHtml(stop.price)}</div>` : ''}
       ${stop.note ? `<div><strong>📌 实战备注：</strong>${this._escHtml(stop.note)}</div>` : ''}
       ${tagsHtml ? `<div>${tagsHtml}</div>` : ''}
@@ -6858,6 +6878,7 @@ class C109App {
     const plan = getDayPlan(this.currentDay);
     if (!plan) return;
     const next =
+      plan.stops.find((s) => !s.optional && !s.soldOut && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
       plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'todo' && s.navTarget) ||
       plan.stops.find((s) => !s.optional && this.tracker.getPlanStopStatus(s, plan.day) === 'skip' && s.navTarget);
     if (!next) {

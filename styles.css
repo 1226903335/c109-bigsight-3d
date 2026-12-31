@@ -3037,6 +3037,59 @@ body.dark #btn-insp-save.saved {
 body.dark .dp-queue-box { color: #fdba74; background: rgba(234, 88, 12, 0.22); }
 body.dark .dp-queue-box.heavy { color: #fca5a5; background: rgba(220, 38, 38, 0.24); }
 
+.soldout-mark {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin: 0 5px 1px 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  text-decoration: none !important;
+}
+.dp-stop-card.done .soldout-mark,
+.dp-stop-card.soldout .soldout-mark,
+.dp-stop-card.soldout .mail-mark { text-decoration: none; }
+.cp-stop-sub .soldout-mark { margin: 0 5px 0 0; padding: 0 6px; }
+.dp-soldout-pill {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  color: #b91c1c;
+}
+body.dark .dp-soldout-pill {
+  background: rgba(220, 38, 38, 0.24);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+.dp-soldout-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 6px;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
+  color: #991b1b;
+}
+.dp-soldout-box a { color: inherit; font-weight: 700; text-decoration: underline; }
+body.dark .dp-soldout-box {
+  background: rgba(220, 38, 38, 0.24);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
 .mail-box {
   display: flex;
   flex-direction: column;
@@ -3550,6 +3603,19 @@ body.dark .dp-stop-card {
   opacity: 0.56;
 }
 .dp-stop-card.done .dp-stop-title {
+  text-decoration: line-through;
+}
+
+.dp-stop-card.soldout {
+  opacity: 0.72;
+  border-color: rgba(220, 38, 38, 0.48);
+  background: rgba(220, 38, 38, 0.06);
+}
+body.dark .dp-stop-card.soldout {
+  background: rgba(127, 29, 29, 0.25);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.dp-stop-card.soldout .dp-stop-title {
   text-decoration: line-through;
 }
 

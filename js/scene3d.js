@@ -3317,7 +3317,7 @@ export class BigSightScene3D {
     }
   }
 
-  _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false) {
+  _makePlanBadgeTexture(badgeText, bgColor, isDone = false, isOptional = false, isSoldOut = false) {
     const c = document.createElement('canvas');
     c.width = 320;
     c.height = 192;
@@ -3329,14 +3329,14 @@ export class BigSightScene3D {
     ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
     ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 4;
-    ctx.fillStyle = isDone ? '#10b981' : isOptional ? '#64748b' : bgColor;
+    ctx.fillStyle = isDone ? '#10b981' : isSoldOut ? '#991b1b' : isOptional ? '#64748b' : bgColor;
     this._roundRect(ctx, 14, 12, 132, 68, 34);
     ctx.fill();
     ctx.restore();
 
     ctx.lineWidth = 5;
-    ctx.strokeStyle = isDone ? '#d1fae5' : isOptional ? '#cbd5e1' : '#ffffff';
-    if (isOptional && !isDone) ctx.setLineDash([10, 6]);
+    ctx.strokeStyle = isDone ? '#d1fae5' : isSoldOut ? '#fecaca' : isOptional ? '#cbd5e1' : '#ffffff';
+    if (isOptional && !isDone && !isSoldOut) ctx.setLineDash([10, 6]);
     this._roundRect(ctx, 14, 12, 132, 68, 34);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -3344,7 +3344,7 @@ export class BigSightScene3D {
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const label = isDone ? `✓${badgeText}` : `${badgeText}`;
+    const label = isDone ? `✓${badgeText}` : isSoldOut ? `✕${badgeText}` : `${badgeText}`;
     ctx.font = `900 ${label.length >= 3 ? 34 : 40}px "Segoe UI", "Microsoft YaHei", sans-serif`;
     ctx.fillText(label, 80, 47);
 
@@ -3451,6 +3451,7 @@ export class BigSightScene3D {
       if (typeof stop.x !== 'number' || typeof stop.z !== 'number') continue;
 
       const isDone = completedIds.has(stop.id);
+      const isSoldOut = !!stop.soldOut;
       const baseColor = phaseColorMap.get(stop.phaseId) || '#2563eb';
       const floorY = this._getCurrentFloorY(stop.floor);
 
@@ -3473,10 +3474,10 @@ export class BigSightScene3D {
       const ringGeo = new THREE.RingGeometry(1.4, 2.5, 20);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
-        color: isDone ? '#10b981' : stop.optional ? '#94a3b8' : baseColor,
+        color: isDone ? '#10b981' : isSoldOut ? '#dc2626' : stop.optional ? '#94a3b8' : baseColor,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: isDone ? 0.55 : 0.9,
+        opacity: isDone || isSoldOut ? 0.55 : 0.9,
         depthWrite: false,
       });
       const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -3496,11 +3497,11 @@ export class BigSightScene3D {
       grp.add(stem);
 
       // Crisp numbered badge sprite (depth-tested so no ugly z-fight)
-      const tex = this._makePlanBadgeTexture(stop.badge, baseColor, isDone, !!stop.optional);
+      const tex = this._makePlanBadgeTexture(stop.badge, baseColor, isDone, !!stop.optional, isSoldOut);
       const spMat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
-        opacity: isDone ? 0.72 : 1.0,
+        opacity: isDone ? 0.72 : isSoldOut ? 0.8 : 1.0,
         depthTest: true,
         depthWrite: false,
       });
