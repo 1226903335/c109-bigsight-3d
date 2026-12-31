@@ -4705,7 +4705,7 @@ body.fpv-active .hud-quick-stack { display: none; }
         <div class="offline-actions">
           <button id="btn-install-pwa" class="btn-primary compact" title="将地图作为独立离线 App 安装到手机桌面（保留 GPS 与指南针）">📲 装到桌面</button>
           <button id="btn-refresh-offline" class="btn-secondary compact" title="在酒店 Wi-Fi 下刷新并锁定全部本地离线文件">🔄 锁最新缓存</button>
-          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v79-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
+          <a id="link-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v80-offline.html" title="下载 1 个独立 HTML 文件到手机本地，彻底 0 联网打开">⬇️ 单文件离线版</a>
         </div>
       </div>
 
@@ -5193,7 +5193,7 @@ body.fpv-active .hud-quick-stack { display: none; }
     <span><i style="background:#0284c7"></i>单行出入口</span>
     <span><i style="background:#dc2626"></i>封锁禁行</span>
     <span><i style="background:#10b981"></i>已收录社团(1/3日目)</span>
-    <span style="opacity:0.65;font-weight:700">v79</span>
+    <span style="opacity:0.65;font-weight:700">v80</span>
   </div>
 
   <!-- ==================== FIRST-PERSON AR NAVIGATION HUD ==================== -->
@@ -5354,7 +5354,7 @@ body.fpv-active .hud-quick-stack { display: none; }
           <div class="sync-btn-row">
             <button id="btn-sync-install-pwa" class="btn-primary compact">📲 安装到桌面</button>
             <button id="btn-sync-refresh-offline" class="btn-secondary compact">🔄 检查并更新离线缓存</button>
-            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v79-offline.html">⬇️ 下载单文件离线版</a>
+            <a id="link-sync-download-offline" class="btn-secondary compact" href="./c109-offline.html" download="C109-BigSight-3D-v80-offline.html">⬇️ 下载单文件离线版</a>
           </div>
         </div>
 
@@ -16921,6 +16921,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: '神谷ともえ',
     handle: '@tomoe_kamiya',
     timeSlot: '12:38–12:41',
+    soldOut: {
+      time: '13:33',
+      detail: '作者 12:35 仅剩3本、13:33 宣告「ほぼ撤収完了」（✅虎穴通贩保底）',
+      url: 'https://x.com/tomoe_kamiya/status/2138493636518273506',
+    },
     price: '冬CM新刊（12/26 极限入稿完了，价格待现场）',
     buyChance: { level: 'high', short: '🟢 新刊 ~88%（虎穴保底·同列顺手）', detail: '4.6K粉单摊，12:38 轻松拿下，同列北走8桌直取 セ-24b' },
     note: '从 ス-28ab 东跨 1 列即达，买完同列向北 8 桌直取 セ-24b！',
@@ -16990,6 +16995,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: 'ツリサス',
     handle: '@Turi_sasu',
     timeSlot: '12:50–12:56',
+    soldOut: {
+      time: '13:38',
+      detail: '作者 13:38 推文宣告全摊完売（✅新刊蜜瓜 4020792 可下单保底）',
+      url: 'https://x.com/Turi_sasu/status/2138494863536746948',
+    },
     price: '28万粉单摊（C107 实测当日全数完売；✅新刊蜜瓜4020792可下单）',
     queueWarn: { level: 'mid', short: '注意排队 10–20分', detail: '28万粉岛中头号地雷（C107完売）；蜜瓜4020792可下单，排超15分可跳过' },
     buyChance: { level: 'low', short: '🟠 新刊 ~45–55%（28万粉C107完売·蜜瓜4020792可下单）', detail: '28万粉岛中头号地雷，12:50 偏紧；如已切或排超15分立刻走蜜瓜现可下单保底' },
@@ -17012,6 +17022,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: 'karory',
     handle: '@karory',
     timeSlot: '12:57–13:12',
+    soldOut: {
+      time: '13:48',
+      detail: '作者 13:48 推文宣告「KAROMIX 完売」（❌光美漫画新刊无通贩；插画新刊有蜜瓜）',
+      url: 'https://x.com/karory/status/2138497514475286718',
+    },
     price: '❌漫画新刊无通贩 · ①光美全彩漫画新刊套(含A6文件夹) 1,000円 / ②插画集4点套 4,000円(仅画集有蜜瓜) / ③抱枕套 13,000円 / ④Switch2盒 7,000円',
     queueWarn: { level: 'heavy', short: '注意排队 20–45分', detail: '45.8万粉超长列壁摊；①光美全彩漫画新刊品书明示无通贩/无委托（仅画集有蜜瓜），按现场队列与12:20止损线权衡' },
     buyChance: { level: 'mid', short: '🟡 光美漫画套 ~50–60%（⚠️外周大队·❌无通贩·15分止损）', detail: '09:48实测已上东2外周卷帘门大队！①光美全彩新刊漫画套 ¥1,000 品书明示无通贩/无委托，13:00外周队通常较上午缩短，限时15分钟冲抢' },
@@ -17414,6 +17429,11 @@ const DAY3_RAW_STOPS = [
     shortTitle: 'caburi',
     handle: '@caburibbon',
     timeSlot: '14:15–14:20',
+    soldOut: {
+      time: '13:33',
+      detail: '作者 13:33 推文宣告「新刊完売してしましたー」（✅蜜瓜 3974558 可下单保底，东7直接跳过）',
+      url: 'https://x.com/caburibbon/status/2138493745817587908',
+    },
     price: '新刊《S+S+S DUO》+ 既刊 + 手绘色纸',
     buyChance: { level: 'low', short: '🟠 新刊 ~30–40%（蜜瓜3974558可下单保底）', detail: '7.51万粉单摊 14:15 偏紧，新刊蜜瓜已可下单保底；就在东7西口旁，扫完直出上2F回西2！' },
     note: '东区压轴收官！就在东7西口旁（隔壁 M-29ab 备选顺眼瞄），买完直出东7西口上 2F 东画廊回西2！',
@@ -17876,7 +17896,7 @@ const DAY_PLANS = {
     startLabel: '东1西口 (12:00 西/南列直入红大玉1F)',
     title: '3日目（12/31 木）实战路径',
     subtitle: '12:00抵东1→2→3→7→西2 · 32同人主摊+29备选 · 跳外周ア-19 · 16:00闭馆',
-    updatedAt: '2026-12-31 13:30 JST',
+    updatedAt: '2026-12-31 14:00 JST',
     reminders: [
       '⚠️ 12/31 全馆提前 1 小时闭馆：同人馆与 4F 企业馆统一在 16:00 结束！（已取消東雲うみ活动，12:00抵东后约15:16清完主线）',
       '🔥 09:48 现场实测外周大队警报：#1 东1 ア-19（きのこのみ）与 #15 东2 ア-47ab（KAROMIX）均已上外周卷帘门大队！#1 きのこのみ 蜜瓜3本全保底强烈建议直接跳过；#15 KAROMIX 光美漫画无通贩，先清完东2岛摊后再去外周限时15分钟排！',
